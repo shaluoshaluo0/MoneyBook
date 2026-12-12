@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// 相邻两个开发版本用于验证同签名覆盖安装，正式版本需另行确认。
+val testVersionCode = providers.gradleProperty("moneybookTestVersionCode").get().toInt()
+require(testVersionCode in 2..2_100_000_000)
+
 android {
     namespace = "com.personal.moneybook"
     compileSdk = 35
@@ -12,8 +16,8 @@ android {
         applicationId = "com.personal.moneybook"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = testVersionCode
+        versionName = "0.1.0-test.$testVersionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

@@ -5,7 +5,9 @@ from pathlib import Path
 
 directory, required = {
     "jvm": ("test-results/testDebugUnitTest", {"MoneyBookFoundationTest": 2}),
-    "room": ("outputs/androidTest-results/connected", {"LedgerRepositoryTest": 3, "MigrationTest": 1}),
+    "room": ("outputs/androidTest-results/connected", {
+        "LedgerRepositoryTest": 3, "MigrationTest": 1, "UpgradePersistenceTest": 1,
+    }),
 }[sys.argv[1]]
 
 passed = set()
