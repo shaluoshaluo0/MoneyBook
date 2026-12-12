@@ -10,14 +10,14 @@
 
 ## 未完成
 
-- 推送本地提交；远程查询与网络连接恢复后确认远程引用并触发 CI。
+- 检查 GitHub Actions 实际运行结果和 Debug APK Artifact；当前环境没有 GitHub CLI 或已连接 GitHub 状态查询工具。
 - 本地/CI 编译、测试和 Lint 运行及结果审核；尚未生成 APK。
 - 阶段二至六业务功能；DAO 以外的 Repository、业务逻辑、外键和 Room migration。
 
 ## 已知问题
 
 - 本机缺少 Java/JDK，`gradlew.bat testDebugUnitTest lintDebug assembleDebug` 因 `JAVA_HOME` 未设置且找不到 `java` 而退出码 1；本轮未能运行测试、Lint 或生成 APK。
-- 当前执行环境访问 GitHub 时连接重置/超时；用户此前在本机 PowerShell 的 `git ls-remote origin` 成功且无分支/标签。本次远程复核失败，普通推送也因无法连接 GitHub 失败（退出码 1），故不能确认提交已上传。
+- 初次远程复核和推送遇到连接重置/超时；随后普通非强制推送成功。远程 `main` 当前指向 `908e1cb3ab3b51e8046ea7debb215c0c2151e3ee`，与本地一致；远程无标签。Actions 是否运行及 APK Artifact 尚未核实。
 - Room schema 生成、依赖解析和工作流 action 实际执行尚待首次 CI 验证。
 
 ## 测试结果
@@ -27,5 +27,5 @@
 
 ## 下一阶段任务
 
-- 在网络可用时复核远程引用并以非强制方式推送；检查 Actions，审阅测试、Lint、构建结果并修复第一阶段问题。
+- 连接 GitHub 状态查询能力后检查 Actions，审阅测试、Lint、构建结果并获取 Debug APK；如 CI 失败则修复并复验。
 - 所有第一阶段质量门槛完成后，再决定是否进入第二阶段。
