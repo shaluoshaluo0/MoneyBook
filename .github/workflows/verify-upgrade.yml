@@ -2,7 +2,7 @@ name: 固定签名覆盖安装
 on:
   push:
     branches: [main]
-    paths: ['.github/test-signatures.json', '.github/workflows/verify-upgrade.yml']
+    paths: ['.github/test-signatures.json']
 permissions:
   contents: read
   actions: read
@@ -27,7 +27,7 @@ jobs:
           gh api "$api/jobs" | jq -e '[.jobs[] | select(.conclusion == "success") | .name] | contains(["build","instrumentation"])'
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
-          git diff --exit-code --quiet "$sha" "$GITHUB_SHA" -- . ':(exclude).github/test-signatures.json' ':(exclude).github/workflows/verify-upgrade.yml'
+          git diff --exit-code --quiet "$sha" "$GITHUB_SHA" -- . ':(exclude).github/test-signatures.json'
           input=$(gh api "$api/artifacts" | jq -er '[.artifacts[] | select(.name == "moneybook-unsigned-inputs" and .expired == false)] | select(length == 1) | .[0]')
           id=$(jq -er '.id' <<< "$input")
           digest=$(jq -er '.digest' <<< "$input")
@@ -38,11 +38,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
           test "$(cat inputs/commit)" = "$sha"
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - name: 核实 test.6 原始交付包
+      - name: 核实 test.6 和 test.7 原始交付包
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(cat inputs/code)" = 7
+          test "$(cat inputs/code)" = 8
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16641850657/zip" > "$RUNNER_TEMP/test7.zip"
+          echo "059ce16098410bcd277a70a69a8fefc060eddb4b31960a0e0413a0eae95b32aa  $RUNNER_TEMP/test7.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/test7.zip" app-debug.apk > inputs/test7.apk
+          echo "a197278c0571000c8e407a7c0238aa74f7b52606f221cd34929bd5aaf1215659  inputs/test7.apk" | sha256sum --check
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16635244383/zip" > "$RUNNER_TEMP/test6.zip"
           echo "c6d4fe8844d65b0c4ee1ca18b53911a56a5d2ce85e9b5fe8b42cd7790cb2ab8f  $RUNNER_TEMP/test6.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/test6.zip" app-debug.apk > inputs/test6.apk

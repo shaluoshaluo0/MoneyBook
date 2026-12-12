@@ -158,6 +158,8 @@ class TransactionFormUiTest {
         else date.performClick()
         compose.onNode(isDialog()).assertExists()
         compose.onNodeWithTag("date_picker").assertIsDisplayed()
+        assertEquals("zh", compose.activity.resources.configuration.locales[0].language)
+        compose.onNodeWithText("Select date").assertDoesNotExist()
         compose.onNodeWithTag("date_confirm").assertTextContains("确定").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("date_cancel").assertIsDisplayed()
         compose.onNode(dayCell(initial)).assertIsSelected()
@@ -313,6 +315,9 @@ class TransactionFormUiTest {
         val action = checkNotNull(save.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action)
         compose.runOnIdle { action(); action() }
         awaitNode(hasTestTag("entries_title"))
+        // 回放来自已完成页面的迟到事件，验证成功后不会重新开放提交。
+        compose.runOnIdle { action() }
+        compose.waitForIdle()
         val added = readRows().filterNot { it.id in before }
         assertEquals(1, added.size)
         assertEquals(500L, added.single().amountMinor)

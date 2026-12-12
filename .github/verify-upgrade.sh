@@ -19,10 +19,12 @@ check_phase() {
   echo "升级检查通过 $phase versionCode=$expected"
 }
 
-test "$code" = 7
+test "$code" = 8
 previous="$stage/test6.apk"
 adb install -t "$previous"
 adb install -t "$stage/instrumentation.apk"
-check_phase before "$((code - 1))"
+check_phase before 6
+adb install -r -t inputs/test7.apk
+check_phase after 7
 adb install -r -t inputs/current.apk
 check_phase after "$code"

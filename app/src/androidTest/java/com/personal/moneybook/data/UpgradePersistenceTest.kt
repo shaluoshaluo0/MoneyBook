@@ -103,7 +103,10 @@ class UpgradePersistenceTest {
                 assertEquals(100L, rows.single { it.kind == "expense" }.categoryId)
                 assertEquals(12, repo.observeCategories().first().size)
                 assertEquals(1L, db.categoryDao().getById(100)?.parentId)
-                repo.saveCategory(100, "三餐", "expense", 1, "coffee", 0xFF6750A4)
+                if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode == 7) {
+                    repo.saveCategory(100, "三餐", "expense", 1, "coffee", 0xFF6750A4)
+                }
+                assertEquals(0xFF6750A4, db.categoryDao().getById(100)?.colorArgb)
                 assertEquals("coffee", db.categoryDao().getById(100)?.icon)
             }
         } finally { db.close() }

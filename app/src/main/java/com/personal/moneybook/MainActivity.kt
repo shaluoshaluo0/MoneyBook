@@ -1,5 +1,8 @@
 package com.personal.moneybook
 
+import android.content.Context
+import android.content.res.Configuration
+import java.util.Locale
 import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +56,13 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories }
 
 class MainActivity : ComponentActivity() {
+    // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
+    override fun attachBaseContext(newBase: Context) {
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(Locale.SIMPLIFIED_CHINESE)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     // 新建时读取设备日历日。编辑时始终使用账单原有日期。
     internal var currentDate: () -> LocalDate = { LocalDate.now() }
 
@@ -153,31 +163,36 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Local
                     onDelete = { deleteCandidate = it }
                 )
                 AppScreen.Statistics -> PlaceholderPage("统计", "统计图表将在第三阶段完善。当前账单不会用示例数据填充统计。", Modifier.padding(padding))
-                AppScreen.Transaction -> if (!state.loading && (editId == null || editTransaction != null)) TransactionForm(
-                    saving = savingTransaction,
-                    state = state,
-                    currentDate = currentDate,
-                    editing = editTransaction,
-                    modifier = Modifier.padding(padding),
-                    onCancel = { editId = null; screen = AppScreen.Entries; selectedTab = AppTab.Entries },
-                    onSave = save@{ draft ->
-                        if (savingTransaction) return@save
-                        savingTransaction = true
-                        scope.launch {
-                            try {
-                                viewModel.saveTransaction(draft)
-                                editId = null
-                                selectedTab = AppTab.Entries
-                                screen = AppScreen.Entries
-                                showMessage("账单已保存")
-                            } catch (error: Exception) {
-                                showMessage(error.message ?: "账单保存失败")
-                            } finally {
-                                savingTransaction = false
+                AppScreen.Transaction -> if (!state.loading && (editId == null || editTransaction != null)) {
+                    // 同一张表单成功后永不再提交，连点回调即使晚于事务完成也不能重入。
+                    val submitted = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+                    TransactionForm(
+                        saving = savingTransaction,
+                        state = state,
+                        currentDate = currentDate,
+                        editing = editTransaction,
+                        modifier = Modifier.padding(padding),
+                        onCancel = { editId = null; screen = AppScreen.Entries; selectedTab = AppTab.Entries },
+                        onSave = save@{ draft ->
+                            if (savingTransaction || !submitted.compareAndSet(false, true)) return@save
+                            savingTransaction = true
+                            scope.launch {
+                                try {
+                                    viewModel.saveTransaction(draft)
+                                    editId = null
+                                    selectedTab = AppTab.Entries
+                                    screen = AppScreen.Entries
+                                    showMessage("账单已保存")
+                                } catch (error: Exception) {
+                                    submitted.set(false)
+                                    showMessage(error.message ?: "账单保存失败")
+                                } finally {
+                                    savingTransaction = false
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories })
