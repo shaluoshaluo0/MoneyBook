@@ -39,18 +39,7 @@ class StageTwoUiTest {
     private fun tag(s: String) = rule.onNodeWithTag(s)
     private fun shot(name: String) {
         rule.waitForIdle()
-        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        // ATD 没有可读的显示缓冲区，从当前活动窗口的真实视图树直接绘制。
-        onView(isRoot()).perform(object : ViewAction {
-            override fun getConstraints() = isRoot()
-            override fun getDescription() = "采集测试窗口"
-            override fun perform(controller: UiController, view: View) {
-                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-                view.draw(Canvas(bitmap))
-                File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                bitmap.recycle()
-            }
-        })
+        captureWindow(name)
     }
 
     @Test fun monthNavigationAndBalance() {
@@ -180,3 +169,18 @@ class StageTwoUiTest {
         glyphs.forEach { assertNotNull(it.key, context.getDrawable(it.drawable)) }
     }
 }
+
+internal fun captureWindow(name: String) {
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        // ATD 没有可读的显示缓冲区，从当前活动窗口的真实视图树直接绘制。
+        onView(isRoot()).perform(object : ViewAction {
+            override fun getConstraints() = isRoot()
+            override fun getDescription() = "采集测试窗口"
+            override fun perform(controller: UiController, view: View) {
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bitmap))
+                File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            }
+        })
+    }

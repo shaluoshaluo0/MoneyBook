@@ -100,12 +100,21 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Local
     MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Scaffold(
             topBar = { CenterAlignedTopAppBar(
-                title = { Text(when (screen) { AppScreen.Accounts -> "账户管理"; AppScreen.Categories -> "分类管理"; AppScreen.Transaction -> if (editTransaction == null) "记一笔" else "编辑账单"; else -> "随心记账" }, fontWeight = FontWeight.SemiBold) },
+                title = {
+                    if (screen == AppScreen.Entries && snackbar.currentSnackbarData != null) {
+                        // 明细页用标题栏反馈操作结果，避免遮挡列表中的编辑和删除按钮。
+                        SnackbarHost(snackbar, Modifier.testTag("message_host")) { message ->
+                            Text(message.visuals.message, style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    } else Text(when (screen) { AppScreen.Accounts -> "账户管理"; AppScreen.Categories -> "分类管理"; AppScreen.Transaction -> if (editTransaction == null) "记一笔" else "编辑账单"; else -> "随心记账" }, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { if (screen in setOf(AppScreen.Accounts, AppScreen.Categories, AppScreen.Transaction)) IconButton(onClick = { screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine }) { Icon(Icons.Filled.ArrowBack, "返回") } }
             ) },
-            snackbarHost = { SnackbarHost(snackbar, Modifier.testTag("message_host")) },
+            snackbarHost = {
+                if (screen != AppScreen.Entries) SnackbarHost(snackbar, Modifier.testTag("message_host"))
+            },
             floatingActionButton = {
-                if (screen == AppScreen.Entries && !state.loading) FloatingActionButton(onClick = { editId = null; screen = AppScreen.Transaction }) {
+                if (screen == AppScreen.Entries && !state.loading) FloatingActionButton(modifier = Modifier.testTag("add_entry"), onClick = { editId = null; screen = AppScreen.Transaction }) {
                     Icon(Icons.Filled.AddCircle, contentDescription = "记一笔")
                 }
             },
@@ -137,7 +146,7 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Local
             when (screen) {
                 AppScreen.Entries -> EntriesPage(
                     state = state,
-                    month = month, selectMonth = { month = it },
+                    month = month, selectMonth = { snackbar.currentSnackbarData?.dismiss(); month = it },
                     expanded = balancesOpen, toggle = { balancesOpen = !balancesOpen },
                     modifier = Modifier.padding(padding),
                     onEdit = { editId = it.id; screen = AppScreen.Transaction },

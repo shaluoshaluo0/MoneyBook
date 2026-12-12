@@ -201,6 +201,7 @@ class TransactionFormUiTest {
 
     private fun saveAndVerifyDate(): Long {
         val previousMessage = openTransactionForm()
+        captureWindow("form")
         step("用内置计算器输入测试金额") {
             compose.onNodeWithTag("transaction_amount").performClick()
             compose.onNodeWithTag("calculator_clear").performClick()
@@ -209,6 +210,7 @@ class TransactionFormUiTest {
             compose.onNodeWithTag("transaction_amount").assertTextContains("1.00")
         }
         openPicker(arrow = false)
+        captureWindow("date")
         selectDay()
         cancelDay()
         openPicker(arrow = true)
@@ -255,8 +257,10 @@ class TransactionFormUiTest {
             row.id
         }
         compose.onNodeWithText("全部").performClick()
+        compose.onNodeWithText("账单已保存").assertDoesNotExist()
         awaitNode(hasTestTag("edit_$id"))
         compose.onNodeWithTag("edit_$id").performScrollTo()
+        captureWindow("entries")
         step("明细流显示同一笔支出及所选日期") {
             awaitNode(hasTestTag("edit_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
@@ -269,7 +273,13 @@ class TransactionFormUiTest {
 
     private fun reopen(id: Long) {
         step("重新编辑同一笔账单并核对日期") {
-            compose.onNodeWithTag("edit_$id").performScrollTo().assertContentDescriptionEquals("编辑账单").performClick()
+            val edit = compose.onNodeWithTag("edit_$id").performScrollTo().assertContentDescriptionEquals("编辑账单")
+            val center = edit.fetchSemanticsNode().boundsInRoot.center
+            val covers = compose.onAllNodes(hasTestTag("message_host") or hasTestTag("add_entry"))
+                .fetchSemanticsNodes().any { it.boundsInRoot.contains(center) }
+            assertEquals("提示或悬浮按钮挡住编辑操作", false, covers)
+            edit.performClick()
+            compose.onNodeWithText("编辑账单").assertIsDisplayed()
             date.assertTextContains(chosen.toString())
             compose.onNodeWithTag("transaction_time").assertTextContains("04:40:25")
             compose.onNodeWithTag("calculator_expression").assertDoesNotExist()
