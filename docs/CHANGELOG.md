@@ -19,6 +19,7 @@
 
 - 更新 README，反映已配置的 `origin` 和 `main`，删除过时的首次建仓操作说明。
 - 复核 Gradle 8.9 Wrapper JAR 与分发 ZIP 的 SHA-256，均与 Gradle 官方发布校验值一致。
-- 首次提交前安全检查未发现凭据、签名文件、个人账单、数据库或本地配置；扫描命中仅为忽略规则、文档说明和校验设置。
+- 提交前安全检查未发现凭据、签名文件、个人账单、数据库或本地配置；扫描命中仅为忽略规则、文档说明和校验设置。
 - GitHub Actions 配置检查包含 JDK 17、Android SDK 35、Wrapper 校验、JVM 测试、Lint、Debug APK 构建与报告上传；尚未触发或验证运行。
-- 本轮执行环境对 GitHub 的 HTTPS 连接被重置，远程状态无法复核；未提交、未推送，CI 与 APK 尚未验证。
+- 已创建本地根提交 `ee7dd15e4c89d7bb9be7c79fd9569f16be078fdf`（初始化 MoneyBook 第一阶段工程）。
+- 当前执行环境对 GitHub 的 HTTPS 连接被重置/超时，远程状态无法复核；普通推送未成功。Gradle 构建因缺少 Java/JDK 失败，CI 与 APK 尚未验证。
