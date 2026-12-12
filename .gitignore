@@ -27,3 +27,10 @@ secrets.properties
 *.bak
 *.apk
 *.aab
+
+/deliveries/
+*.pem
+*.key
+*.dpapi
+*.pkcs12
+*.b64

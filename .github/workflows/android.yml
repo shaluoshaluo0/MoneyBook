@@ -1,73 +1,96 @@
 name: Android CI
 on:
+  # 只构建本仓库分支，外部 PR 不触发此工作流。
   push:
-    branches: [ main, master ]
-    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md']
-  pull_request:
+    branches: ['**']
     paths-ignore: ['docs/**', 'README.md', 'AGENTS.md']
   workflow_dispatch:
+    inputs:
+      deliver:
+        description: 申请固定签名测试版（仅限已启用保护的 main）
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.inputs.outputs.artifact-id }}
+      digest: ${{ steps.inputs.outputs.artifact-digest }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v3
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: ''
-      - name: Install Android SDK packages
+      - name: 安装 Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          validate-wrappers: true
+          cache-disabled: true
       - name: JVM 单元测试、Lint 和 Debug APK
         run: |
           bash ./gradlew testDebugUnitTest lintDebug assembleDebug
           python3 .github/check-tests.py jvm
           test -s app/build/reports/lint-results-debug.xml
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
-      - name: 生成本机签名输入（不含应用签名）
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: 准备交付输入
+        id: prepare
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.event.inputs.deliver == 'true' &&
+          github.repository == 'shaluoshaluo0/MoneyBook' && github.event.repository.visibility == 'public' &&
+          github.ref == 'refs/heads/main' && github.ref_protected &&
+          github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+          vars.MONEYBOOK_SIGNING_READY == 'true'
         run: bash .github/prepare-upgrade.sh
-      - name: 保存构建输入，禁止直接安装
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: 仅保存本次交付所需的输入
+        id: inputs
+        if: steps.prepare.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-unsigned-inputs
           path: ${{ runner.temp }}/moneybook-input/
           if-no-files-found: error
-          retention-days: 7
-      - name: Upload test reports
+          retention-days: 1
+      - name: 保存单元测试报告
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-test-reports
           path: app/build/reports/tests/
           if-no-files-found: error
-      - name: Upload lint reports
+      - name: 保存 Lint 报告
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-lint-reports
           path: app/build/reports/lint-results-*
           if-no-files-found: error
 
   instrumentation:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: gradle/actions/wrapper-validation@v3
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: ''
       - name: 安装 SDK 并验证 KVM 加速
@@ -77,11 +100,14 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -accel-check
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          validate-wrappers: true
+          cache-disabled: true
       - name: 在启动模拟器前编译应用及测试
         run: bash ./gradlew assembleDebug assembleDebugAndroidTest
       - name: Room 迁移和账务仪器测试
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: google_atd
@@ -93,10 +119,18 @@ jobs:
         run: python3 .github/check-tests.py room
       - name: 保存仪器测试报告
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-room-reports
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: error
+
+  delivery:
+    needs: [build, instrumentation]
+    if: needs.build.outputs.artifact != ''
+    uses: ./.github/workflows/verify-upgrade.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
