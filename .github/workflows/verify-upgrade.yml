@@ -1,65 +1,68 @@
 name: 固定签名覆盖安装
 on:
-  workflow_call:
-    inputs:
-      artifact:
-        type: string
-        required: true
-      digest:
-        type: string
-        required: true
+  push:
+    branches: [main]
+    paths: ['.github/test-signatures.json']
 permissions:
   contents: read
   actions: read
 jobs:
   upgrade:
-    if: >-
-      github.event_name == 'workflow_dispatch' && github.event.inputs.deliver == 'true' &&
-      github.repository == 'shaluoshaluo0/MoneyBook' && github.event.repository.visibility == 'public' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      vars.MONEYBOOK_SIGNING_READY == 'true'
-    environment: debug-signing
-    concurrency: moneybook-test-delivery
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: 核对本次构建来源和输入摘要
+      - name: 核实原始构建和两项检查
+        id: source
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ inputs.artifact }}
-          DIGEST: ${{ inputs.digest }}
-        shell: bash
         run: |
-          [[ "$ARTIFACT" =~ ^[0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
-          api="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$api/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh api "$api/actions/artifacts/$ARTIFACT" | jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '
-            .name == "moneybook-unsigned-inputs" and .workflow_run.head_sha == $sha and
-            (.workflow_run.id | tostring) == $run'
-          gh api "$api/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/input.zip"
-          echo "$DIGEST  $RUNNER_TEMP/input.zip" | sha256sum --check
-          mkdir -m 700 inputs
-          unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
-          test "$(cat inputs/commit)" = "$GITHUB_SHA"
-          code=$(cat inputs/code)
-          [[ "$code" =~ ^[1-9][0-9]*$ ]] && ((code > 3)) || exit 1
-          grep -Fx "moneybookTestVersionCode=$code" gradle.properties
-      - name: 准备工具并确认硬件加速
+          run=$(jq -er '.run | numbers' .github/test-signatures.json)
+          sha=$(jq -er '.commit' .github/test-signatures.json)
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
+          gh api "$api" | jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .path == ".github/workflows/android.yml" and .conclusion == "success"'
+          gh api "$api/jobs" | jq -e '[.jobs[] | select(.conclusion == "success") | .name] | contains(["build","instrumentation"])'
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')" = "$sha"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
+          name: moneybook-unsigned-inputs
+          path: inputs
+      - name: 核实 test.6 原始交付包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(cat inputs/code)" = 7
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16635244383/zip" > "$RUNNER_TEMP/test6.zip"
+          echo "c6d4fe8844d65b0c4ee1ca18b53911a56a5d2ce85e9b5fe8b42cd7790cb2ab8f  $RUNNER_TEMP/test6.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/test6.zip" app-debug.apk > inputs/test6.apk
+          echo "e9879489dba1ac26b6e89a79e94d9e6feda3ca31bedfe7b140127f99927b0ab3  inputs/test6.apk" | sha256sum --check
+      - name: 还原本机已签 APK 并核对证书和文件摘要
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "emulator"
+          python3 scripts/test_signature.py verify inputs
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          for apk in inputs/*.apk; do
+            certs=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+            grep -Fx 'Number of signers: 1' <<< "$certs"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2' <<< "$certs"
+          done
+          code=$(cat inputs/code)
+          [[ "$code" =~ ^[0-9]+$ ]]
+          for name in current previous; do
+            info=$("$tools/aapt2" dump badging "inputs/$name.apk")
+            [[ "$info" == "package: name='com.personal.moneybook' versionCode='$code' versionName='0.1.0-test.$code' "* ]]
+            code=$((code - 1))
+          done
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -accel-check
-      - name: 固定测试签名并核验证书
-        env:
-          TEST_STORE_B64: ${{ secrets.MONEYBOOK_TEST_STORE_B64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.MONEYBOOK_TEST_STORE_PASSWORD }}
-        run: bash .github/sign-test.sh
       - name: 在全新 API 35 模拟器上原地升级
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -71,13 +74,12 @@ jobs:
           script: bash .github/verify-upgrade.sh
       - name: 只交付已验证的当前版本
         run: |
-          sha256sum --check "$RUNNER_TEMP/current.sha256"
           cp inputs/current.apk app-debug.apk
-          sha256sum app-debug.apk > SHA256SUMS
+          echo "$(jq -r '.current.signed' .github/test-signatures.json)  app-debug.apk" > SHA256SUMS
           sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: moneybook-fixed-debug-${{ github.run_id }}
+          name: moneybook-fixed-debug-${{ steps.source.outputs.run }}
           path: |
             app-debug.apk
             SHA256SUMS

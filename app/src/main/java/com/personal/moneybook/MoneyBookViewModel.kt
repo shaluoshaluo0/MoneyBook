@@ -29,7 +29,7 @@ data class DashboardState(
 
 class MoneyBookViewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(application, MoneyBookDatabase::class.java, "moneybook.db")
-        .addMigrations(MoneyBookDatabase.MIGRATION_1_2)
+        .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3)
         .build()
     private val repository = LedgerRepository(database)
     private val activeLedgerId = MutableStateFlow<Long?>(null)
@@ -64,8 +64,8 @@ class MoneyBookViewModel(application: Application) : AndroidViewModel(applicatio
 
     suspend fun archiveAccount(id: Long) = repository.archiveAccount(id)
 
-    suspend fun saveCategory(id: Long?, name: String, kind: String, parentId: Long? = null) =
-        repository.saveCategory(id, name, kind, parentId)
+    suspend fun saveCategory(id: Long?, name: String, kind: String, parentId: Long?, icon: String, color: Long) =
+        repository.saveCategory(id, name, kind, parentId, icon, color)
 
     suspend fun setCategoryActive(id: Long, active: Boolean) = repository.setCategoryActive(id, active)
 

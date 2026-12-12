@@ -14,7 +14,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
     @Test
-    fun upgradePreservesHistoryAndBalancesAfterReopen() {
+    fun upgradePreservesHistoryAndBalancesAfterReopen() = verify(1)
+
+    @Test fun currentUpgradeRetainsDateOnly() = verify(2)
+
+    private fun verify(version: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "migration-1-2-${System.nanoTime()}.db"
         try {
@@ -45,7 +49,8 @@ class MigrationTest {
                     db.execSQL("INSERT INTO accounts VALUES(2,1,'现金','CNY',10000,0)")
                     db.execSQL("INSERT INTO categories VALUES(3,'旧分类','expense',NULL,'category',0,0,0)")
                     db.execSQL("INSERT INTO transactions VALUES(4,1,'expense',125,'CNY',2,NULL,3,20000,'测试')")
-                    db.version = 1
+                    if (version == 2) db.execSQL("CREATE INDEX index_categories_isActive ON categories(isActive)")
+                    db.version = version
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()
@@ -53,7 +58,7 @@ class MigrationTest {
             }
             repeat(2) {
                 val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2).build()
+                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
                 try {
                     runBlocking {
                         val repository = LedgerRepository(db)
@@ -62,6 +67,9 @@ class MigrationTest {
                         assertEquals(false, repository.observeCategories().first().single().isActive)
                         val row = repository.observeTransactions(ledgerId).first().single()
                         assertEquals(4L, row.id)
+                        assertEquals(20000L, row.occurredAtEpochDay)
+                        assertEquals(null, row.secondOfDay)
+                        assertEquals(3, db.openHelper.readableDatabase.version)
                         assertEquals("旧分类", row.categoryName)
                         assertEquals(3L, row.categoryId)
                         assertEquals("测试", row.note)

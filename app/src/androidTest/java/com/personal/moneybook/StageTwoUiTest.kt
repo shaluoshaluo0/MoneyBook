@@ -1,0 +1,139 @@
+package com.personal.moneybook
+
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.personal.moneybook.data.*
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class StageTwoUiTest {
+    @get:Rule val rule = createComposeRule()
+    private val today = LocalDate.now()
+    private val cash = AccountBalance(1, 1, "现金", "CNY", 10000, 8000, false)
+    private val categories = (1L..64L).map {
+        CategoryEntity(it, listOf("餐饮","交通","购物","居家","医疗","娱乐","其他支出").getOrNull(it.toInt()-1) ?: "分类$it", "expense")
+    } + (101L..180L).map { CategoryEntity(it, if (it == 101L) "三餐" else "子项$it", "expense", 1) } +
+        CategoryEntity(200, "公交", "expense", 2) + CategoryEntity(201, "工资", "income")
+    private val state = DashboardState(1, listOf(cash, cash.copy(id = 2, name = "银行卡")), categories,
+        listOf(TransactionRow(1, "expense", 2000, "CNY", 1, null, 101, today.toEpochDay(), "午餐", "现金", null, "三餐", 43200)),
+        loading = false)
+    private fun tag(s: String) = rule.onNodeWithTag(s)
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+    }
+
+    @Test fun monthNavigationAndBalance() {
+        rule.setContent {
+            var month by remember { mutableStateOf<YearMonth?>(YearMonth.now()) }
+            var open by remember { mutableStateOf(false) }
+            MaterialTheme { EntriesPage(state, month, { month = it }, open, { open = !open }, Modifier, {}, {}) }
+        }
+        tag("CNY_结余").assertTextContains("-20.00")
+        shot("01")
+        tag("month").performClick()
+        shot("02")
+        rule.onNodeWithContentDescription("上一年").performClick()
+        rule.onNodeWithText("12月").performClick()
+        tag("CNY_收入").assertTextContains("0.00")
+        rule.onNodeWithContentDescription("下个月").performClick()
+        tag("month").assertTextContains("${today.year}年1月")
+        rule.onNodeWithContentDescription("上个月").performClick()
+        rule.onNodeWithText("账户实际余额").performClick()
+        rule.onNodeWithText("CNY 80.00").assertIsDisplayed()
+        rule.onNodeWithText("全部").performClick()
+        tag("CNY_支出").assertTextContains("20.00")
+        rule.onNodeWithText("本月").performClick()
+        tag("month").assertTextContains("${today.year}年${today.monthValue}月")
+        rule.onNodeWithText("CNY 80.00").assertIsDisplayed()
+    }
+
+    @Test fun gridExpansionScrollingAndType() {
+        rule.setContent { MaterialTheme { TransactionForm(state, { today }, null, Modifier, false, {}, {}) } }
+        shot("03")
+        tag("calculator_key_5").performClick()
+        tag("calculator_key_0").performClick()
+        rule.onNodeWithText("完成").performClick()
+        shot("04")
+        val top = tag("transaction_amount").fetchSemanticsNode().boundsInRoot
+        assertEquals(top.center.y, tag("source").fetchSemanticsNode().boundsInRoot.center.y, 2f)
+        tag("category_1").performClick()
+        assertTrue(tag("category_101").fetchSemanticsNode().boundsInRoot.top >= tag("category_4").fetchSemanticsNode().boundsInRoot.bottom)
+        tag("category_101").performClick()
+        tag("category_path").assertTextContains("分类：餐饮 › 三餐")
+        shot("05")
+        tag("category_2").performClick()
+        tag("category_101").assertDoesNotExist()
+        tag("category_200").assertIsDisplayed()
+        tag("category_2").performClick()
+        tag("category_200").assertDoesNotExist()
+        tag("category_3").performClick()
+        tag("category_3").assertIsSelected()
+        tag("category_1").performClick()
+        rule.onNodeWithText("仅使用一级分类").assertDoesNotExist()
+        tag("category_grid").performScrollToNode(hasTestTag("category_180"))
+        tag("category_180").performClick()
+        tag("category_grid").performScrollToNode(hasTestTag("category_64"))
+        tag("category_64").assertIsDisplayed()
+        shot("06")
+        assertEquals(top, tag("transaction_amount").fetchSemanticsNode().boundsInRoot)
+        tag("transaction_save").assertIsDisplayed()
+        tag("transaction_cancel").assertIsDisplayed()
+        tag("transaction_time").performClick()
+        shot("07")
+        tag("time_cancel").performClick()
+        tag("kind_income").performClick()
+        tag("category_201").assertIsDisplayed()
+        tag("category_path").assertTextContains("分类：请选择")
+        tag("kind_transfer").performClick()
+        tag("category_path").assertDoesNotExist()
+        tag("destination").assertIsDisplayed()
+        shot("10")
+        tag("note").performClick().performTextInput("测试")
+        tag("transaction_save").assertIsDisplayed()
+    }
+
+    @Test fun iconsPreviewCancelResetSave() {
+        var saved: Pair<String, Long>? = null
+        var showing by mutableStateOf(true)
+        rule.setContent {
+            MaterialTheme {
+                if (showing) CategoryDialog(categories.first(), categories, "expense", { showing = false }) { _, _, _, key, value ->
+                    saved = key to value
+                }
+            }
+        }
+        tag("preview").assertContentDescriptionEquals("预览，餐饮")
+        shot("08")
+        tag("color_1").performClick()
+        tag("glyph_soup").performClick()
+        tag("preview").assertContentDescriptionEquals("预览，汤、火锅")
+        shot("09")
+        tag("icon_cancel").performClick()
+        rule.runOnIdle { assertNull(saved); showing = true }
+        tag("glyph_soup").performClick()
+        tag("reset_icon").performClick()
+        tag("preview").assertContentDescriptionEquals("预览，餐饮")
+        tag("color_1").performClick()
+        tag("glyph_soup").performClick()
+        tag("icon_save").performClick()
+        rule.runOnIdle { assertEquals("soup" to 0xFF2563EB, saved) }
+    }
+
+    @Test fun allResourcesLoadOffline() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        glyphs.forEach { assertNotNull(it.key, context.getDrawable(it.drawable)) }
+    }
+}

@@ -3,13 +3,10 @@ on:
   # 只构建本仓库分支，外部 PR 不触发此工作流。
   push:
     branches: ['**']
-    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md']
+    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', '.github/test-signatures.json']
+    # 公开签名记录仅触发隔离升级。
+    # 其余源码变更保留完整双任务验证。
   workflow_dispatch:
-    inputs:
-      deliver:
-        description: 申请固定签名测试版（仅限已启用保护的 main）
-        type: boolean
-        default: false
 permissions:
   contents: read
   actions: read
@@ -19,9 +16,6 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      artifact: ${{ steps.inputs.outputs.artifact-id }}
-      digest: ${{ steps.inputs.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,12 +40,7 @@ jobs:
           test -s app/build/reports/lint-results-debug.xml
       - name: 准备交付输入
         id: prepare
-        if: >-
-          github.event_name == 'workflow_dispatch' && github.event.inputs.deliver == 'true' &&
-          github.repository == 'shaluoshaluo0/MoneyBook' && github.event.repository.visibility == 'public' &&
-          github.ref == 'refs/heads/main' && github.ref_protected &&
-          github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-          vars.MONEYBOOK_SIGNING_READY == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'shaluoshaluo0/MoneyBook'
         run: bash .github/prepare-upgrade.sh
       - name: 仅保存本次交付所需的输入
         id: inputs
@@ -61,7 +50,13 @@ jobs:
           name: moneybook-unsigned-inputs
           path: ${{ runner.temp }}/moneybook-input/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
+      - name: 保存 Room 导出结构
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: moneybook-schema
+          path: app/schemas/
+          if-no-files-found: error
       - name: 保存单元测试报告
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -127,84 +122,10 @@ jobs:
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: error
 
-  delivery:
-    needs: [build, instrumentation]
-    if: >-
-      needs.build.outputs.artifact != '' &&
-      github.event_name == 'workflow_dispatch' && github.event.inputs.deliver == 'true' &&
-      github.repository == 'shaluoshaluo0/MoneyBook' && github.event.repository.visibility == 'public' &&
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      vars.MONEYBOOK_SIGNING_READY == 'true'
-    environment: debug-signing
-    concurrency: moneybook-test-delivery
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 保存隔离模拟器测试截图
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          persist-credentials: false
-      - name: 核对本次构建来源和输入摘要
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.build.outputs.artifact }}
-          DIGEST: ${{ needs.build.outputs.digest }}
-        shell: bash
-        run: |
-          [[ "$ARTIFACT" =~ ^[0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
-          api="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$api/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh api "$api/actions/artifacts/$ARTIFACT" | jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '
-            .name == "moneybook-unsigned-inputs" and .workflow_run.head_sha == $sha and
-            (.workflow_run.id | tostring) == $run'
-          gh api "$api/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/input.zip"
-          echo "$DIGEST  $RUNNER_TEMP/input.zip" | sha256sum --check
-          mkdir -m 700 inputs
-          unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
-          test "$(cat inputs/commit)" = "$GITHUB_SHA"
-          code=$(cat inputs/code)
-          [[ "$code" =~ ^[1-9][0-9]*$ ]] && ((code > 3)) || exit 1
-          grep -Fx "moneybookTestVersionCode=$code" gradle.properties
-          # test.6 必须从 #22 已交付的原包升级，不能用本次源码重编的版本码 5 代替。
-          if [[ "$code" == 6 ]]; then
-            gh api "$api/actions/artifacts/16630296074/zip" > "$RUNNER_TEMP/test5.zip"
-            echo "c0bf3ef58587c9549f7fdbda4c3f8946d793b1e0c0faa947174f5876f2088d4c  $RUNNER_TEMP/test5.zip" | sha256sum --check
-            unzip -p "$RUNNER_TEMP/test5.zip" app-debug.apk > inputs/test5.apk
-          fi
-      - name: 准备工具并确认硬件加速
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "emulator"
-          test -c /dev/kvm
-          sudo chgrp "$(id -gn)" /dev/kvm
-          sudo chmod g+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check
-      - name: 固定测试签名并核验证书
-        env:
-          TEST_STORE_B64: ${{ secrets.MONEYBOOK_TEST_STORE_B64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.MONEYBOOK_TEST_STORE_PASSWORD }}
-        run: bash .github/sign-test.sh
-      - name: 在全新 API 35 模拟器上原地升级
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: 35
-          target: google_atd
-          arch: x86_64
-          disable-linux-hw-accel: false
-          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: bash .github/verify-upgrade.sh
-      - name: 只交付已验证的当前版本
-        run: |
-          sha256sum --check "$RUNNER_TEMP/current.sha256"
-          cp inputs/current.apk app-debug.apk
-          sha256sum app-debug.apk > SHA256SUMS
-          sha256sum --check SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: moneybook-fixed-debug-${{ github.run_id }}
-          path: |
-            app-debug.apk
-            SHA256SUMS
-          if-no-files-found: error
+          name: moneybook-screens
+          path: app/build/outputs/connected_android_test_additional_output/**/*.png
+          if-no-files-found: warn

@@ -1,5 +1,9 @@
 # 开发进度
 
+## 第二阶段 test.7 开发中（2026-12-13）
+
+已加入明细自然月、分币种汇总、紧凑表单、计算器自动弹出、秒级时间、分类宫格和 100 个离线图标。Room v2→v3 仅新增可空日内秒数。基准见 [验收记录](TEST7.md)。新版本尚待 CI 和本机签名、原包覆盖验证，禁止云端签名。
+
 ## 第二阶段 test.6（2026-12-13，待真机验收）
 
 - [交付运行 #32](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49019273823) 对应 `272fda0c0b7a8f550ed6106f1be244275275e205`。已核对本人审批记录，build、instrumentation、delivery 均成功。JVM 6/6、API 35 KVM 16/16，无跳过。Lint 0 错误、38 条警告。

@@ -15,7 +15,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -42,7 +42,7 @@ import org.junit.runner.RunWith
 class TransactionFormUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun amountBodyAndCalculatorIconOpenCalculatorAndReturnExactResult() {
+    @Test fun automaticCalculatorAndAmountBodyReturnExactResult() {
         openTransactionForm()
         compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_clear").assertIsDisplayed()
@@ -50,14 +50,14 @@ class TransactionFormUiTest {
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("transaction_amount").assertTextContains("50.00")
 
-        compose.onNodeWithTag("calculator_button").performClick()
+        compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_expression").assertTextContains("50.00")
         compose.onNodeWithTag("calculator_clear").performClick()
         listOf("1", "0", "÷", "2").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("transaction_amount").assertTextContains("5.00")
 
-        compose.onNodeWithTag("calculator_button").performClick()
+        compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_clear").performClick()
         listOf("1", "0", "+", "5", "×", "2").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithTag("calculator_equals").performClick()
@@ -144,12 +144,16 @@ class TransactionFormUiTest {
         val activity = compose.activity
         compose.runOnIdle { activity.currentDate = { initial } }
         Log.d("MoneyBookDateTest", "语言=${activity.resources.configuration.locales[0]} 时区=${ZoneId.systemDefault()}")
+        awaitNode(hasContentDescription("记一笔"))
         compose.onNodeWithContentDescription("记一笔").performClick()
+        compose.onNodeWithTag("calculator_cancel").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("calculator_button").assertDoesNotExist()
+        compose.onNodeWithTag("navigation").assertDoesNotExist()
         date.assertTextContains(initial.toString())
     }
 
     private fun openPicker(arrow: Boolean) = step(if (arrow) "箭头打开日期弹窗" else "主体打开日期弹窗") {
-        date.performScrollTo().assertIsDisplayed()
+        date.assertIsDisplayed()
         if (arrow) compose.onNodeWithTag("date_picker_button").assertIsDisplayed().performClick()
         else date.performClick()
         compose.onNode(isDialog()).assertExists()
@@ -198,7 +202,7 @@ class TransactionFormUiTest {
     private fun saveAndVerifyDate(): Long {
         val previousMessage = openTransactionForm()
         step("用内置计算器输入测试金额") {
-            compose.onNodeWithTag("calculator_button").performClick()
+            compose.onNodeWithTag("transaction_amount").performClick()
             compose.onNodeWithTag("calculator_clear").performClick()
             listOf("1", ".", "0", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
             compose.onNodeWithText("完成").performClick()
@@ -212,14 +216,18 @@ class TransactionFormUiTest {
         confirmDay()
         checkReturnedDate()
 
+        compose.onNodeWithTag("category_path").assertTextContains("分类：请选择")
+        compose.onNodeWithText("交通").performClick()
+        setTime()
+        date.assertTextContains(chosen.toString())
         val before = step("读取保存前的账单编号") { readRows().map { it.id }.toSet() }
         step("旧提示已消失，保存按钮可见且可用") {
             compose.onNodeWithText("账户已保存").assertDoesNotExist()
-            val save = compose.onNodeWithTag("transaction_save").performScrollTo()
+            val save = compose.onNodeWithTag("transaction_save")
                 .assertTextContains("保存").assertIsDisplayed().assertIsEnabled()
             val center = save.fetchSemanticsNode().boundsInRoot.center
             Log.d("MoneyBookDateTest", "原提示区包含保存中心=${previousMessage.contains(center)}")
-            save.performClick()
+            save.performTouchInput { doubleClick() }
         }
         step("保存返回明细") {
             awaitNode(hasTestTag("entries_title"))
@@ -235,8 +243,11 @@ class TransactionFormUiTest {
             val row = added.single()
             assertEquals("入库日期", chosen.toEpochDay(), row.occurredAtEpochDay)
             assertEquals("入库金额（分）", 100L, row.amountMinor)
+            assertEquals(4 * 3600 + 40 * 60 + 25, row.secondOfDay)
             row.id
         }
+        compose.onNodeWithText("全部").performClick()
+        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("edit_$id"))
         step("明细流显示同一笔支出及所选日期") {
             awaitNode(hasTestTag("edit_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
@@ -249,8 +260,11 @@ class TransactionFormUiTest {
 
     private fun reopen(id: Long) {
         step("重新编辑同一笔账单并核对日期") {
-            compose.onNodeWithTag("edit_$id").assertContentDescriptionEquals("编辑账单").performClick()
+            compose.onNodeWithTag("edit_$id").performScrollTo().assertContentDescriptionEquals("编辑账单").performClick()
             date.assertTextContains(chosen.toString())
+            compose.onNodeWithTag("transaction_time").assertTextContains("04:40:25")
+            compose.onNodeWithTag("calculator_expression").assertDoesNotExist()
+            compose.onNodeWithTag("category_path").assertTextContains("分类：交通")
         }
         step("重新打开计算器保留原金额") {
             compose.onNodeWithTag("transaction_amount").performClick()
@@ -258,9 +272,35 @@ class TransactionFormUiTest {
         }
     }
 
+    private fun setTime() {
+        compose.onNodeWithTag("transaction_time").performClick()
+        listOf("04", "40", "25").forEachIndexed { i, value ->
+            compose.onNodeWithTag("time_$i").performTextReplacement(value)
+        }
+        compose.onNodeWithTag("time_confirm").performClick()
+        compose.onNodeWithTag("transaction_time").assertTextContains("04:40:25")
+    }
+
+    @Test fun timeCancelRecreateAndAccountDoNotReopenCalculator() {
+        openTransactionForm()
+        val before = readRows()
+        setTime()
+        compose.onNodeWithTag("transaction_time").performClick()
+        compose.onNodeWithTag("time_2").performTextReplacement("60")
+        compose.onNodeWithTag("time_confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("time_cancel").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("transaction_time").assertTextContains("04:40:25")
+        compose.onNodeWithTag("source").performClick()
+        compose.onNodeWithTag("calculator_expression").assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("transaction_cancel").performClick()
+        assertEquals(before, readRows())
+    }
+
     private fun readRows(): List<TransactionEntity> {
         val db = Room.databaseBuilder(compose.activity.applicationContext, MoneyBookDatabase::class.java, "moneybook.db")
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
         return try {
             runBlocking {
                 val ledger = checkNotNull(db.ledgerDao().firstActive())
@@ -305,4 +345,3 @@ class TransactionFormUiTest {
         bounds
     }
 }
-

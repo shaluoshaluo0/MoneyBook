@@ -24,7 +24,8 @@ data class TransactionEntity(
     val toAccountId: Long? = null,
     val categoryId: Long? = null,
     val occurredAtEpochDay: Long,
-    val note: String = ""
+    val note: String = "",
+    val secondOfDay: Int? = null
 )
 
 object TransactionKind {
@@ -60,5 +61,6 @@ data class TransactionRow(
     val note: String,
     val accountName: String,
     val toAccountName: String?,
-    val categoryName: String?
+    val categoryName: String?,
+    val secondOfDay: Int?
 )

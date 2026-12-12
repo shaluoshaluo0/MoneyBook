@@ -83,20 +83,20 @@ interface CategoryDao {
 
 @Dao
 interface TransactionDao {
-    @Query("SELECT * FROM `transactions` WHERE ledgerId = :ledgerId ORDER BY occurredAtEpochDay DESC, id DESC")
+    @Query("SELECT * FROM `transactions` WHERE ledgerId = :ledgerId ORDER BY occurredAtEpochDay DESC, secondOfDay DESC, id DESC")
     fun observeByLedger(ledgerId: Long): Flow<List<TransactionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: TransactionEntity): Long
 
     @Query("""SELECT t.id, t.kind, t.amountMinor, t.currencyCode, t.accountId, t.toAccountId,
-        t.categoryId, t.occurredAtEpochDay, t.note, a.name AS accountName,
+        t.categoryId, t.occurredAtEpochDay, t.secondOfDay, t.note, a.name AS accountName,
         destination.name AS toAccountName, c.name AS categoryName
         FROM `transactions` t JOIN accounts a ON a.id = t.accountId
         LEFT JOIN accounts destination ON destination.id = t.toAccountId
         LEFT JOIN categories c ON c.id = t.categoryId
         WHERE t.ledgerId = :ledgerId
-        ORDER BY t.occurredAtEpochDay DESC, t.id DESC""")
+        ORDER BY t.occurredAtEpochDay DESC, t.secondOfDay DESC, t.id DESC""")
     fun observeRowsByLedger(ledgerId: Long): Flow<List<TransactionRow>>
 
     @Query("SELECT * FROM `transactions` WHERE id = :id LIMIT 1")

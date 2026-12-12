@@ -170,4 +170,28 @@ class LedgerRepositoryTest {
         ))
         assertEquals("午餐", repository.observeTransactions(ledgerId).first().single().categoryName)
     }
+
+    @Test fun parentHistoryAndNewLeafRules() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 1000)
+        val account = repository.observeBalances(ledgerId).first().single()
+        val parent = repository.observeCategories().first().first { it.kind == "expense" }
+        val draft = TransactionDraft(kind = parent.kind, amountMinor = 100, accountId = account.id,
+            categoryId = parent.id, date = LocalDate.of(2024, 2, 29), secondOfDay = 0)
+        val id = repository.saveTransaction(ledgerId, draft)
+        repository.saveCategory(null, "早饭", parent.kind, parent.id, "egg", 0xFF2563EB)
+        val child = repository.observeCategories().first().single { it.parentId == parent.id }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.saveTransaction(ledgerId, draft) } }
+        repository.saveTransaction(ledgerId, draft.copy(id = id, note = "保留"))
+        repository.saveTransaction(ledgerId, draft.copy(categoryId = child.id, secondOfDay = 86399))
+        repository.saveCategory(child.id, "早餐", parent.kind, parent.id, "coffee", 0xFF6750A4)
+        assertEquals("coffee", database.categoryDao().getById(child.id)?.icon)
+        val rows = repository.observeTransactions(ledgerId).first()
+        assertEquals(listOf(child.id, parent.id), rows.map { it.categoryId })
+        assertEquals(listOf(86399, 0), rows.map { it.secondOfDay })
+        assertEquals(0, entriesFor(rows, java.time.YearMonth.of(2024, 3)).size)
+        assertEquals(800L, repository.observeBalances(ledgerId).first().single().balanceMinor)
+        repository.setCategoryActive(child.id, false)
+        repository.saveTransaction(ledgerId, draft)
+        assertEquals(3, repository.observeTransactions(ledgerId).first().size)
+    }
 }

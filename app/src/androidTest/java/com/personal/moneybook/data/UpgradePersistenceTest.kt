@@ -29,16 +29,38 @@ class UpgradePersistenceTest {
             }
         } else {
             when (phase) {
-                "before" -> writeFixture(context, "moneybook.db")
+                "before" -> writeLegacy(context)
                 "after" -> verifyFixture(context, "moneybook.db")
                 else -> error("无效的升级测试参数")
             }
         }
     }
 
+    // 旧 APK 提供 v2 的 Room 实现，不能从旧进程调用 v3 的构造函数或迁移对象。
+    private fun writeLegacy(context: Context) {
+        val name = "moneybook.db"
+        assertFalse(context.getDatabasePath(name).exists())
+        val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name).build()
+        try {
+            val repo = LedgerRepository(db)
+            val ledger = runBlocking { repo.initialize() }
+            val sql = db.openHelper.writableDatabase
+            assertEquals(2, sql.version)
+            db.runInTransaction {
+                sql.execSQL("INSERT INTO accounts VALUES (1,$ledger,'测试现金','CNY',10000,0),(2,$ledger,'测试银行卡','CNY',0,0)")
+                sql.execSQL("INSERT INTO categories VALUES (100,'三餐','expense',1,'category',0,0,1)")
+                sql.execSQL("""INSERT INTO transactions VALUES
+                    (1,$ledger,'income',5000,'CNY',1,NULL,8,20574,'升级验证'),
+                    (2,$ledger,'expense',1000,'CNY',1,NULL,100,20574,'升级验证'),
+                    (3,$ledger,'transfer',2000,'CNY',1,2,NULL,20574,'')""")
+            }
+            checkFixture(db)
+        } finally { db.close() }
+    }
+
     private fun open(context: Context, name: String) =
         Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
 
     private fun writeFixture(context: Context, name: String) {
         assertFalse("已有数据库，拒绝写入", context.getDatabasePath(name).exists())
@@ -73,6 +95,21 @@ class UpgradePersistenceTest {
         assertTrue("覆盖后找不到原数据库", context.getDatabasePath(name).isFile)
         val db = open(context, name)
         try {
+            checkFixture(db)
+            if (name == "moneybook.db") runBlocking {
+                val repo = LedgerRepository(db)
+                val rows = repo.observeTransactions(1).first()
+                assertTrue(rows.all { it.secondOfDay == null && it.occurredAtEpochDay == 20574L })
+                assertEquals(100L, rows.single { it.kind == "expense" }.categoryId)
+                assertEquals(12, repo.observeCategories().first().size)
+                assertEquals(1L, db.categoryDao().getById(100)?.parentId)
+                repo.saveCategory(100, "三餐", "expense", 1, "coffee", 0xFF6750A4)
+                assertEquals("coffee", db.categoryDao().getById(100)?.icon)
+            }
+        } finally { db.close() }
+    }
+
+    private fun checkFixture(db: MoneyBookDatabase) {
             runBlocking {
                 val repo = LedgerRepository(db)
                 val ledger = checkNotNull(db.ledgerDao().firstActive()).id
@@ -89,8 +126,5 @@ class UpgradePersistenceTest {
                 assertEquals(1_000L, rows.single { it.kind == TransactionKind.EXPENSE }.amountMinor)
                 assertEquals(2, rows.count { it.note == "升级验证" && it.categoryName != null })
             }
-        } finally {
-            db.close()
-        }
     }
 }
