@@ -4,6 +4,8 @@
 
 ## 当前阶段
 
+当前仅交付 test.8。新增月度明细、秒级记账、分类宫格和自定义图标。构建结果、签名、截图与三星真机验收见[第二阶段报告](docs/TEST8.md)。
+
 第二阶段已实现默认本地账本、账户与收支分类维护、收入／支出／转账、明细编辑删除和余额计算。当前使用一个默认账本，统计页仍为占位，尚未实现导入导出和备份恢复。验证状态见 [开发进度](docs/PROGRESS.md)，设备验收见 [测试计划](docs/TEST_PLAN.md)。
 
 ## 构建环境
@@ -12,11 +14,11 @@
 - Gradle 8.9、AGP 8.7.3、Kotlin 2.0.21
 - 最低 Android API 26
 
-本机环境检查未发现 Java/Gradle/ADB/Android SDK；请安装 Android Studio 并由其安装 JDK 17 和 Android SDK 35 后构建。GitHub Actions 提供在线编译路径。Gradle Wrapper 8.9 文件已纳入项目。
+构建与完整自动化验证使用 GitHub Actions。本机验签使用临时 Java 17 运行时与 Build Tools 35.0.0。Gradle Wrapper 8.9 文件已纳入项目。
 
 ## 构建
 
-推送到 main/master、提交拉取请求或手动触发 Android CI 后，基础任务执行 JVM 单元测试、Android Lint 和 Debug APK 构建，独立仪器任务在 API 35 模拟器上运行 Room 测试。两项都成功才算 CI 通过。仅修改 docs/、README.md 或 AGENTS.md 的推送和拉取请求不触发构建。
+推送仓库分支或手动触发 Android CI 后，基础任务执行 JVM 单元测试、Android Lint 和 Debug APK 构建，独立仪器任务在 API 35 模拟器上运行 Room 和 Compose 测试。两项都成功才算 CI 通过。仅修改 docs/、README.md 或 AGENTS.md 的推送不触发构建。公开签名记录单独触发覆盖验收。
 
 ### 获取测试版
 

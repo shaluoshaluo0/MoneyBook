@@ -9,11 +9,15 @@
 | 应用包名 | com.personal.moneybook |
 | 测试证书 SHA-256 | `e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2` |
 | 签名 | RSA 3072，独立 PKCS12，本机用户专用 |
-| 版本 | gradle.properties 的 moneybookTestVersionCode，当前 3，versionName 由 0.1.0-test. 加版本码组成 |
+| 版本 | gradle.properties 的 moneybookTestVersionCode，本次目标 8，versionName 由 0.1.0-test. 加版本码组成 |
 
 密钥位于当前用户本机应用数据目录下的 MoneyBook / Signing / TestV1，文件权限仅限该用户，随机密码由 Windows DPAPI 保护。工作目录之外的 Recovery 子目录内有已验证的加密本机副本。原库与副本已各自对一次性样本完成签名和验签。用户选择稍后接入离线介质，目前没有独立离线备份。更换用户或重装系统可能导致 DPAPI 密码不可恢复。不要删除原用户配置或仅复制加密库就认定可以恢复。
 
 备份时使用用户提供的独立介质，由用户在本机安全输入单独的恢复口令，将同一私钥重新加密导出，另行保存口令。重新导入离线副本后核对公钥证书与签名能力，再安全弹出介质。严禁通过聊天、终端历史、截图、Git、日志、缓存或 Artifact 传递密钥、口令或其编码。
+
+### test.8 交付差异
+
+普通 CI 仅在主分支推送时产生本机签名输入。已取消 test.6 的一次性云端签名流程。保留原有三份输入和本机逐份验签。实际 KVM 升级起点固定为 [#32 已交付的 test.6](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49019273823/artifacts/16635244383)，不安装本次重编的 previous。先验证 ZIP、原包 SHA-256 及固定证书。公开签名记录紧接源提交，工作流复核祖先关系、源码一致性及两个任务，只允许签名记录有差异，使用原包写入 v2 数据，先安装[过渡版 7](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49032206836) 核对 v3 迁移及修改图标，再原地升级至 8 验证账务及图标颜色保留。下一测试版应相应更新升级基准。
 
 ### 每次交付
 
