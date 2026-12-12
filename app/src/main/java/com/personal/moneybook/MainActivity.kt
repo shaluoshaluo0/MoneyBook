@@ -92,6 +92,10 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
     var deleteCandidate by remember { mutableStateOf<TransactionRow?>(null) }
     val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
+    // 共用的 SnackbarHost 会跨页面保留上一条提示，进入表单时让出底部保存区域。
+    LaunchedEffect(screen) {
+        if (screen == AppScreen.Transaction) snackbar.currentSnackbarData?.dismiss()
+    }
     LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar(it) } }
     BackHandler(screen in setOf(AppScreen.Transaction, AppScreen.Accounts, AppScreen.Categories)) {
         screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine

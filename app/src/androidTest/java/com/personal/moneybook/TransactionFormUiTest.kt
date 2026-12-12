@@ -3,6 +3,7 @@ package com.personal.moneybook
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -92,7 +93,9 @@ class TransactionFormUiTest {
         compose.onNodeWithText("确定").assertIsDisplayed().performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
         date.assertTextContains(chosen.toString())
-        compose.onNodeWithText("保存").performScrollTo().performClick()
+        compose.onNodeWithText("账户已保存").assertDoesNotExist()
+        compose.onNodeWithText("保存").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        waitForText("账单明细")
         waitForText("账单已保存")
         compose.onNodeWithText("账单已保存").assertIsDisplayed()
         // 保存提示和 Room 明细流独立更新。
@@ -137,9 +140,13 @@ class TransactionFormUiTest {
         val name = "测试现金${System.nanoTime()}"
         compose.onNodeWithText("账户名称").performTextInput(name)
         compose.onNodeWithText("保存").performClick()
+        // 输入框本身也包含账户名，必须先确认写入完成且对话框已关闭。
+        waitForText("账户已保存")
+        compose.onNode(isDialog()).assertDoesNotExist()
         waitForText(name)
         compose.onNodeWithText("明细").performClick()
         compose.onNodeWithContentDescription("记一笔").performClick()
+        compose.onNodeWithText("账户已保存").assertDoesNotExist()
     }
 }
 
