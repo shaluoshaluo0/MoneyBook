@@ -4,6 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -130,6 +134,29 @@ class StageTwoUiTest {
         tag("glyph_soup").performClick()
         tag("icon_save").performClick()
         rule.runOnIdle { assertEquals("soup" to 0xFF2563EB, saved) }
+    }
+
+    @Test fun compactLargeTextStillAllowsSaving() {
+        var saved: TransactionDraft? = null
+        rule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 1.5f)) {
+                MaterialTheme {
+                    TransactionForm(state, { today }, null, Modifier.size(320.dp, 450.dp), false, {}, { saved = it })
+                }
+            }
+        }
+        tag("calculator_key_5").performClick()
+        rule.onNodeWithText("完成").performClick()
+        tag("category_grid").performScrollToNode(hasTestTag("category_3"))
+        tag("category_3").performClick()
+        tag("transaction_save").assertIsDisplayed().performClick()
+        rule.runOnIdle {
+            assertEquals(500L, saved?.amountMinor)
+            assertEquals(3L, saved?.categoryId)
+            assertEquals(today, saved?.date)
+            assertNotNull(saved?.secondOfDay)
+        }
     }
 
     @Test fun allResourcesLoadOffline() {

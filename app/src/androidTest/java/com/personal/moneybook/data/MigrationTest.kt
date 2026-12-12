@@ -16,6 +16,39 @@ class MigrationTest {
     @Test
     fun upgradePreservesHistoryAndBalancesAfterReopen() = verify(1)
 
+    @Test fun iconsAndTimePersistAcrossReopen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "icons-${System.nanoTime()}.db"
+        try {
+            repeat(2) { pass ->
+                val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name).build()
+                try {
+                    runBlocking {
+                        val repo = LedgerRepository(db)
+                        val ledger = repo.initialize()
+                        if (pass == 0) {
+                            repo.saveAccount(null, "现金", "CNY", 200)
+                            repo.saveCategory(1, "餐饮", "expense", null, "soup", 0xFF2563EB)
+                            repo.saveCategory(null, "早餐", "expense", 1, "egg", 0xFF6750A4)
+                            val child = repo.observeCategories().first().single { it.parentId == 1L }
+                            repo.saveTransaction(ledger, TransactionDraft(kind = "expense", amountMinor = 100,
+                                accountId = 1, categoryId = child.id, date = java.time.LocalDate.ofEpochDay(100), secondOfDay = 12345))
+                        }
+                        val row = repo.observeTransactions(ledger).first().single()
+                        assertEquals(12345, row.secondOfDay)
+                        val parent = checkNotNull(db.categoryDao().getById(1))
+                        val child = checkNotNull(db.categoryDao().getById(checkNotNull(row.categoryId)))
+                        assertEquals("soup", parent.icon)
+                        assertEquals(0xFF2563EB, parent.colorArgb)
+                        assertEquals("egg", child.icon)
+                        assertEquals(0xFF6750A4, child.colorArgb)
+                        assertEquals(parent.id, child.parentId)
+                    }
+                } finally { db.close() }
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+
     @Test fun currentUpgradeRetainsDateOnly() = verify(2)
 
     private fun verify(version: Int) {

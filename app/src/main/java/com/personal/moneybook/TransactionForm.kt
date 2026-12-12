@@ -146,14 +146,15 @@ internal fun TransactionForm(
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-        val compact = maxHeight < (if (transfer) 440.dp else 475.dp) || LocalDensity.current.fontScale > 1.3f || path.length > 35
+        val compact = maxHeight < (if (transfer) 440.dp else 460.dp) || LocalDensity.current.fontScale > 1.3f || path.length > 35
+        val scrollFooter = maxHeight < 200.dp
         Column(Modifier.fillMaxSize()) {
             if (!compact) header()
             key(kind) {
                 CategoryGrid(categories, selected, Modifier.weight(1f), if (compact) header else null,
-                    if (compact && maxHeight < 200.dp) footer else null) { category = it; error = null }
+                    if (scrollFooter) footer else null) { category = it; error = null }
             }
-            if (!compact || maxHeight >= 200.dp) footer()
+            if (!scrollFooter) footer()
         }
     }
     if (calculator) CalculatorDialog(amount, currency, { calculator = false }) { amount = it; calculator = false }
@@ -197,7 +198,7 @@ private fun AccountChoice(label: String, tag: String, accounts: List<AccountBala
 private fun TimeDialog(seconds: Int?, dismiss: () -> Unit, confirm: (Int) -> Unit) {
     val initial = LocalTime.ofSecondOfDay((seconds ?: 0).toLong()).format(clockFormat).split(":")
     var parts by rememberSaveable { mutableStateOf(ArrayList(initial)) }
-    val valid = parts.indices.all { parts[it].toIntOrNull() in 0..(if (it == 0) 23 else 59) }
+    val valid = parts.indices.all { (parts[it].toIntOrNull() ?: -1) in 0..(if (it == 0) 23 else 59) }
     AlertDialog(onDismissRequest = dismiss, title = { Text("设置时间") }, text = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("时", "分", "秒").forEachIndexed { i, label ->
