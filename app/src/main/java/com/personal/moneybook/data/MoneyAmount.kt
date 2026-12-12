@@ -33,7 +33,13 @@ object MoneyAmount {
 object MoneyCalculator {
     private val number = Regex("(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")
 
-    fun evaluate(expression: String): BigDecimal {
+    fun amountText(expression: String, currency: String): String {
+        val text = evaluate(expression, currency).toPlainString()
+        MoneyAmount.parseMinor(text, currency)
+        return text
+    }
+
+    fun evaluate(expression: String, currency: String = "CNY"): BigDecimal {
         require(expression.length in 1..160) { "表达式过长或为空" }
         val tokens = tokenize(expression)
         val values = java.util.ArrayDeque<BigDecimal>()
@@ -58,7 +64,7 @@ object MoneyCalculator {
         }
         while (operators.isNotEmpty()) apply(operators.removeLast(), values)
         require(values.size == 1) { "表达式无效" }
-        val result = values.removeLast().setScale(2, java.math.RoundingMode.HALF_UP)
+        val result = values.removeLast().setScale(MoneyAmount.scale(currency), RoundingMode.HALF_UP)
         require(result.precision() <= 18) { "金额超出范围" }
         return result
     }

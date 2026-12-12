@@ -49,6 +49,7 @@ import com.personal.moneybook.data.CategoryEntity
 import com.personal.moneybook.data.CategoryKind
 import com.personal.moneybook.data.DatePickerDate
 import com.personal.moneybook.data.MoneyAmount
+import com.personal.moneybook.data.MoneyCalculator
 import com.personal.moneybook.data.TransactionDraft
 import com.personal.moneybook.data.TransactionKind
 import com.personal.moneybook.data.TransactionRow
@@ -371,6 +372,7 @@ private fun TransactionForm(
     }
     if (showCalculator) CalculatorDialog(
         initial = amount,
+        currency = currency,
         onCancel = { showCalculator = false },
         onComplete = { amount = it; showCalculator = false }
     )
@@ -383,22 +385,28 @@ private fun TransactionForm(
                 picker.selectedDateMillis?.let { dateText = DatePickerDate.fromMillis(it).toString() }
                 showDatePicker = false
             }) { Text("确定") } },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showDatePicker = false }, modifier = Modifier.testTag("date_cancel")) { Text("取消") } }
         ) { DatePicker(state = picker) }
     }
 }
 
 @Composable
-private fun CalculatorDialog(initial: String, onCancel: () -> Unit, onComplete: (String) -> Unit) {
+private fun CalculatorDialog(initial: String, currency: String, onCancel: () -> Unit, onComplete: (String) -> Unit) {
     var expression by remember { mutableStateOf(initial) }
-    val result = remember(expression) { runCatching { com.personal.moneybook.data.MoneyCalculator.evaluate(expression).toPlainString() }.getOrNull() }
+    val calculation = remember(expression, currency) {
+        runCatching { MoneyCalculator.amountText(expression, currency) }
+    }
+    val result: String? = calculation.getOrNull()
     val keys = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "00", "+")
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                Text(expression.ifBlank { "0" }, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                Text(result?.let { "= $it" } ?: "", color = MaterialTheme.colorScheme.primary)
+                Text(expression.ifBlank { "0" }, Modifier.testTag("calculator_expression"), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                if (result != null) Text("= $result", color = MaterialTheme.colorScheme.primary)
+                else if (expression.isNotEmpty() && expression.last() !in "+-*/") {
+                    Text(calculation.exceptionOrNull()?.message ?: "金额无效", color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         text = {
@@ -412,20 +420,21 @@ private fun CalculatorDialog(initial: String, onCancel: () -> Unit, onComplete: 
                                     val trimmed = expression.dropLastWhile { it in "+-*/" }
                                     trimmed + op
                                 } else expression + op
-                            }, modifier = Modifier.weight(1f).testTag("calculator_key_${key}")) { Text(key) }
+                            }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f).testTag("calculator_key_${key}")) { Text(key) }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { expression = "" }, modifier = Modifier.weight(1f).testTag("calculator_clear")) { Text("清除") }
                     IconButton(onClick = { expression = expression.dropLast(1) }, modifier = Modifier.testTag("calculator_backspace")) { Icon(Icons.Filled.Backspace, "退格") }
-                    TextButton(onClick = { result?.let { expression = it.toPlainString() } }, enabled = result != null, modifier = Modifier.testTag("calculator_equals")) { Text("=") }
-                    TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
-                    Button(onClick = { result?.let(onComplete) }, enabled = result != null, modifier = Modifier.weight(1f)) { Text("完成") }
+                    TextButton(onClick = { result?.let { expression = it } }, enabled = result != null, modifier = Modifier.weight(1f).testTag("calculator_equals")) { Text("=") }
                 }
             }
         },
-        confirmButton = {}, dismissButton = {}
+        confirmButton = {
+            Button(onClick = { result?.let(onComplete) }, enabled = result != null) { Text("完成") }
+        },
+        dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.testTag("calculator_cancel")) { Text("取消") } }
     )
 }
 

@@ -2,6 +2,8 @@
 
 ## 第二阶段 test.6（开发中）
 
+- #26 两项任务在 Kotlin 编译时失败。已修正等号对字符串重复调用 toPlainString 的问题，待新提交验证。
+
 - 金额主体和计算器图标均打开自定义 BigDecimal 计算器；日期主体及图标均打开 Material 3 日期选择器。
 - 已增加真实 Compose UI 仪器测试，覆盖金额主体/图标、计算器精确回填与取消、日期主体/图标、确认及账单保存。versionCode 6，Room 结构不变。
 - 等待 GitHub Actions 完整测试及固定签名审批、test.5→test.6 覆盖安装验收；真机验收前不进入第三阶段。

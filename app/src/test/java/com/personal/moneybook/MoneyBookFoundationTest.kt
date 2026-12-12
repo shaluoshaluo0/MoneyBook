@@ -32,6 +32,18 @@ class MoneyBookFoundationTest {
         assertThrows(IllegalArgumentException::class.java) { MoneyCalculator.evaluate("1+") }
     }
 
+    @Test fun calculatorFormatsAndValidatesBeforeReturningToForm() {
+        assertEquals("50.00", MoneyCalculator.amountText("50", "CNY"))
+        assertEquals("5.00", MoneyCalculator.amountText("10/2", "CNY"))
+        assertEquals("20.00", MoneyCalculator.amountText("10+5*2", "CNY"))
+        assertEquals("0.30", MoneyCalculator.amountText("0.1+0.2", "CNY"))
+        assertEquals("1.234", MoneyCalculator.amountText("1.234", "KWD"))
+        assertEquals("50", MoneyCalculator.amountText("50", "JPY"))
+        for (invalid in listOf("1/0", "1+", "1..2", "0", "1-2", "99999999999999999999")) {
+            assertThrows(IllegalArgumentException::class.java) { MoneyCalculator.amountText(invalid, "CNY") }
+        }
+    }
+
     @Test fun datePickerRoundTripUsesCalendarDateInUtc() {
         val date = LocalDate.of(2026, 12, 13)
         assertEquals(date, DatePickerDate.fromMillis(DatePickerDate.toMillis(date)))
