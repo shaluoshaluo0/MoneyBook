@@ -34,6 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.waitForUpOrCancellation
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
@@ -309,7 +315,12 @@ private fun TransactionForm(
                 FilterChip(selected = kind == value, onClick = { kind = value; categoryId = editableCategories.firstOrNull { it.kind == value }?.id }, label = { Text(title) })
             }
         }
-        OutlinedTextField(amount, {}, Modifier.fillMaxWidth().clickable { showCalculator = true }, label = { Text("金额（$currency）") }, singleLine = true, readOnly = true, trailingIcon = { Icon(Icons.Filled.Calculate, "打开计算器") })
+        OutlinedTextField(amount, {}, Modifier.fillMaxWidth().testTag("transaction_amount").pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(pass = PointerEventPass.Initial)
+                if (waitForUpOrCancellation(pass = PointerEventPass.Initial) != null) showCalculator = true
+            }
+        }, label = { Text("金额（$currency）") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showCalculator = true }) { Icon(Icons.Filled.Calculate, "打开计算器", Modifier.testTag("calculator_button")) } })
         Spacer(Modifier.height(8.dp))
         DropdownChoice("${if (kind == TransactionKind.TRANSFER) "转出账户" else "账户"}", activeAccounts.map { it.id to "${it.name}（${it.currencyCode}）" }, accountId, { accountId = it; toAccountId = activeAccounts.firstOrNull { item -> item.id != it }?.id })
         if (kind == TransactionKind.TRANSFER) {
@@ -320,7 +331,12 @@ private fun TransactionForm(
                 item.id to (prefix + item.name)
             }, categoryId, { categoryId = it })
         }
-        OutlinedTextField(dateText, {}, Modifier.fillMaxWidth().clickable { showDatePicker = true }, label = { Text("日期") }, singleLine = true, readOnly = true, trailingIcon = { Icon(Icons.Filled.ExpandMore, "选择日期") })
+        OutlinedTextField(dateText, {}, Modifier.fillMaxWidth().testTag("transaction_date").pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(pass = PointerEventPass.Initial)
+                if (waitForUpOrCancellation(pass = PointerEventPass.Initial) != null) showDatePicker = true
+            }
+        }, label = { Text("日期") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showDatePicker = true }) { Icon(Icons.Filled.ExpandMore, "选择日期", Modifier.testTag("date_picker_button")) } })
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("备注（可选）") }, minLines = 2)
         inputError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(16.dp))

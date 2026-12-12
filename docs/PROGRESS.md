@@ -1,5 +1,12 @@
 # 开发进度
 
+## 第二阶段 test.6（开发中）
+
+- 金额主体和计算器图标均打开自定义 BigDecimal 计算器；日期主体及图标均打开 Material 3 日期选择器。
+- 已增加真实 Compose UI 仪器测试，覆盖金额主体/图标、计算器精确回填与取消、日期主体/图标、确认及账单保存。versionCode 6，Room 结构不变。
+- 等待 GitHub Actions 完整测试及固定签名审批、test.5→test.6 覆盖安装验收；真机验收前不进入第三阶段。
+
+
 ## 第二阶段 test.5（2026-12-13）
 
 - [Actions #22 第 2 次运行](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49003491574) 对应提交 `716e11190df480e15d4701345b19de51c0684c24`，build、instrumentation、delivery 全部成功；debug-signing 已本人审批。
