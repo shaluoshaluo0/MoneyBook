@@ -315,7 +315,10 @@ private fun TransactionForm(
         if (kind == TransactionKind.TRANSFER) {
             DropdownChoice("转入账户", activeAccounts.filter { it.id != accountId }.map { it.id to "${it.name}（${it.currencyCode}）" }, toAccountId, { toAccountId = it })
         } else {
-            DropdownChoice("分类", categories.map { it.id to it.name }, categoryId, { categoryId = it })
+            DropdownChoice("分类", categories.map { item ->
+                val prefix = item.parentId?.let { parentId -> editableCategories.firstOrNull { it.id == parentId }?.name?.plus(" › ") }.orEmpty()
+                item.id to (prefix + item.name)
+            }, categoryId, { categoryId = it })
         }
         OutlinedTextField(dateText, {}, Modifier.fillMaxWidth().clickable { showDatePicker = true }, label = { Text("日期") }, singleLine = true, readOnly = true, trailingIcon = { Icon(Icons.Filled.ExpandMore, "选择日期") })
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("备注（可选）") }, minLines = 2)
