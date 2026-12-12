@@ -20,29 +20,35 @@ class TransactionFormUiTest {
     @Test fun amountBodyAndCalculatorIconOpenCalculatorAndReturnExactResult() {
         openTransactionForm()
         compose.onNodeWithTag("transaction_amount").performClick()
-        compose.onNodeWithText("清除").assertIsDisplayed()
-        listOf("5", "0").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithTag("calculator_clear").assertIsDisplayed()
+        listOf("5", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("50")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("50.00")
 
         compose.onNodeWithTag("calculator_button").performClick()
-        compose.onNodeWithText("清除").performClick()
-        listOf("1", "0", "÷", "2").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithTag("calculator_clear").performClick()
+        listOf("1", "0", "÷", "2").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("5")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("5.00")
+
+        compose.onNodeWithTag("calculator_button").performClick()
+        compose.onNodeWithTag("calculator_clear").performClick()
+        listOf("1", "0", "+", "5", "×", "2").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
+        compose.onNodeWithText("完成").performClick()
+        compose.onNodeWithTag("transaction_amount").assertTextContains("20.00")
 
         compose.onNodeWithTag("transaction_amount").performClick()
-        compose.onNodeWithText("清除").performClick()
-        listOf("0", ".", "1").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithTag("calculator_clear").performClick()
+        listOf("0", ".", "1").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("5")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("20.00")
     }
 
     @Test fun dateBodyAndArrowOpenPickerAndConfirmedDateIsSaved() {
         openTransactionForm()
         compose.onNodeWithTag("calculator_button").performClick()
-        compose.onNodeWithText("清除").performClick()
-        listOf("1", ".", "0", "0").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithTag("calculator_clear").performClick()
+        listOf("1", ".", "0", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("transaction_date").performClick()
         compose.onNodeWithText("确定").assertIsDisplayed()

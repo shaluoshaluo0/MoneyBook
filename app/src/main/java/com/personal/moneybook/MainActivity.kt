@@ -320,7 +320,7 @@ private fun TransactionForm(
                 awaitFirstDown(pass = PointerEventPass.Initial)
                 if (waitForUpOrCancellation(pass = PointerEventPass.Initial) != null) showCalculator = true
             }
-        }, label = { Text("金额（$currency）") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showCalculator = true }) { Icon(Icons.Filled.Calculate, "打开计算器", Modifier.testTag("calculator_button")) } })
+        }, label = { Text("金额（$currency）") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showCalculator = true }, modifier = Modifier.testTag("calculator_button")) { Icon(Icons.Filled.Calculate, "打开计算器") } })
         Spacer(Modifier.height(8.dp))
         DropdownChoice("${if (kind == TransactionKind.TRANSFER) "转出账户" else "账户"}", activeAccounts.map { it.id to "${it.name}（${it.currencyCode}）" }, accountId, { accountId = it; toAccountId = activeAccounts.firstOrNull { item -> item.id != it }?.id })
         if (kind == TransactionKind.TRANSFER) {
@@ -336,7 +336,7 @@ private fun TransactionForm(
                 awaitFirstDown(pass = PointerEventPass.Initial)
                 if (waitForUpOrCancellation(pass = PointerEventPass.Initial) != null) showDatePicker = true
             }
-        }, label = { Text("日期") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showDatePicker = true }) { Icon(Icons.Filled.ExpandMore, "选择日期", Modifier.testTag("date_picker_button")) } })
+        }, label = { Text("日期") }, singleLine = true, readOnly = true, trailingIcon = { IconButton(onClick = { showDatePicker = true }, modifier = Modifier.testTag("date_picker_button")) { Icon(Icons.Filled.ExpandMore, "选择日期") } })
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("备注（可选）") }, minLines = 2)
         inputError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(16.dp))
@@ -412,13 +412,14 @@ private fun CalculatorDialog(initial: String, onCancel: () -> Unit, onComplete: 
                                     val trimmed = expression.dropLastWhile { it in "+-*/" }
                                     trimmed + op
                                 } else expression + op
-                            }, modifier = Modifier.weight(1f)) { Text(key) }
+                            }, modifier = Modifier.weight(1f).testTag("calculator_key_${key}")) { Text(key) }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { expression = "" }, modifier = Modifier.weight(1f)) { Text("清除") }
-                    IconButton(onClick = { expression = expression.dropLast(1) }) { Icon(Icons.Filled.Backspace, "退格") }
+                    TextButton(onClick = { expression = "" }, modifier = Modifier.weight(1f).testTag("calculator_clear")) { Text("清除") }
+                    IconButton(onClick = { expression = expression.dropLast(1) }, modifier = Modifier.testTag("calculator_backspace")) { Icon(Icons.Filled.Backspace, "退格") }
+                    TextButton(onClick = { result?.let { expression = it.toPlainString() } }, enabled = result != null, modifier = Modifier.testTag("calculator_equals")) { Text("=") }
                     TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
                     Button(onClick = { result?.let(onComplete) }, enabled = result != null, modifier = Modifier.weight(1f)) { Text("完成") }
                 }
