@@ -218,6 +218,7 @@ class TransactionFormUiTest {
 
         compose.onNodeWithTag("category_path").assertTextContains("分类：请选择")
         compose.onNodeWithText("交通").performClick()
+        compose.onNodeWithTag("category_path").assertTextContains("分类：交通")
         setTime()
         date.assertTextContains(chosen.toString())
         val before = step("读取保存前的账单编号") { readRows().map { it.id }.toSet() }
@@ -227,10 +228,17 @@ class TransactionFormUiTest {
                 .assertTextContains("保存").assertIsDisplayed().assertIsEnabled()
             val center = save.fetchSemanticsNode().boundsInRoot.center
             Log.d("MoneyBookDateTest", "原提示区包含保存中心=${previousMessage.contains(center)}")
-            save.performTouchInput { doubleClick() }
+            save.performClick()
         }
         step("保存返回明细") {
-            awaitNode(hasTestTag("entries_title"))
+            try {
+                awaitNode(hasTestTag("entries_title"))
+            } catch (e: Exception) {
+                val added = readRows().count { it.id !in before }
+                val tags = listOf("navigation", "calculator_expression", "transaction_save", "category_path", "month")
+                    .filter { compose.onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isNotEmpty() }
+                throw AssertionError("保存后新增 $added 行，可见节点 $tags", e)
+            }
             compose.onNodeWithTag("entries_title").assertTextContains("账单明细").assertIsDisplayed()
         }
         step("显示账单保存成功提示") {
@@ -247,7 +255,8 @@ class TransactionFormUiTest {
             row.id
         }
         compose.onNodeWithText("全部").performClick()
-        compose.onNodeWithTag("entries").performScrollToNode(hasTestTag("edit_$id"))
+        awaitNode(hasTestTag("edit_$id"))
+        compose.onNodeWithTag("edit_$id").performScrollTo()
         step("明细流显示同一笔支出及所选日期") {
             awaitNode(hasTestTag("edit_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
@@ -279,6 +288,24 @@ class TransactionFormUiTest {
         }
         compose.onNodeWithTag("time_confirm").performClick()
         compose.onNodeWithTag("transaction_time").assertTextContains("04:40:25")
+    }
+
+    @Test fun rapidRepeatSaveWritesExactlyOneRow() {
+        openTransactionForm()
+        compose.onNodeWithTag("transaction_amount").performClick()
+        compose.onNodeWithTag("calculator_key_5").performClick()
+        compose.onNodeWithText("完成").performClick()
+        compose.onNodeWithText("购物").performClick()
+        compose.onNodeWithTag("category_path").assertTextContains("分类：购物")
+        val before = readRows().map { it.id }.toSet()
+        val save = compose.onNodeWithTag("transaction_save").assertIsEnabled()
+        // 同一帧连续触发两次保存事件，第二次不会误点返回后同一坐标的导航。
+        val action = checkNotNull(save.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action)
+        compose.runOnIdle { action(); action() }
+        awaitNode(hasTestTag("entries_title"))
+        val added = readRows().filterNot { it.id in before }
+        assertEquals(1, added.size)
+        assertEquals(500L, added.single().amountMinor)
     }
 
     @Test fun timeCancelRecreateAndAccountDoNotReopenCalculator() {

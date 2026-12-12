@@ -79,7 +79,7 @@ internal fun EntriesPage(
                                 if (expanded) state.accounts.filterNot { it.isArchived }.forEach {
                                     Row {
                                         Text(it.name, Modifier.weight(1f))
-                                        Text("${it.currencyCode} ${MoneyAmount.format(it.balanceMinor, it.currencyCode)}")
+                                        Text("${it.currencyCode} ${MoneyAmount.format(it.balanceMinor, it.currencyCode)}", Modifier.testTag("balance_${it.id}"))
                                     }
                                 }
                             }

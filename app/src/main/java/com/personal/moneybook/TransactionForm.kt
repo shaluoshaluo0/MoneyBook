@@ -116,7 +116,7 @@ internal fun TransactionForm(
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (large || maxWidth < 316.dp) Column { datePart(Modifier.fillMaxWidth()); timePart(Modifier.fillMaxWidth()) }
+                if (large || maxWidth < 282.dp) Column { datePart(Modifier.fillMaxWidth()); timePart(Modifier.fillMaxWidth()) }
                 else Row { datePart(Modifier.weight(3f)); timePart(Modifier.weight(2f)) }
             }
             HorizontalDivider()
@@ -197,13 +197,13 @@ private fun AccountChoice(label: String, tag: String, accounts: List<AccountBala
 @Composable
 private fun TimeDialog(seconds: Int?, dismiss: () -> Unit, confirm: (Int) -> Unit) {
     val initial = LocalTime.ofSecondOfDay((seconds ?: 0).toLong()).format(clockFormat).split(":")
-    var parts by rememberSaveable { mutableStateOf(ArrayList(initial)) }
+    var parts by rememberSaveable { mutableStateOf(initial) }
     val valid = parts.indices.all { (parts[it].toIntOrNull() ?: -1) in 0..(if (it == 0) 23 else 59) }
     AlertDialog(onDismissRequest = dismiss, title = { Text("设置时间") }, text = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("时", "分", "秒").forEachIndexed { i, label ->
                 OutlinedTextField(parts[i], { value ->
-                    if (value.length <= 2 && value.all { it in '0'..'9' }) parts = ArrayList(parts).apply { set(i, value) }
+                    if (value.length <= 2 && value.all { it in '0'..'9' }) parts = parts.mapIndexed { index, old -> if (index == i) value else old }
                 }, Modifier.weight(1f).testTag("time_$i"), label = { Text(label) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }

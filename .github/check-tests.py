@@ -7,7 +7,7 @@ directory, required = {
     "jvm": ("test-results/testDebugUnitTest", {"MoneyBookFoundationTest": 6, "EntryPeriodTest": 5}),
     "room": ("outputs/androidTest-results/connected", {
         "LedgerRepositoryTest": 6, "MigrationTest": 3, "UpgradePersistenceTest": 1,
-        "TransactionFormUiTest": 10, "StageTwoUiTest": 5,
+        "TransactionFormUiTest": 11, "StageTwoUiTest": 5,
     }),
 }[sys.argv[1]]
 

@@ -1,6 +1,12 @@
 package com.personal.moneybook
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -34,9 +40,17 @@ class StageTwoUiTest {
     private fun shot(name: String) {
         rule.waitForIdle()
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bitmap.recycle()
+        // ATD 没有可读的显示缓冲区，从当前活动窗口的真实视图树直接绘制。
+        onView(isRoot()).perform(object : ViewAction {
+            override fun getConstraints() = isRoot()
+            override fun getDescription() = "采集测试窗口"
+            override fun perform(controller: UiController, view: View) {
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bitmap))
+                File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            }
+        })
     }
 
     @Test fun monthNavigationAndBalance() {
@@ -56,12 +70,14 @@ class StageTwoUiTest {
         tag("month").assertTextContains("${today.year}年1月")
         rule.onNodeWithContentDescription("上个月").performClick()
         rule.onNodeWithText("账户实际余额").performClick()
-        rule.onNodeWithText("CNY 80.00").assertIsDisplayed()
+        tag("balance_1").assertTextContains("CNY 80.00").assertIsDisplayed()
+        tag("balance_2").assertTextContains("CNY 80.00").assertIsDisplayed()
         rule.onNodeWithText("全部").performClick()
         tag("CNY_支出").assertTextContains("20.00")
         rule.onNodeWithText("本月").performClick()
         tag("month").assertTextContains("${today.year}年${today.monthValue}月")
-        rule.onNodeWithText("CNY 80.00").assertIsDisplayed()
+        tag("balance_1").assertTextContains("CNY 80.00").assertIsDisplayed()
+        tag("balance_2").assertTextContains("CNY 80.00").assertIsDisplayed()
     }
 
     @Test fun gridExpansionScrollingAndType() {
