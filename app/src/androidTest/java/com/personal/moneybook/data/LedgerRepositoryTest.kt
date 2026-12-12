@@ -81,6 +81,31 @@ class LedgerRepositoryTest {
     }
 
     @Test
+    fun inactiveCategoryKeepsHistoryAndCrossCurrencyTransferIsRejected() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 1_000)
+        repository.saveAccount(null, "外币", "USD", 500)
+        val accounts = repository.observeAccounts(ledgerId).first()
+        val category = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
+        val expense = TransactionDraft(
+            kind = TransactionKind.EXPENSE, amountMinor = 100, accountId = accounts.first().id,
+            categoryId = category.id, date = LocalDate.of(2026, 5, 1)
+        )
+        val id = repository.saveTransaction(ledgerId, expense)
+        repository.deactivateCategory(category.id)
+        repository.saveTransaction(ledgerId, expense.copy(id = id, note = "修改备注"))
+        for (invalid in listOf(expense, expense.copy(
+            kind = TransactionKind.TRANSFER, categoryId = null, toAccountId = accounts.last().id
+        ))) {
+            val failure = runCatching { repository.saveTransaction(ledgerId, invalid) }.exceptionOrNull()
+            org.junit.Assert.assertTrue(failure is IllegalArgumentException)
+        }
+        val row = repository.observeTransactions(ledgerId).first().single()
+        assertEquals(category.id, row.categoryId)
+        assertEquals("修改备注", row.note)
+        assertEquals(listOf(900L, 500L), repository.observeBalances(ledgerId).first().map { it.balanceMinor })
+    }
+
+    @Test
     fun invalidTransferDoesNotWriteAndTransferDoesNotChangeCombinedBalance() = runBlocking {
         repository.saveAccount(null, "账户一", "CNY", 1_000)
         repository.saveAccount(null, "账户二", "CNY", 2_000)

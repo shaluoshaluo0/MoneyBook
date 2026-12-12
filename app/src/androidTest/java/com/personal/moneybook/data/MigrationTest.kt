@@ -1,0 +1,80 @@
+package com.personal.moneybook.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    @Test
+    fun upgradePreservesHistoryAndBalancesAfterReopen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "migration-1-2-${System.nanoTime()}.db"
+        try {
+            // 按阶段一实体建库。v1 已有 isActive，但没有该列的索引。
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                db.beginTransaction()
+                try {
+                    db.execSQL("""CREATE TABLE ledgers (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL, currencyCode TEXT NOT NULL, isArchived INTEGER NOT NULL)""")
+                    db.execSQL("""CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        ledgerId INTEGER NOT NULL, name TEXT NOT NULL, currencyCode TEXT NOT NULL,
+                        openingBalanceMinor INTEGER NOT NULL, isArchived INTEGER NOT NULL)""")
+                    db.execSQL("""CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL, kind TEXT NOT NULL, parentId INTEGER, icon TEXT NOT NULL,
+                        colorArgb INTEGER NOT NULL, sortOrder INTEGER NOT NULL, isActive INTEGER NOT NULL)""")
+                    db.execSQL("""CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        ledgerId INTEGER NOT NULL, kind TEXT NOT NULL, amountMinor INTEGER NOT NULL,
+                        currencyCode TEXT NOT NULL, accountId INTEGER NOT NULL, toAccountId INTEGER,
+                        categoryId INTEGER, occurredAtEpochDay INTEGER NOT NULL, note TEXT NOT NULL)""")
+                    for ((table, columns) in mapOf(
+                        "accounts" to listOf("ledgerId"),
+                        "categories" to listOf("parentId", "kind"),
+                        "transactions" to listOf("occurredAtEpochDay", "ledgerId", "accountId", "categoryId")
+                    )) {
+                        columns.forEach { db.execSQL("CREATE INDEX index_${table}_$it ON $table($it)") }
+                    }
+                    db.execSQL("INSERT INTO ledgers VALUES(1,'旧账本','CNY',0)")
+                    db.execSQL("INSERT INTO accounts VALUES(2,1,'现金','CNY',10000,0)")
+                    db.execSQL("INSERT INTO categories VALUES(3,'旧分类','expense',NULL,'category',0,0,0)")
+                    db.execSQL("INSERT INTO transactions VALUES(4,1,'expense',125,'CNY',2,NULL,3,20000,'测试')")
+                    db.version = 1
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+            repeat(2) {
+                val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
+                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2).build()
+                try {
+                    runBlocking {
+                        val repository = LedgerRepository(db)
+                        val ledgerId = repository.initialize()
+                        assertEquals(1L, ledgerId)
+                        assertEquals(false, repository.observeCategories().first().single().isActive)
+                        val row = repository.observeTransactions(ledgerId).first().single()
+                        assertEquals(4L, row.id)
+                        assertEquals("旧分类", row.categoryName)
+                        assertEquals("测试", row.note)
+                        assertEquals(9875L, repository.observeBalances(ledgerId).first().single().balanceMinor)
+                        db.openHelper.readableDatabase.query(
+                            "SELECT 1 FROM sqlite_master WHERE type='index' AND name='index_categories_isActive'"
+                        ).use { assertTrue(it.moveToFirst()) }
+                    }
+                } finally {
+                    db.close()
+                }
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+}

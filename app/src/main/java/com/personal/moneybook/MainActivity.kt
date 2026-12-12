@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -73,6 +72,7 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
     val scope = rememberCoroutineScope()
     var selectedTab by remember { mutableStateOf(AppTab.Entries) }
     var editTransaction by remember { mutableStateOf<TransactionRow?>(null) }
+    var savingTransaction by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<TransactionRow?>(null) }
     val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
@@ -115,14 +115,20 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
                     editing = editTransaction,
                     modifier = Modifier.padding(padding),
                     onCancel = { editTransaction = null; selectedTab = AppTab.Entries },
-                    onSave = { draft ->
+                    onSave = save@{ draft ->
+                        if (savingTransaction) return@save
+                        savingTransaction = true
                         scope.launch {
                             try {
                                 viewModel.saveTransaction(draft)
                                 editTransaction = null
                                 selectedTab = AppTab.Entries
                                 showMessage("账单已保存")
-                            } catch (error: Exception) { showMessage(error.message ?: "账单保存失败") }
+                            } catch (error: Exception) {
+                                showMessage(error.message ?: "账单保存失败")
+                            } finally {
+                                savingTransaction = false
+                            }
                         }
                     }
                 )
@@ -301,6 +307,10 @@ private fun TransactionForm(
                             date = epochDate,
                             note = note
                         ))
+                    } catch (_: java.time.format.DateTimeParseException) {
+                        inputError = "请输入有效日期，例如 2026-05-01"
+                    } catch (_: ArithmeticException) {
+                        inputError = "金额超出范围或小数位过多"
                     } catch (error: Exception) { inputError = error.message ?: "输入内容无效" }
                 },
                 modifier = Modifier.weight(1f),
@@ -310,20 +320,25 @@ private fun TransactionForm(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DropdownChoice(label: String, options: List<Pair<Long, String>>, selectedId: Long?, onSelect: (Long) -> Unit) {
     var expanded by remember(label, options) { mutableStateOf(false) }
     val selected = options.firstOrNull { it.first == selectedId }?.second.orEmpty()
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    ) {
         OutlinedTextField(
             value = selected,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Filled.ExpandMore, null) }
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (options.isEmpty()) DropdownMenuItem(text = { Text("暂无可选项") }, onClick = { expanded = false }, enabled = false)
             options.forEach { option -> DropdownMenuItem(text = { Text(option.second) }, onClick = { onSelect(option.first); expanded = false }) }
         }
@@ -381,7 +396,18 @@ private fun AccountDialog(account: AccountBalance?, onDismiss: () -> Unit, onSav
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { try { onSave(name, currency, MoneyAmount.parseBalanceMinor(opening.ifBlank { "0" }, currency)) } catch (e: Exception) { error = e.message ?: "输入无效" } }) { Text("保存") } },
+        confirmButton = {
+            TextButton(onClick = {
+                try {
+                    require(name.isNotBlank()) { "请输入账户名称" }
+                    onSave(name, currency.trim(), MoneyAmount.parseBalanceMinor(opening.ifBlank { "0" }, currency.trim()))
+                } catch (_: ArithmeticException) {
+                    error = "期初余额超出范围或小数位过多"
+                } catch (e: Exception) {
+                    error = e.message ?: "输入无效"
+                }
+            }) { Text("保存") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }
