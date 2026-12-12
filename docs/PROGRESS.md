@@ -18,7 +18,7 @@
 
 - 本机缺少 Java/JDK，`gradlew.bat testDebugUnitTest lintDebug assembleDebug` 因 `JAVA_HOME` 未设置且找不到 `java` 而退出码 1；本轮未能运行测试、Lint 或生成 APK。
 - Actions 第 3 次运行在 Android SDK 初始化失败：`setup-android@v3` 默认调用已不可安装的 `sdkmanager tools`。已按 action 文档设置 `packages: ''`，后续单独安装 Android 35 平台和 Build Tools 35.0.0。
-- 第二阶段首轮 CI 的模拟器测试因 Runner 无硬件虚拟化而失败，仪器测试尚未运行；已启用 TCG 软件模拟并改用 `google_atd` 测试镜像，待 CI 验证。
+- 第二阶段仪器测试 CI：首轮 Runner 无硬件虚拟化；后续 TCG 已成功启动 `google_atd`，但动作脚本直接执行 Windows checkout 的 `gradlew` 遇到 `Permission denied`（退出码 126），仪器测试尚未运行。已改用 `bash ./gradlew`，待 CI 验证。
 - Room schema 生成、依赖解析和工作流 action 实际执行尚待首次 CI 验证。
 
 ## 测试结果
