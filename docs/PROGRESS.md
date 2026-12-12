@@ -1,5 +1,13 @@
 # 开发进度
 
+## 第二阶段 test.4（2026-12-13）
+
+- [Actions 运行](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/48996965201) 对应提交 `90080b5645ebe71fd54f5e98574827891e1f6979`，build、instrumentation、delivery 全部成功。用户本人审批签名环境。
+- JVM 2/2，API 35 KVM 仪器测试 5/5，含 Room v1→v2 迁移；Lint 0 错误、36 条警告。新签名任务读取环境密钥，三个 APK 固定证书检查和 KVM 3→4 覆盖安装及账务保留均通过。
+- [下载 Artifact](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/48996965201/artifacts/16627140396)，[本机交付件](../deliveries/MoneyBook-0.1.0-test.4.apk)，APK SHA-256 `5d028f00b27a46533ade920c170fd6e7ac7dbfa08647c60038749e0cdb95e91e`。下载包 SHA-256 `40cd4e06762b996b15ab81fa06566915567339583ac46a7b9cf6100af19b8976`。本机已再次核验 APK v2 签名和固定证书指纹。
+- 独立 USB 加密副本从重新插入的 U 盘恢复成功，证书指纹及随机数据签名验证通过。签名材料仅保存在 `debug-signing` 环境，仓库级 Actions Secrets 为 0。
+- 第二阶段仍待真机验收。通过后再开始第三阶段。
+
 ## 第二阶段待真机验收（2026-12-12）
 
 本地账本、账户、分类、收入、支出、转账、账单编辑删除与余额计算已实现。第一阶段真机仅验收了导航。第二阶段按[测试计划](TEST_PLAN.md)验收通过后再开始第三阶段。
