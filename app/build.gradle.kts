@@ -20,6 +20,9 @@ android {
         versionName = "0.1.0-test.$testVersionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    if (providers.gradleProperty("moneybookUnsigned").orNull == "true") {
+        buildTypes.getByName("debug").signingConfig = null
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

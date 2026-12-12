@@ -6,12 +6,6 @@ on:
   pull_request:
     paths-ignore: ['docs/**', 'README.md', 'AGENTS.md']
   workflow_dispatch:
-    inputs:
-      deliver:
-        description: 按固定测试证书签名并验证覆盖安装
-        type: boolean
-        required: true
-        default: false
 permissions:
   contents: read
 jobs:
@@ -37,13 +31,17 @@ jobs:
           python3 .github/check-tests.py jvm
           test -s app/build/reports/lint-results-debug.xml
           sha256sum app/build/outputs/apk/debug/app-debug.apk
-      - name: 检查交付门槛
-        if: github.event_name == 'workflow_dispatch' && inputs.deliver
-        env:
-          READY: ${{ vars.MONEYBOOK_SIGNING_READY }}
-        run: |
-          test "$GITHUB_REF" = refs/heads/main
-          test "$READY" = true || { echo "受保护环境尚未就绪，停止交付"; exit 1; }
+      - name: 生成本机签名输入（不含应用签名）
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: bash .github/prepare-upgrade.sh
+      - name: 保存构建输入，禁止直接安装
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: moneybook-unsigned-inputs
+          path: ${{ runner.temp }}/moneybook-input/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -101,50 +99,4 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/**/*.xml
-          if-no-files-found: error
-
-  delivery:
-    needs: [build, instrumentation]
-    if: github.event_name == 'workflow_dispatch' && inputs.deliver && github.ref == 'refs/heads/main' && vars.MONEYBOOK_SIGNING_READY == 'true'
-    environment: moneybook-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    permissions:
-      contents: read
-    concurrency: moneybook-test-delivery
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: 检查硬件加速并生成相邻两个测试版本
-        run: |
-          test -c /dev/kvm
-          sudo chgrp "$(id -gn)" /dev/kvm
-          sudo chmod g+rw /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "emulator"
-          "$ANDROID_HOME/emulator/emulator" -accel-check
-          bash .github/prepare-upgrade.sh
-      - name: 固定签名并校验证书
-        env:
-          TEST_STORE_B64: ${{ secrets.MONEYBOOK_TEST_STORE_B64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.MONEYBOOK_TEST_STORE_PASSWORD }}
-        run: bash .github/sign-test.sh
-      - name: 同签名升级及账务持久化检查
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: 35
-          target: google_atd
-          arch: x86_64
-          disable-linux-hw-accel: false
-          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: bash .github/verify-upgrade.sh
-      - name: 核对最终文件摘要
-        run: cd app/build/delivery && sha256sum --check SHA256SUMS
-      - name: 上传已验签且通过覆盖安装的测试版
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: moneybook-fixed-debug-${{ github.run_number }}
-          path: |
-            app/build/delivery/app-debug.apk
-            app/build/delivery/SHA256SUMS
           if-no-files-found: error
