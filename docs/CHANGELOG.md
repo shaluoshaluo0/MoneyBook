@@ -23,4 +23,5 @@
 - GitHub Actions 配置检查包含 JDK 17、Android SDK 35、Wrapper 校验、JVM 测试、Lint、Debug APK 构建与报告上传；尚未触发或验证运行。
 - 已创建本地根提交 `ee7dd15e4c89d7bb9be7c79fd9569f16be078fdf`（初始化 MoneyBook 第一阶段工程），进度记录更新已通过普通非强制推送发布。
 - 初次 GitHub HTTPS 查询/推送遇到连接重置/超时，随后普通非强制推送成功；最近一次状态检查确认本地 `main` 与 `origin/main` 同步。
-- 本机构建因缺少 Java/JDK 失败；当前没有 Actions 运行状态或 APK Artifact 的可查询连接，故 CI 与 APK 尚未验证。
+- 本机构建因缺少 Java/JDK 失败；Actions 第 3 次运行失败且未生成 APK Artifact。
+- GitHub Actions 第 3 次运行的 Wrapper 校验通过，但 Android SDK 初始化因默认请求已移除的 `tools` 包失败，后续构建步骤跳过。工作流已改为跳过 action 默认包安装并单独安装 API 35 平台与 Build Tools；待新一轮 CI 验证。
