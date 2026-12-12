@@ -91,7 +91,7 @@ class LedgerRepositoryTest {
             categoryId = category.id, date = LocalDate.of(2026, 5, 1)
         )
         val id = repository.saveTransaction(ledgerId, expense)
-        repository.deactivateCategory(category.id)
+        repository.setCategoryActive(category.id, false)
         repository.saveTransaction(ledgerId, expense.copy(id = id, note = "修改备注"))
         for (invalid in listOf(expense, expense.copy(
             kind = TransactionKind.TRANSFER, categoryId = null, toAccountId = accounts.last().id
@@ -133,7 +133,8 @@ class LedgerRepositoryTest {
         val original = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
         val parentId = original.id
         repository.saveCategory(parentId, "餐饮", CategoryKind.EXPENSE)
-        val childId = repository.run { saveCategory(null, "午餐", CategoryKind.EXPENSE, parentId) }
+        repository.saveCategory(null, "午餐", CategoryKind.EXPENSE, parentId)
+        val childId = repository.observeCategories().first().first { it.name == "午餐" }.id
         val child = repository.observeCategories().first().first { it.id == childId }
         assertEquals(parentId, child.parentId)
         assertThrows(IllegalArgumentException::class.java) {
@@ -155,7 +156,8 @@ class LedgerRepositoryTest {
         repository.saveAccount(null, "现金", "CNY", 1000)
         val account = repository.observeBalances(ledgerId).first().single()
         val parent = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
-        val id = repository.saveCategory(null, "午餐", CategoryKind.EXPENSE, parent.id)
+        repository.saveCategory(null, "午餐", CategoryKind.EXPENSE, parent.id)
+        val id = repository.observeCategories().first().first { it.name == "午餐" }.id
         val transactionId = repository.saveTransaction(ledgerId, TransactionDraft(
             kind = TransactionKind.EXPENSE, amountMinor = 100, accountId = account.id,
             categoryId = id, date = LocalDate.of(2026, 12, 13)
