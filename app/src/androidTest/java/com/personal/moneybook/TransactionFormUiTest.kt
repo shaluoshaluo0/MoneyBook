@@ -1,6 +1,6 @@
 package com.personal.moneybook
 
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,7 +20,7 @@ class TransactionFormUiTest {
     @Test fun amountBodyAndCalculatorIconOpenCalculatorAndReturnExactResult() {
         openTransactionForm()
         compose.onNodeWithTag("transaction_amount").performClick()
-        compose.onNodeWithText("清除").assertExists()
+        compose.onNodeWithText("清除").assertIsDisplayed()
         listOf("5", "0").forEach { compose.onNodeWithText(it).performClick() }
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("transaction_amount").assertTextContains("50")
@@ -45,14 +45,14 @@ class TransactionFormUiTest {
         listOf("1", ".", "0", "0").forEach { compose.onNodeWithText(it).performClick() }
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("transaction_date").performClick()
-        compose.onNodeWithText("确定").assertExists()
+        compose.onNodeWithText("确定").assertIsDisplayed()
         compose.onNodeWithText("取消").performClick()
 
         compose.onNodeWithTag("date_picker_button").performClick()
         compose.onNodeWithText("确定").performClick()
         compose.onNodeWithText("保存").performClick()
-        compose.onNodeWithText("账单已保存").assertExists()
-        compose.onNodeWithText("CNY 1.00", substring = true).assertExists()
+        compose.onNodeWithText("账单已保存").assertIsDisplayed()
+        compose.onNodeWithText("CNY 1.00", substring = true).assertIsDisplayed()
     }
 
     private fun openTransactionForm() {
@@ -65,3 +65,4 @@ class TransactionFormUiTest {
         compose.onNodeWithContentDescription("记一笔").performClick()
     }
 }
+
