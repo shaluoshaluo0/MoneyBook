@@ -1,0 +1,75 @@
+package com.personal.moneybook
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import com.personal.moneybook.data.AccountBalance
+import com.personal.moneybook.data.CategoryEntity
+import com.personal.moneybook.data.LedgerRepository
+import com.personal.moneybook.data.MoneyBookDatabase
+import com.personal.moneybook.data.TransactionDraft
+import com.personal.moneybook.data.TransactionRow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+
+data class DashboardState(
+    val ledgerId: Long? = null,
+    val accounts: List<AccountBalance> = emptyList(),
+    val categories: List<CategoryEntity> = emptyList(),
+    val transactions: List<TransactionRow> = emptyList(),
+    val loading: Boolean = true,
+    val error: String? = null
+)
+
+class MoneyBookViewModel(application: Application) : AndroidViewModel(application) {
+    private val database = Room.databaseBuilder(application, MoneyBookDatabase::class.java, "moneybook.db")
+        .addMigrations(MoneyBookDatabase.MIGRATION_1_2)
+        .build()
+    private val repository = LedgerRepository(database)
+    private val activeLedgerId = MutableStateFlow<Long?>(null)
+    private val _state = MutableStateFlow(DashboardState())
+    val state: StateFlow<DashboardState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                val ledgerId = repository.initialize()
+                activeLedgerId.value = ledgerId
+                combine(
+                    repository.observeBalances(ledgerId),
+                    repository.observeCategories(),
+                    repository.observeTransactions(ledgerId)
+                ) { accounts, categories, transactions ->
+                    DashboardState(ledgerId, accounts, categories, transactions, loading = false)
+                }.collect { _state.value = it }
+            } catch (exception: Exception) {
+                _state.update { it.copy(loading = false, error = exception.message ?: "本地数据初始化失败") }
+            }
+        }
+    }
+
+    suspend fun saveTransaction(draft: TransactionDraft): Long =
+        repository.saveTransaction(activeLedgerId.value ?: error("账本尚未准备好"), draft)
+
+    suspend fun deleteTransaction(id: Long) = repository.deleteTransaction(id)
+
+    suspend fun saveAccount(id: Long?, name: String, currency: String, openingBalance: Long) =
+        repository.saveAccount(id, name, currency, openingBalance)
+
+    suspend fun archiveAccount(id: Long) = repository.archiveAccount(id)
+
+    suspend fun saveCategory(id: Long?, name: String, kind: String) = repository.saveCategory(id, name, kind)
+
+    suspend fun deactivateCategory(id: Long) = repository.deactivateCategory(id)
+
+    override fun onCleared() {
+        database.close()
+        super.onCleared()
+    }
+}
