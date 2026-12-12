@@ -20,7 +20,7 @@
 
 ### 获取测试版
 
-使用有仓库读取权限的 GitHub 账号登录，进入 [Android CI](https://github.com/shaluoshaluo0/MoneyBook/actions/workflows/android.yml)，按提交号核对运行记录，从 **Artifacts** 下载 `moneybook-debug-apk` 并解压得到 `app-debug.apk`。基础任务单独成功时也会上传 APK，验收前请核对仪器任务结果。不同运行的调试签名可能不同，若覆盖安装提示签名冲突，请保留原应用和数据，换用独立测试设备。
+测试版仅由本机固定开发证书签名。普通 Android CI 提供测试报告及 `moneybook-unsigned-inputs` 构建输入，不能直接安装。通过“固定签名覆盖安装”工作流后，从其 Artifacts 下载 `moneybook-fixed-debug-<源运行ID>` 并解压。交付状态见 [开发进度](docs/PROGRESS.md)，操作见 [签名规范](docs/DEBUG_SIGNING.md)。原第 4、9 次测试版与固定签名不兼容，请保留原安装和数据。正式签名另行管理。
 
 不要提交签名密钥、密码或 `local.properties`。上传前再次检查 `git status` 和 `.gitignore`。
 
