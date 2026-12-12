@@ -1,5 +1,6 @@
 package com.personal.moneybook
 
+import android.util.Log
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,7 +12,9 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.assertTextContains
@@ -22,8 +25,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.room.Room
 import com.personal.moneybook.data.DatePickerDate
+import com.personal.moneybook.data.MoneyBookDatabase
+import com.personal.moneybook.data.TransactionEntity
 import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,81 +82,227 @@ class TransactionFormUiTest {
         compose.onNodeWithTag("transaction_amount").assertTextContains("10.00")
     }
 
-    @Test fun dateBodyAndArrowOpenPickerAndConfirmedDateIsSaved() {
-        openTransactionForm()
-        compose.onNodeWithTag("calculator_button").performClick()
-        compose.onNodeWithTag("calculator_clear").performClick()
-        listOf("1", ".", "0", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
-        compose.onNodeWithText("完成").performClick()
-        val today = LocalDate.now()
-        val chosen = today.withDayOfMonth(if (today.dayOfMonth == 15) 16 else 15)
-        val date = compose.onNodeWithTag("transaction_date")
-        date.assertTextContains(today.toString())
-        date.performScrollTo().performClick()
-        selectDay(chosen)
-        compose.onNodeWithTag("date_cancel").assertIsDisplayed().performClick()
-        compose.onNode(isDialog()).assertDoesNotExist()
-        date.assertTextContains(today.toString())
+    // 固定测试时钟的日历起点，目标日按当月长度推算，不依赖运行时的月份或语言。
+    private val initial = LocalDate.ofEpochDay(0)
+    private val chosen = initial.plusDays(initial.lengthOfMonth() / 2L)
+    private val date get() = compose.onNodeWithTag("transaction_date")
 
-        compose.onNodeWithTag("date_picker_button").assertIsDisplayed().performClick()
-        selectDay(chosen)
-        compose.onNodeWithText("确定").assertIsDisplayed().performClick()
-        compose.onNode(isDialog()).assertDoesNotExist()
-        date.assertTextContains(chosen.toString())
-        compose.onNodeWithText("账户已保存").assertDoesNotExist()
-        compose.onNodeWithText("保存").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
-        waitForText("账单明细")
-        waitForText("账单已保存")
-        compose.onNodeWithText("账单已保存").assertIsDisplayed()
-        // 保存提示和 Room 明细流独立更新。
-        waitForText("−CNY 1.00")
-        compose.onNodeWithText("CNY 1.00", substring = true).assertIsDisplayed()
-        compose.onNodeWithText(chosen.toString(), substring = true).assertIsDisplayed()
-        compose.onNodeWithContentDescription("编辑账单").performClick()
-        date.assertTextContains(chosen.toString())
-        compose.onNodeWithTag("transaction_amount").performClick()
-        compose.onNodeWithTag("calculator_expression").assertTextContains("1.00")
+    @Test fun dateBodyOpensPicker() {
+        startDateForm()
+        openPicker(arrow = false)
+    }
+
+    @Test fun dateArrowOpensPicker() {
+        startDateForm()
+        openPicker(arrow = true)
+    }
+
+    @Test fun dateSelectionChangesSelectedCell() {
+        startDateForm()
+        openPicker(arrow = false)
+        selectDay()
+    }
+
+    @Test fun dateConfirmationClosesDialog() {
+        startDateForm()
+        openPicker(arrow = true)
+        selectDay()
+        confirmDay()
+    }
+
+    @Test fun confirmedDateReturnsToField() {
+        startDateForm()
+        openPicker(arrow = false)
+        selectDay()
+        confirmDay()
+        checkReturnedDate()
+    }
+
+    @Test fun dateCancellationRetainsOriginalDate() {
+        startDateForm()
+        openPicker(arrow = true)
+        selectDay()
+        cancelDay()
+        openPicker(arrow = false)
+    }
+
+    @Test fun dateBodyAndArrowOpenPickerAndConfirmedDateIsSaved() {
+        val id = saveAndVerifyDate()
+        reopen(id)
+    }
+
+    @Test fun savedDateSurvivesActivityRecreationAndEditing() {
+        val id = saveAndVerifyDate()
+        step("重建界面后加载同一笔明细") {
+            compose.activityRule.scenario.recreate()
+            awaitNode(hasTestTag("edit_$id"))
+        }
+        reopen(id)
+    }
+
+    private fun startDateForm() = step("进入新账单并核对初始日期") {
+        val activity = compose.activity
+        compose.runOnIdle { activity.currentDate = { initial } }
+        Log.d("MoneyBookDateTest", "语言=${activity.resources.configuration.locales[0]} 时区=${ZoneId.systemDefault()}")
+        compose.onNodeWithContentDescription("记一笔").performClick()
+        date.assertTextContains(initial.toString())
+    }
+
+    private fun openPicker(arrow: Boolean) = step(if (arrow) "箭头打开日期弹窗" else "主体打开日期弹窗") {
+        date.performScrollTo().assertIsDisplayed()
+        if (arrow) compose.onNodeWithTag("date_picker_button").assertIsDisplayed().performClick()
+        else date.performClick()
+        compose.onNode(isDialog()).assertExists()
+        compose.onNodeWithTag("date_picker").assertIsDisplayed()
+        compose.onNodeWithTag("date_confirm").assertTextContains("确定").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("date_cancel").assertIsDisplayed()
+        compose.onNode(dayCell(initial)).assertIsSelected()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
-    private fun selectDay(chosen: LocalDate) {
-        // Material 3 1.3.1 将完整的本地化日期写入日期格的 Text，清空日号子节点的语义。
+    private fun dayCell(value: LocalDate): SemanticsMatcher {
+        // Material 3 1.3.1 将完整日期放在可点击日期格的 Text，而非数字子节点或 ContentDescription。
+        val locale = compose.activity.resources.configuration.locales[0]
         val label = checkNotNull(DatePickerDefaults.dateFormatter().formatDate(
-            DatePickerDate.toMillis(chosen),
-            compose.activity.resources.configuration.locales[0],
-            forContentDescription = true
+            DatePickerDate.toMillis(value), locale, forContentDescription = true
         ))
-        val cell = hasAnyAncestor(isDialog()) and hasClickAction() and hasText(label)
-        compose.waitUntil(timeoutMillis = 12_000) {
-            compose.onAllNodes(cell).fetchSemanticsNodes().size == 1
-        }
-        compose.onNodeWithText("确定").assertIsDisplayed()
+        return hasAnyAncestor(isDialog()) and hasClickAction() and hasText(label)
+    }
+
+    private fun selectDay() = step("匹配唯一可点击日期格并检查选中状态变化") {
+        val cell = dayCell(chosen)
+        awaitNode(cell)
         val day = compose.onNode(cell)
         day.assertIsDisplayed().assertIsNotSelected().performClick()
         day.assertIsSelected()
+        compose.onNode(dayCell(initial)).assertIsNotSelected()
         day.printToLog("MoneyBookDateTest")
+        compose.onNode(cell, useUnmergedTree = true).assertIsSelected().printToLog("MoneyBookDateTest")
     }
 
-    private fun waitForText(text: String) {
-        compose.waitUntil(timeoutMillis = 12_000) {
-            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun confirmDay() = step("确认日期后关闭弹窗") {
+        compose.onNodeWithTag("date_confirm").assertIsEnabled().performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    private fun checkReturnedDate() = step("确认后回填所选日期") {
+        date.assertTextContains(chosen.toString())
+    }
+
+    private fun cancelDay() = step("取消关闭弹窗并保留原日期") {
+        compose.onNodeWithTag("date_cancel").assertIsDisplayed().performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        date.assertTextContains(initial.toString())
+    }
+
+    private fun saveAndVerifyDate(): Long {
+        val previousMessage = openTransactionForm()
+        step("用内置计算器输入测试金额") {
+            compose.onNodeWithTag("calculator_button").performClick()
+            compose.onNodeWithTag("calculator_clear").performClick()
+            listOf("1", ".", "0", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
+            compose.onNodeWithText("完成").performClick()
+            compose.onNodeWithTag("transaction_amount").assertTextContains("1.00")
+        }
+        openPicker(arrow = false)
+        selectDay()
+        cancelDay()
+        openPicker(arrow = true)
+        selectDay()
+        confirmDay()
+        checkReturnedDate()
+
+        val before = step("读取保存前的账单编号") { readRows().map { it.id }.toSet() }
+        step("旧提示已消失，保存按钮可见且可用") {
+            compose.onNodeWithText("账户已保存").assertDoesNotExist()
+            val save = compose.onNodeWithTag("transaction_save").performScrollTo()
+                .assertTextContains("保存").assertIsDisplayed().assertIsEnabled()
+            val center = save.fetchSemanticsNode().boundsInRoot.center
+            Log.d("MoneyBookDateTest", "原提示区包含保存中心=${previousMessage.contains(center)}")
+            save.performClick()
+        }
+        step("保存返回明细") {
+            awaitNode(hasTestTag("entries_title"))
+            compose.onNodeWithTag("entries_title").assertTextContains("账单明细").assertIsDisplayed()
+        }
+        step("显示账单保存成功提示") {
+            awaitNode(hasText("账单已保存"))
+            compose.onNodeWithText("账单已保存").assertIsDisplayed()
+        }
+        val id = step("独立 Room 连接核对唯一新增行、日期和金额") {
+            val added = readRows().filterNot { it.id in before }
+            assertEquals("新增行数", 1, added.size)
+            val row = added.single()
+            assertEquals("入库日期", chosen.toEpochDay(), row.occurredAtEpochDay)
+            assertEquals("入库金额（分）", 100L, row.amountMinor)
+            row.id
+        }
+        step("明细流显示同一笔支出及所选日期") {
+            awaitNode(hasTestTag("edit_$id"))
+            compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
+                .assertTextContains("−CNY 1.00").assertIsDisplayed()
+            compose.onNodeWithTag("detail_$id", useUnmergedTree = true)
+                .assertTextContains(chosen.toString(), substring = true).assertIsDisplayed()
+        }
+        return id
+    }
+
+    private fun reopen(id: Long) {
+        step("重新编辑同一笔账单并核对日期") {
+            compose.onNodeWithTag("edit_$id").assertContentDescriptionEquals("编辑账单").performClick()
+            date.assertTextContains(chosen.toString())
+        }
+        step("重新打开计算器保留原金额") {
+            compose.onNodeWithTag("transaction_amount").performClick()
+            compose.onNodeWithTag("calculator_expression").assertTextContains("1.00")
         }
     }
 
-    private fun openTransactionForm() {
+    private fun readRows(): List<TransactionEntity> {
+        val db = Room.databaseBuilder(compose.activity.applicationContext, MoneyBookDatabase::class.java, "moneybook.db")
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2).build()
+        return try {
+            runBlocking {
+                val ledger = checkNotNull(db.ledgerDao().firstActive())
+                db.transactionDao().observeByLedger(ledger.id).first()
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun awaitNode(matcher: SemanticsMatcher) {
+        compose.waitUntil(timeoutMillis = 12_000) {
+            compose.onAllNodes(matcher).fetchSemanticsNodes().size == 1
+        }
+    }
+
+    private fun <T> step(label: String, action: () -> T): T {
+        Log.d("MoneyBookDateTest", "检查：$label")
+        try {
+            return action()
+        } catch (error: AssertionError) {
+            throw AssertionError("断言失败：$label", error)
+        } catch (error: Exception) {
+            throw AssertionError("步骤失败：$label", error)
+        }
+    }
+
+    private fun openTransactionForm() = step("创建账户、核对保存提示并进入记账") {
         compose.onNodeWithText("我的").performClick()
         compose.onNodeWithText("账户管理").performClick()
         compose.onNodeWithText("添加账户").performClick()
         val name = "测试现金${System.nanoTime()}"
         compose.onNodeWithText("账户名称").performTextInput(name)
         compose.onNodeWithText("保存").performClick()
-        // 输入框本身也包含账户名，必须先确认写入完成且对话框已关闭。
-        waitForText("账户已保存")
+        awaitNode(hasText("账户已保存"))
         compose.onNode(isDialog()).assertDoesNotExist()
-        waitForText(name)
+        awaitNode(hasText(name))
+        val bounds = compose.onNodeWithTag("message_host").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithText("明细").performClick()
-        compose.onNodeWithContentDescription("记一笔").performClick()
+        startDateForm()
         compose.onNodeWithText("账户已保存").assertDoesNotExist()
+        bounds
     }
 }
 

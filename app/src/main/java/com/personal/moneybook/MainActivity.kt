@@ -63,13 +63,16 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories }
 
 class MainActivity : ComponentActivity() {
+    // 新建时读取设备日历日。编辑时始终使用账单原有日期。
+    internal var currentDate: () -> LocalDate = { LocalDate.now() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.WHITE
         window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         setContent {
             val vm: MoneyBookViewModel = viewModel(factory = MoneyBookViewModelFactory(application))
-            MoneyBookApp(vm)
+            MoneyBookApp(vm) { currentDate() }
         }
     }
 }
@@ -81,7 +84,7 @@ private class MoneyBookViewModelFactory(private val application: android.app.App
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
+private fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> LocalDate) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -107,7 +110,7 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
                 title = { Text(when (screen) { AppScreen.Accounts -> "账户管理"; AppScreen.Categories -> "分类管理"; AppScreen.Transaction -> if (editTransaction == null) "记一笔" else "编辑账单"; else -> "随心记账" }, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { if (screen in setOf(AppScreen.Accounts, AppScreen.Categories, AppScreen.Transaction)) IconButton(onClick = { screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine }) { Icon(Icons.Filled.ArrowBack, "返回") } }
             ) },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { SnackbarHost(snackbar, Modifier.testTag("message_host")) },
             floatingActionButton = {
                 if (screen == AppScreen.Entries) FloatingActionButton(onClick = { editTransaction = null; screen = AppScreen.Transaction }) {
                     Icon(Icons.Filled.AddCircle, contentDescription = "记一笔")
@@ -148,6 +151,7 @@ private fun MoneyBookApp(viewModel: MoneyBookViewModel) {
                 AppScreen.Statistics -> PlaceholderPage("统计", "统计图表将在第三阶段完善。当前账单不会用示例数据填充统计。", Modifier.padding(padding))
                 AppScreen.Transaction -> TransactionForm(
                     state = state,
+                    currentDate = currentDate,
                     editing = editTransaction,
                     modifier = Modifier.padding(padding),
                     onCancel = { editTransaction = null; screen = AppScreen.Entries; selectedTab = AppTab.Entries },
@@ -217,7 +221,7 @@ private fun EntriesPage(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("账单明细", style = MaterialTheme.typography.titleLarge)
+            Text("账单明细", Modifier.testTag("entries_title"), style = MaterialTheme.typography.titleLarge)
         }
         if (state.loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -260,13 +264,13 @@ private fun TransactionListItem(row: TransactionRow, onEdit: () -> Unit, onDelet
                 append(date); append(" · "); append(row.accountName)
                 row.toAccountName?.let { append(" → "); append(it) }
                 if (row.note.isNotBlank()) { append(" · "); append(row.note) }
-            })
+            }, Modifier.testTag("detail_${row.id}"))
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(amountText, fontWeight = FontWeight.SemiBold)
+                Text(amountText, Modifier.testTag("amount_${row.id}"), fontWeight = FontWeight.SemiBold)
                 Row {
-                    IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "编辑账单") }
+                    IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_${row.id}")) { Icon(Icons.Filled.Edit, "编辑账单") }
                     IconButton(onClick = onDelete) { Icon(Icons.Filled.DeleteOutline, "删除账单") }
                 }
             }
@@ -278,6 +282,7 @@ private fun TransactionListItem(row: TransactionRow, onEdit: () -> Unit, onDelet
 @Composable
 private fun TransactionForm(
     state: DashboardState,
+    currentDate: () -> LocalDate,
     editing: TransactionRow?,
     modifier: Modifier,
     onCancel: () -> Unit,
@@ -301,7 +306,7 @@ private fun TransactionForm(
         mutableStateOf(editing?.categoryId ?: editableCategories.firstOrNull { it.kind == kind }?.id)
     }
     var dateText by remember(editing?.id) {
-        mutableStateOf(editing?.let { LocalDate.ofEpochDay(it.occurredAtEpochDay).toString() } ?: LocalDate.now().toString())
+        mutableStateOf((editing?.let { LocalDate.ofEpochDay(it.occurredAtEpochDay) } ?: currentDate()).toString())
     }
     var showDatePicker by remember { mutableStateOf(false) }
     var note by remember(editing?.id) { mutableStateOf(editing?.note.orEmpty()) }
@@ -369,7 +374,7 @@ private fun TransactionForm(
                         inputError = "金额超出范围或小数位过多"
                     } catch (error: Exception) { inputError = error.message ?: "输入内容无效" }
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("transaction_save"),
                 enabled = state.ledgerId != null
             ) { Text("保存") }
         }
@@ -381,16 +386,16 @@ private fun TransactionForm(
         onComplete = { amount = it; showCalculator = false }
     )
     if (showDatePicker) {
-        val initialMillis = remember(dateText) { runCatching { DatePickerDate.toMillis(LocalDate.parse(dateText)) }.getOrDefault(DatePickerDate.toMillis(LocalDate.now())) }
+        val initialMillis = remember(dateText) { DatePickerDate.toMillis(LocalDate.parse(dateText)) }
         val picker = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { TextButton(modifier = Modifier.testTag("date_confirm"), onClick = {
                 picker.selectedDateMillis?.let { dateText = DatePickerDate.fromMillis(it).toString() }
                 showDatePicker = false
             }) { Text("确定") } },
             dismissButton = { TextButton(onClick = { showDatePicker = false }, modifier = Modifier.testTag("date_cancel")) { Text("取消") } }
-        ) { DatePicker(state = picker) }
+        ) { DatePicker(state = picker, modifier = Modifier.testTag("date_picker")) }
     }
 }
 

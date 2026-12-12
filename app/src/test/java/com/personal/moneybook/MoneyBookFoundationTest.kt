@@ -4,6 +4,7 @@ import com.personal.moneybook.data.MoneyAmount
 import com.personal.moneybook.data.MoneyCalculator
 import com.personal.moneybook.data.DatePickerDate
 import java.time.LocalDate
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -47,5 +48,24 @@ class MoneyBookFoundationTest {
     @Test fun datePickerRoundTripUsesCalendarDateInUtc() {
         val date = LocalDate.of(2026, 12, 13)
         assertEquals(date, DatePickerDate.fromMillis(DatePickerDate.toMillis(date)))
+    }
+
+    @Test fun pickerAndRoomAgreeAcrossTimeZonesAndCalendarBoundaries() {
+        val original = TimeZone.getDefault()
+        try {
+            for (zone in listOf("America/Los_Angeles", "Asia/Shanghai", "Pacific/Kiritimati")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                for (day in listOf(
+                    LocalDate.ofEpochDay(-1), LocalDate.of(2024, 2, 29),
+                    LocalDate.of(2024, 3, 10), LocalDate.of(2026, 12, 31)
+                )) {
+                    val utcMidnight = day.toEpochDay() * 86_400_000L
+                    assertEquals(zone, utcMidnight, DatePickerDate.toMillis(day))
+                    assertEquals(zone, day.toEpochDay(), DatePickerDate.fromMillis(utcMidnight).toEpochDay())
+                }
+            }
+        } finally {
+            TimeZone.setDefault(original)
+        }
     }
 }
