@@ -1,12 +1,24 @@
 # 开发进度
 
-## 第二阶段 test.6（开发中）
+## 第二阶段 test.6（2026-12-13，待真机验收）
 
-- #26 两项任务在 Kotlin 编译时失败。已修正等号对字符串重复调用 toPlainString 的问题，待新提交验证。
+- [交付运行 #32](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49019273823) 对应 `272fda0c0b7a8f550ed6106f1be244275275e205`。已核对本人审批记录，build、instrumentation、delivery 均成功。JVM 6/6、API 35 KVM 16/16，无跳过。Lint 0 错误、38 条警告。
+- 本次签名输入 ZIP 摘要 `a27a724dbb774792d2a860af506d33b88f1cf2a615c08d8c83b85ff4c1bdf312`。工作流核对来源、摘要、包名、版本及证书。从 #22 的 test.5 原包安装并写入测试账务，原地升级至 test.6。升级前后各 1 项通过，原数据库、两个账户、三笔收支和转账、备注、分类关联、余额 120.00 和 20.00 均通过检查。
+- [下载 test.6 固定签名 APK 和 SHA256SUMS](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49019273823/artifacts/16635244383)。本地交付件 `deliveries/MoneyBook-0.1.0-test.6.apk`。包名 `com.personal.moneybook`，版本 `0.1.0-test.6`，版本码 6。已复核以下 SHA-256。
+  - APK 为 `e9879489dba1ac26b6e89a79e94d9e6feda3ca31bedfe7b140127f99927b0ab3`。
+  - 固定测试证书为 `e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2`，v2 与 v3 一致。
+  - 交付 ZIP 为 `c6d4fe8844d65b0c4ee1ca18b53911a56a5d2ce85e9b5fe8b42cd7790cb2ab8f`。
+- 等待用户真机覆盖验收。第二阶段验收通过前不进入第三阶段。
+
+### 日期交互排查
+
+- #26 的重复字符串转换已修复。[#27](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49014653922) 和 [#28](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49015252166) 构建通过，仪器测试均为 8/9。下载并核对两份报告的 SHA-256，首次点击日期主体后“确定”均已可见。#27 第 75 行未找到日号文本，#28 第 80 行按无障碍描述未找到可见日期格。
+- [#29](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49016133163) 对应 `9528960`。JVM 5/5，Lint 0 错误、38 条警告，仪器测试 8/9。Material 3 1.3.1 日期格在合并语义树中暴露完整日期 Text。两个入口均记录到 `Tuesday, December 15, 2026`、`OnClick` 和 `Selected = true`。取消、确认回填通过。第 96 行等待“账单已保存”超时，报告未证明是否写入成功。
+- [#30](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49016892156) 对应 `0035d9a`。构建通过，仪器测试 9/9。进入表单时收起可能挡住底部按钮的上一页提示。自动化检查账户对话框关闭、旧提示消失、保存按钮可用、返回明细和成功提示。保留原有金额、日期和重开验证。
+- [#31](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49018124695) 对应 `272fda0`。JVM 6/6、API 35 KVM 16/16（8 项日期、1 项计算器、7 项账务及数据库检查），Lint 0 错误、38 条警告。两次保存场景均测得原提示区包含保存按钮中心，旧提示消失后成功写入。已通过独立 Room 回读、重建后编辑及跨时区测试。详见[测试计划](TEST_PLAN.md)。
 
 - 金额主体和计算器图标均打开自定义 BigDecimal 计算器；日期主体及图标均打开 Material 3 日期选择器。
 - 已增加真实 Compose UI 仪器测试，覆盖金额主体/图标、计算器精确回填与取消、日期主体/图标、确认及账单保存。versionCode 6，Room 结构不变。
-- 等待 GitHub Actions 完整测试及固定签名审批、test.5→test.6 覆盖安装验收；真机验收前不进入第三阶段。
 
 
 ## 第二阶段 test.5（2026-12-13）

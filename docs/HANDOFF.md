@@ -1,11 +1,13 @@
 # MoneyBook 交接（2026-12-13）
 
-test.6（版本码 6）正在修复 #26 的重复字符串转换。等待云端完整测试、本人签名审批及 KVM 5→6 覆盖安装和账务保留验证。第二阶段真机验收通过后再进入第三阶段。
+test.6（版本码 6）已交付。[#32](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49019273823) 对应 `272fda0`，JVM 6/6、仪器测试 16/16。本人已审批 debug-signing，固定签名验签、原包 5→6 KVM 覆盖安装和账务保留检查通过。本次云端签名授权只适用于 test.6。安装包与摘要见[开发进度](PROGRESS.md)。下一步仅做第二阶段真机验收。
+
+升级起点为 #22 的 Artifact `16630296074`，其中 test.5 APK 的 SHA-256 为 `6a690c7ea0f5660b83d40329d298dc581bc027ca8e289275bc2266ee25468bfb`。若原包过期或校验失败，停止交付。不得以相同版本号的重编包替代。
 
 
 第二阶段固定签名版本 `0.1.0-test.5` 已交付。APK 下载、Artifact ZIP 摘要、版本和证书信息见[开发进度](PROGRESS.md)。test.5 与 test.4 使用相同固定测试证书，可直接覆盖安装。API 35 KVM versionCode 4→5 覆盖安装及账务数据持久化检查通过。
 
-**test.6 交付后**按[测试计划](TEST_PLAN.md)检查以下项目。
+**test.6 真机验收**按[测试计划](TEST_PLAN.md)检查以下项目。
 
 1. 从 Actions Artifact 下载并解压 `app-debug.apk` 与 `SHA256SUMS`，先核对 APK 摘要，再安装。
 2. 确认 test.5 已安装且有可识别的账务记录，安装 test.6 时选择更新，不卸载、不清除应用数据。
@@ -17,7 +19,7 @@ test.6（版本码 6）正在修复 #26 的重复字符串转换。等待云端�
 
 Actions 运行 #22 第 2 次尝试全部成功，提交 `716e11190df480e15d4701345b19de51c0684c24`。JVM、API 35 KVM（7 项）及 Room 迁移测试通过，Lint 报告已生成；固定证书、versionCode 4→5 KVM 覆盖安装及数据持久化测试通过。人工 debug-signing 审批已完成。
 
-签名密钥只保存在既有 `debug-signing` 环境及用户控制的本机安全位置。后续测试版递增 `moneybookTestVersionCode`，沿用固定签名和验收流程，不重新生成密钥。
+后续测试版递增 `moneybookTestVersionCode`，按 AGENTS.md 和用户授权使用固定签名，不重新生成密钥。
 
 “随心记账”仍是临时名称。正式发布或最终 APK 构建前暂停，按[发布清单](RELEASE_CHECKLIST.md)确认正式名称、图标、包名、主题颜色和正式版本号。
 
