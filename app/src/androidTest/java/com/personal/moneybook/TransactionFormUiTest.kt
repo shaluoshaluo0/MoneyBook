@@ -2,6 +2,8 @@ package com.personal.moneybook
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import java.time.LocalDate
@@ -69,15 +71,18 @@ class TransactionFormUiTest {
         compose.onNodeWithText("完成").performClick()
         val today = LocalDate.now()
         val chosen = today.withDayOfMonth(if (today.dayOfMonth == 15) 16 else 15)
+        // Material 3 日期格使用完整日期的无障碍描述，数字文本不单独暴露。
+        val day = compose.onNode(hasClickAction() and
+            hasContentDescription(chosen.dayOfMonth.toString(), substring = true))
         val date = compose.onNodeWithTag("transaction_date")
         date.performScrollTo().performClick()
         compose.onNodeWithText("确定").assertIsDisplayed()
-        compose.onNodeWithText(chosen.dayOfMonth.toString(), useUnmergedTree = true).performClick()
+        day.assertIsDisplayed().performClick()
         compose.onNodeWithTag("date_cancel").performClick()
         date.assertTextContains(today.toString())
 
         compose.onNodeWithTag("date_picker_button").performClick()
-        compose.onNodeWithText(chosen.dayOfMonth.toString(), useUnmergedTree = true).performClick()
+        day.assertIsDisplayed().performClick()
         compose.onNodeWithText("确定").performClick()
         date.assertTextContains(chosen.toString())
         compose.onNodeWithText("保存").performScrollTo().performClick()
