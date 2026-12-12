@@ -127,4 +127,45 @@ class LedgerRepositoryTest {
         val after = repository.observeBalances(ledgerId).first().sumOf { it.balanceMinor }
         assertEquals(before, after)
     }
+
+    @Test
+    fun categoryHierarchyPreservesIdsAndRejectsInvalidParents() = runBlocking {
+        val original = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
+        val parentId = original.id
+        repository.saveCategory(parentId, "餐饮", CategoryKind.EXPENSE)
+        val childId = repository.run { saveCategory(null, "午餐", CategoryKind.EXPENSE, parentId) }
+        val child = repository.observeCategories().first().first { it.id == childId }
+        assertEquals(parentId, child.parentId)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.saveCategory(null, "工资子类", CategoryKind.INCOME, parentId) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.saveCategory(childId, "循环", CategoryKind.EXPENSE, childId) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.saveCategory(parentId, "更深", CategoryKind.EXPENSE, original.id) }
+        }
+        repository.setCategoryActive(parentId, false)
+        assertEquals(false, repository.observeCategories().first().first { it.id == childId }.isActive)
+        assertEquals(parentId, repository.observeCategories().first().first { it.id == parentId }.id)
+    }
+
+    @Test
+    fun referencedCategoryCannotBeDeletedAndInactiveHistoryRemainsEditable() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 1000)
+        val account = repository.observeBalances(ledgerId).first().single()
+        val parent = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
+        val id = repository.saveCategory(null, "午餐", CategoryKind.EXPENSE, parent.id)
+        val transactionId = repository.saveTransaction(ledgerId, TransactionDraft(
+            kind = TransactionKind.EXPENSE, amountMinor = 100, accountId = account.id,
+            categoryId = id, date = LocalDate.of(2026, 12, 13)
+        ))
+        repository.setCategoryActive(id, false)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteCategory(id) } }
+        repository.saveTransaction(ledgerId, TransactionDraft(
+            id = transactionId, kind = TransactionKind.EXPENSE, amountMinor = 100,
+            accountId = account.id, categoryId = id, date = LocalDate.of(2026, 12, 13), note = "保留历史"
+        ))
+        assertEquals("午餐", repository.observeTransactions(ledgerId).first().single().categoryName)
+    }
 }

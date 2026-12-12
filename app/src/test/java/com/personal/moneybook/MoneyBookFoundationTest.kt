@@ -1,6 +1,9 @@
 package com.personal.moneybook
 
 import com.personal.moneybook.data.MoneyAmount
+import com.personal.moneybook.data.MoneyCalculator
+import com.personal.moneybook.data.DatePickerDate
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -18,5 +21,19 @@ class MoneyBookFoundationTest {
         assertEquals(123L, MoneyAmount.parseMinor("123", "JPY"))
         assertEquals(1234L, MoneyAmount.parseMinor("1.234", "KWD"))
         assertEquals(-125L, MoneyAmount.parseBalanceMinor("-1.25", "CNY"))
+    }
+
+    @Test fun calculatorUsesPrecedenceAndRoundsOnlyFinalCnyAmount() {
+        assertEquals("7.00", MoneyCalculator.evaluate("1+2*3").toPlainString())
+        assertEquals("0.67", MoneyCalculator.evaluate("2/3").toPlainString())
+        assertEquals("0.02", MoneyCalculator.evaluate("0.1*0.2").toPlainString())
+        assertThrows(IllegalArgumentException::class.java) { MoneyCalculator.evaluate("1/0") }
+        assertThrows(IllegalArgumentException::class.java) { MoneyCalculator.evaluate("1..2+3") }
+        assertThrows(IllegalArgumentException::class.java) { MoneyCalculator.evaluate("1+") }
+    }
+
+    @Test fun datePickerRoundTripUsesCalendarDateInUtc() {
+        val date = LocalDate.of(2026, 12, 13)
+        assertEquals(date, DatePickerDate.fromMillis(DatePickerDate.toMillis(date)))
     }
 }

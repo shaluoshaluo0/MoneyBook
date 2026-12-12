@@ -63,6 +63,7 @@ class MigrationTest {
                         val row = repository.observeTransactions(ledgerId).first().single()
                         assertEquals(4L, row.id)
                         assertEquals("旧分类", row.categoryName)
+                        assertEquals(3L, row.categoryId)
                         assertEquals("测试", row.note)
                         assertEquals(9875L, repository.observeBalances(ledgerId).first().single().balanceMinor)
                         db.openHelper.readableDatabase.query(

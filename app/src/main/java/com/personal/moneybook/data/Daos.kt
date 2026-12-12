@@ -68,6 +68,15 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CategoryEntity?
 
+    @Query("SELECT COUNT(*) FROM categories WHERE parentId = :id")
+    suspend fun countChildren(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM `transactions` WHERE categoryId = :id")
+    suspend fun countTransactions(id: Long): Int
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: Long): Int
+
     @androidx.room.Update
     suspend fun update(category: CategoryEntity)
 }

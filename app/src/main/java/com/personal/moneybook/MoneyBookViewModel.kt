@@ -64,9 +64,12 @@ class MoneyBookViewModel(application: Application) : AndroidViewModel(applicatio
 
     suspend fun archiveAccount(id: Long) = repository.archiveAccount(id)
 
-    suspend fun saveCategory(id: Long?, name: String, kind: String) = repository.saveCategory(id, name, kind)
+    suspend fun saveCategory(id: Long?, name: String, kind: String, parentId: Long? = null) =
+        repository.saveCategory(id, name, kind, parentId)
 
-    suspend fun deactivateCategory(id: Long) = repository.deactivateCategory(id)
+    suspend fun setCategoryActive(id: Long, active: Boolean) = repository.setCategoryActive(id, active)
+
+    suspend fun deleteCategory(id: Long) = repository.deleteCategory(id)
 
     override fun onCleared() {
         database.close()
