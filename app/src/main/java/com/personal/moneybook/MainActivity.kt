@@ -206,8 +206,7 @@ private fun EntriesPage(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("账单明细", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = onAdd) { Icon(Icons.Filled.AddCircle, null); Spacer(Modifier.width(6.dp)); Text("记一笔") }
+            Text("账单明细", style = MaterialTheme.typography.titleLarge)
         }
         if (state.loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
