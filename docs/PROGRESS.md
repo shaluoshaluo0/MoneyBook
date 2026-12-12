@@ -17,7 +17,7 @@
 ## 已知问题
 
 - 本机缺少 Java/JDK，`gradlew.bat testDebugUnitTest lintDebug assembleDebug` 因 `JAVA_HOME` 未设置且找不到 `java` 而退出码 1；本轮未能运行测试、Lint 或生成 APK。
-- 初次远程复核和推送遇到连接重置/超时；随后普通非强制推送成功。远程 `main` 当前指向 `908e1cb3ab3b51e8046ea7debb215c0c2151e3ee`，与本地一致；远程无标签。Actions 是否运行及 APK Artifact 尚未核实。
+- 初次远程复核和推送遇到连接重置/超时；随后普通非强制推送成功。最近一次状态检查确认本地 `main` 与 `origin/main` 同步；远程无标签。Actions 是否运行及 APK Artifact 尚未核实。
 - Room schema 生成、依赖解析和工作流 action 实际执行尚待首次 CI 验证。
 
 ## 测试结果

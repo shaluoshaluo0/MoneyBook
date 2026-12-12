@@ -21,6 +21,6 @@
 - 复核 Gradle 8.9 Wrapper JAR 与分发 ZIP 的 SHA-256，均与 Gradle 官方发布校验值一致。
 - 提交前安全检查未发现凭据、签名文件、个人账单、数据库或本地配置；扫描命中仅为忽略规则、文档说明和校验设置。
 - GitHub Actions 配置检查包含 JDK 17、Android SDK 35、Wrapper 校验、JVM 测试、Lint、Debug APK 构建与报告上传；尚未触发或验证运行。
-- 已创建本地根提交 `ee7dd15e4c89d7bb9be7c79fd9569f16be078fdf`（初始化 MoneyBook 第一阶段工程），并创建进度记录提交 `908e1cb3ab3b51e8046ea7debb215c0c2151e3ee`。
-- 初次 GitHub HTTPS 查询/推送遇到连接重置/超时，随后普通非强制推送成功；远程 `main` 已核实指向最新提交。
+- 已创建本地根提交 `ee7dd15e4c89d7bb9be7c79fd9569f16be078fdf`（初始化 MoneyBook 第一阶段工程），进度记录更新已通过普通非强制推送发布。
+- 初次 GitHub HTTPS 查询/推送遇到连接重置/超时，随后普通非强制推送成功；最近一次状态检查确认本地 `main` 与 `origin/main` 同步。
 - 本机构建因缺少 Java/JDK 失败；当前没有 Actions 运行状态或 APK Artifact 的可查询连接，故 CI 与 APK 尚未验证。
