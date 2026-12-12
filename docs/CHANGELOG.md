@@ -25,3 +25,5 @@
 - 初次 GitHub HTTPS 查询/推送遇到连接重置/超时，随后普通非强制推送成功；最近一次状态检查确认本地 `main` 与 `origin/main` 同步。
 - 本机构建因缺少 Java/JDK 失败；Actions 第 3 次运行失败且未生成 APK Artifact。
 - GitHub Actions 第 3 次运行的 Wrapper 校验通过，但 Android SDK 初始化因默认请求已移除的 `tools` 包失败，后续构建步骤跳过。工作流已改为跳过 action 默认包安装并单独安装 API 35 平台与 Build Tools；待新一轮 CI 验证。
+- 设置 `android-actions/setup-android@v3` 的 `packages: ''` 后，GitHub Actions 第 4 次运行成功；Wrapper 校验、SDK 初始化、JVM 单元测试、Android Lint 和 Debug APK 构建均通过。APK、测试报告和 Lint 报告 Artifact 已上传。
+- Debug APK Artifact ID 为 `16615955261`，大小约 9.2 MB，有效期至 2027-03-12；尚未设备安装验收。

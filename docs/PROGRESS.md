@@ -10,20 +10,20 @@
 
 ## 未完成
 
-- 修复 Android SDK 初始化工作流并核实后续 CI 的测试、Lint、构建及 Debug APK Artifact。
-- 本地/CI 编译、测试和 Lint 运行及结果审核；尚未生成 APK。
+- 本地 Java/JDK 环境仍缺失，无法本机运行 Gradle；CI 已验证测试、Lint、Debug APK 构建和 Artifact 上传。
 - 阶段二至六业务功能；DAO 以外的 Repository、业务逻辑、外键和 Room migration。
 
 ## 已知问题
 
 - 本机缺少 Java/JDK，`gradlew.bat testDebugUnitTest lintDebug assembleDebug` 因 `JAVA_HOME` 未设置且找不到 `java` 而退出码 1；本轮未能运行测试、Lint 或生成 APK。
-- Actions 第 3 次运行在 Android SDK 初始化失败：`setup-android@v3` 默认调用已不可安装的 `sdkmanager tools`。Wrapper 校验通过；SDK 安装、测试、Lint、APK 构建均跳过。已按 action 文档设置 `packages: ''`，由后续步骤显式安装所需 SDK 包，修复待 CI 验证。
+- Actions 第 3 次运行在 Android SDK 初始化失败：`setup-android@v3` 默认调用已不可安装的 `sdkmanager tools`。已按 action 文档设置 `packages: ''`，后续单独安装 Android 35 平台和 Build Tools 35.0.0。
 - Room schema 生成、依赖解析和工作流 action 实际执行尚待首次 CI 验证。
 
 ## 测试结果
 
 - 已编写 1 个 JVM 金额整数最小单位基础测试；未执行，不能标记通过。
-- 尚无编译、Lint、设备运行结果；未生成 APK。
+- GitHub Actions 第 4 次运行（提交 `d382d77b501dc284c6714de435bf6f190bd2cde0`，run ID `48970747868`）成功：Wrapper 校验、SDK 初始化、SDK 安装、`testDebugUnitTest`、`lintDebug`、`assembleDebug` 均通过。
+- Debug APK Artifact `moneybook-debug-apk` 已生成（Artifact ID `16615955261`，约 9.2 MB，有效期至 2027-03-12）；测试报告和 Lint 报告 Artifact 也已上传。尚未在设备上安装运行。
 
 ## 下一阶段任务
 
