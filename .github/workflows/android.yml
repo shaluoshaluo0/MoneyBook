@@ -168,6 +168,12 @@ jobs:
           code=$(cat inputs/code)
           [[ "$code" =~ ^[1-9][0-9]*$ ]] && ((code > 3)) || exit 1
           grep -Fx "moneybookTestVersionCode=$code" gradle.properties
+          # test.6 必须从 #22 已交付的原包升级，不能用本次源码重编的版本码 5 代替。
+          if [[ "$code" == 6 ]]; then
+            gh api "$api/actions/artifacts/16630296074/zip" > "$RUNNER_TEMP/test5.zip"
+            echo "c0bf3ef58587c9549f7fdbda4c3f8946d793b1e0c0faa947174f5876f2088d4c  $RUNNER_TEMP/test5.zip" | sha256sum --check
+            unzip -p "$RUNNER_TEMP/test5.zip" app-debug.apk > inputs/test5.apk
+          fi
       - name: 准备工具并确认硬件加速
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "emulator"

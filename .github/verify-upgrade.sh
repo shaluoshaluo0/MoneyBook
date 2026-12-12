@@ -19,7 +19,15 @@ check_phase() {
   echo "升级检查通过 $phase versionCode=$expected"
 }
 
-adb install -t "$stage/previous.apk"
+previous="$stage/previous.apk"
+if [[ "$code" == 6 ]]; then
+  previous="$stage/test5.apk"
+  echo "6a690c7ea0f5660b83d40329d298dc581bc027ca8e289275bc2266ee25468bfb  $previous" | sha256sum --check
+  certs=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$previous")
+  grep -Fxq "Number of signers: 1" <<< "$certs"
+  grep -Fx "Signer #1 certificate SHA-256 digest: e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2" <<< "$certs"
+fi
+adb install -t "$previous"
 adb install -t "$stage/instrumentation.apk"
 check_phase before "$((code - 1))"
 adb install -r -t inputs/current.apk
