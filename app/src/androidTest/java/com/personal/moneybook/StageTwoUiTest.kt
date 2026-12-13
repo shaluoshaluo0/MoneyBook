@@ -90,6 +90,7 @@ class StageTwoUiTest {
         tag("currency_1").assertTextEquals("CNY")
         tag("currency_2").assertTextEquals("USD")
         tag("amount_2").assertTextEquals("+20.00")
+        tag("entries").performScrollToNode(hasTestTag("detail_3"))
         tag("currency_3").assertTextEquals("CNY")
         tag("detail_3").assertTextEquals("现金 → 银行卡")
         shot("R18")
@@ -292,13 +293,14 @@ class StageTwoUiTest {
 
 internal fun captureWindow(name: String) {
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        if (name == "R16" && android.os.Build.VERSION.SDK_INT >= 29) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
             // 下拉菜单有独立窗口，Espresso 默认根匹配会等待被遮挡的 Activity 获取焦点。
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val popup = android.view.inspector.WindowInspector.getGlobalWindowViews()
-                    .last { it.isShown && it.javaClass.simpleName.contains("Popup") }
-                val image = Bitmap.createBitmap(popup.width, popup.height, Bitmap.Config.ARGB_8888)
-                popup.draw(Canvas(image))
+                val window = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .last { it.isShown && it.width > 0 && it.height > 0 &&
+                        (name != "R16" || it.javaClass.simpleName.contains("Popup")) }
+                val image = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
+                window.draw(Canvas(image))
                 File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 image.recycle()
             }
