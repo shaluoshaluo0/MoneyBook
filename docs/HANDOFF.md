@@ -1,5 +1,11 @@
 # MoneyBook 交接（2026-12-13）
 
+## 收支整改 test.11（2026-12-13，待 Galaxy S24+ 真机验收）
+
+[固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49075303636/artifacts/16660430207) · [整改报告、测试与真机清单](TEST11.md)
+
+已移除转账功能，新增及编辑只支持支出和收入。Room v4 保留收支，旧库中不支持的记录仅在本机封存，不计入余额。余额为期初加收入减支出，统计结余不含期初。第三阶段统计回归通过。源码 de71e50，JVM 15/15、API 35 44/44，Lint 0 错误 39 警告。固定签名连续升级及独立全新安装通过。16,946,271 字节，较 test.10 减少 16 KiB。窄屏明细浮钮等原布局未调整，待真机反馈。暂停其他整改和第四阶段。
+
 ## 第三阶段 test.10（2026-12-13，待 Galaxy S24+ 真机验收）
 
 [固定签名下载](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49068095318/artifacts/16656992192) · [开发报告、统计口径及真机清单](TEST10.md)
