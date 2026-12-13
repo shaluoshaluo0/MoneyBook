@@ -144,4 +144,14 @@ class ManagementUiTest {
         waitFor { it.accounts.size == 1 }
         assertEquals(1L, vm.state.value.accounts.single().id)
     }
+    @Test fun statisticsBackNavigation() {
+        rule.onNodeWithText("统计").performClick()
+        tag("navigation").assertDoesNotExist()
+        tag("stat_back").performClick()
+        tag("navigation").assertExists()
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("统计").performClick()
+        androidx.test.espresso.Espresso.pressBack()
+        tag("navigation").assertExists()
+    }
 }

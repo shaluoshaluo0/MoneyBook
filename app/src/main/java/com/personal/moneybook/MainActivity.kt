@@ -113,6 +113,10 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         if (screen == AppScreen.Entries) { editId = null; selectedTab = AppTab.Entries }
     }
     MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+        if (screen == AppScreen.Statistics) {
+            if (!state.loading) StatisticsPage(state,currentDate()) { screen = if (selectedTab == AppTab.Mine) AppScreen.Mine else AppScreen.Entries }
+            return@MaterialTheme
+        }
         Scaffold(
             topBar = { CenterAlignedTopAppBar(
                 title = {
@@ -140,7 +144,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                             selected = selectedTab == tab,
                             onClick = {
                                 editId = null
-                                selectedTab = tab
+                                if (tab != AppTab.Statistics) selectedTab = tab
                                 screen = when (tab) {
                                     AppTab.Entries -> AppScreen.Entries
                                     AppTab.Statistics -> AppScreen.Statistics
@@ -167,7 +171,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                     onEdit = { editId = it.id; screen = AppScreen.Transaction },
                     onDelete = { deleteCandidate = it }
                 )
-                AppScreen.Statistics -> PlaceholderPage("统计", "统计图表将在第三阶段完善。当前账单不会用示例数据填充统计。", Modifier.padding(padding))
+                AppScreen.Statistics -> Unit
                 AppScreen.Transaction -> if (!state.loading && (editId == null || editTransaction != null)) {
                     // 同一张表单成功后永不再提交，连点回调即使晚于事务完成也不能重入。
                     val submitted = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
