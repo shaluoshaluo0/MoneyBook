@@ -160,7 +160,7 @@ private fun TransactionListItem(
             fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
         val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.roundToPx() }
         fun width(size: Int) = measure.measure(amount, style.copy(fontSize = size.sp), maxLines = 1).size.width
-        val stacked = width(28) + measure.measure("餐饮 › 三餐", MaterialTheme.typography.bodyLarge).size.width +
+        val stacked = width(28) + measure.measure("餐饮", MaterialTheme.typography.bodyLarge).size.width +
             with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() } > available
         val size = (28 downTo 6).firstOrNull { width(it) <= available } ?: 6
         val info: @Composable (Modifier) -> Unit = { modifier ->
@@ -169,7 +169,7 @@ private fun TransactionListItem(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, Modifier.testTag("title_${row.id}"), style = MaterialTheme.typography.bodyLarge,
-                        maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(account, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
