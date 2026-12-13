@@ -58,6 +58,8 @@ class LedgerRepositoryTest {
         ))
 
         var balances = repository.observeBalances(ledgerId).first().associateBy { it.id }
+        val stats = Statistics(ScopeFilter.month(LocalDate.of(2026,5,1)), categories, repository.observeTransactions(ledgerId).first())
+        assertEquals("40.00", stats.balance.display("CNY"))
         assertEquals(12_000L, balances.getValue(cash.id).balanceMinor)
         assertEquals(2_000L, balances.getValue(bank.id).balanceMinor)
 
