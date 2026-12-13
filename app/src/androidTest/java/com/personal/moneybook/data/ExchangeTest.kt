@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -53,6 +54,50 @@ class ExchangeTest {
         } finally {
             db.close()
             file.delete()
+        }
+    }
+
+    @Test fun syntheticRoundTrips() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        for (size in listOf(10000,50000)) {
+            val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
+            val file = File.createTempFile("scale",".zip",context.cacheDir)
+            val csv = File.createTempFile("scale",".csv",context.cacheDir)
+            try {
+                val id = LedgerRepository(db).initialize()
+                val ex = Exchange(db)
+                var start = System.nanoTime()
+                fun measure(label: String, bytes: Long) {
+                    val runtime = Runtime.getRuntime()
+                    val ms = (System.nanoTime()-start)/1000000
+                    android.util.Log.i("MoneyBookDateTest","合成 $size 笔 $label "+ms+"毫秒 文件字节 $bytes 堆使用 "+(runtime.totalMemory()-runtime.freeMemory()))
+                    start = System.nanoTime()
+                }
+                suspend fun load() {
+                    val text = "日期时间,一级分类,金额,备注\n"+"20261201,合成分类,-1.00,合成\n".repeat(size)
+                    val rows = BillCsv.read(text.reader()).toList()
+                    val plan = ex.preview(id,"合成.csv",rows,BillCsv.simple.withIndex().associate { it.value to it.index },null,null,true,false)
+                    assertEquals(size,plan.bills.size)
+                    ex.commit(plan)
+                    measure("导入",text.toByteArray().size.toLong())
+                }
+                load()
+                val saved = ex.snapshot()
+                csv.bufferedWriter().use {
+                    CsvExport.write(it,db.transactionDao().observeRowsByLedger(id).first(),saved.categories,CsvExport.formats.first())
+                }
+                measure("导出",csv.length())
+                assertEquals(size+1,csv.bufferedReader().use { BillCsv.read(it).count() })
+                start = System.nanoTime()
+                Backup.write(file,Archive(1,"0.1.0-test.12",saved))
+                measure("备份",file.length())
+                ex.remove(saved.removal(null))
+                measure("删除",0)
+                assertTrue(ex.snapshot().bills.isEmpty())
+                ex.replace(ex.snapshot(),Backup.read(file).data)
+                measure("恢复",file.length())
+                assertEquals(saved,ex.snapshot())
+            } finally { db.close(); file.delete(); csv.delete() }
         }
     }
 }
