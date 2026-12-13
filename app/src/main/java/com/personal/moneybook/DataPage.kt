@@ -10,8 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.personal.moneybook.data.*
@@ -24,7 +26,7 @@ internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("y
 
 @Composable
 internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
-    var page by remember { mutableStateOf("数据管理") }
+    var page by rememberSaveable { mutableStateOf("数据管理") }
     var childBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -71,7 +73,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
         Text(page,style = MaterialTheme.typography.headlineSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         else key(page) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().testTag("data_scroll").verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (page) {
                     "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
                         OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import com.personal.moneybook.data.*
 import kotlinx.coroutines.*
@@ -26,7 +27,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
     var archive by remember { mutableStateOf<Archive?>(null) }
     var stage by remember { mutableIntStateOf(0) }
     var prefs by remember { mutableStateOf(Preferences()) }
-    var tree by remember { mutableStateOf(service.local.getString("tree",null)) }
+    var tree by rememberSaveable { mutableStateOf(service.local.getString("tree",null)) }
     var folder by remember { mutableStateOf("尚未选择目录") }
     LaunchedEffect(tree) {
         tree?.let { folder = withContext(Dispatchers.IO) { context.savedFile(treeRoot(Uri.parse(it)),true).location } }
@@ -82,12 +83,13 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         waiting = true
         safety.launch(context.outputName(kind))
     }
-    val directory = rememberLauncherForActivityResult(object : ActivityResultContracts.OpenDocumentTree() {
+    val treeContract = remember { object : ActivityResultContracts.OpenDocumentTree() {
         override fun createIntent(context: android.content.Context, input: Uri?) =
             super.createIntent(context,input).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-    }) { uri ->
+    } }
+    val directory = rememberLauncherForActivityResult(treeContract) { uri ->
         if (uri != null) task {
             context.contentResolver.takePersistableUriPermission(uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -107,7 +109,10 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             Choice("周期",frequency,listOf("关闭","每天","每周","每月")) { frequency = it }
             Text("系统可能延后执行。恢复或更换设备后需重新授权目录并保存设置。")
             Text(folder)
-            OutlinedButton({ directory.launch(tree?.let { treeRoot(Uri.parse(it)) }) }) { Text("选择备份目录") }
+            OutlinedButton({ val initial = tree?.let { Uri.parse(it) }?.takeIf { candidate ->
+                context.contentResolver.persistedUriPermissions.any { it.uri == candidate && it.isReadPermission }
+            }
+            directory.launch(initial?.let(::treeRoot)) }) { Text("选择备份目录") }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0
             Button({
@@ -117,7 +122,11 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
                 }
             },enabled=count in 1..100 && (frequency=="关闭" || tree != null)) { Text("保存设置") }
             Button({ task { "完整数据备份成功\n\n"+service.auto(true) } },enabled=tree != null && tree == service.local.getString("tree",null)) { Text("立即备份") }
-            Text("最近成功："+(service.local.getLong("last",0).takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T',' ') }?.plus("\n"+service.local.getString("result","").orEmpty()) ?: "暂无"))
+            val last = service.local.getLong("last",0).takeIf { it > 0 }?.let {
+                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDateTime().withNano(0).toString().replace('T',' ')
+            }
+            Text("最近成功："+(last?.plus("\n"+service.local.getString("result","").orEmpty()) ?: "暂无"))
             Text("最近失败："+service.local.getString("error","暂无"))
         }
         "清除全部数据" -> {

@@ -120,29 +120,29 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
             return@MaterialTheme
         }
         val navigation: @Composable () -> Unit = {
-                if (screen != AppScreen.Transaction) NavigationBar(Modifier.testTag("navigation")) {
-                    AppTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = (if (screen == AppScreen.Statistics) AppTab.Statistics else selectedTab) == tab,
-                            onClick = {
-                                editId = null
-                                if (tab != AppTab.Statistics) selectedTab = tab
-                                screen = when (tab) {
-                                    AppTab.Entries -> AppScreen.Entries
-                                    AppTab.Statistics -> AppScreen.Statistics
-                                    AppTab.Mine -> AppScreen.Mine
-                                }
-                            },
-                            icon = {
-                                Icon(tab.icon, contentDescription = tab.title,
-                                    modifier = Modifier.size(24.dp))
-                            },
-                            label = { Text(tab.title) },
-                            alwaysShowLabel = true
-                        )
-                    }
+            if (screen != AppScreen.Transaction) NavigationBar(Modifier.testTag("navigation")) {
+                AppTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = (if (screen == AppScreen.Statistics) AppTab.Statistics else selectedTab) == tab,
+                        onClick = {
+                            editId = null
+                            if (tab != AppTab.Statistics) selectedTab = tab
+                            screen = when (tab) {
+                                AppTab.Entries -> AppScreen.Entries
+                                AppTab.Statistics -> AppScreen.Statistics
+                                AppTab.Mine -> AppScreen.Mine
+                            }
+                        },
+                        icon = {
+                            Icon(tab.icon, contentDescription = tab.title,
+                                modifier = Modifier.size(24.dp))
+                        },
+                        label = { Text(tab.title) },
+                        alwaysShowLabel = true
+                    )
                 }
             }
+        }
         if (screen == AppScreen.Statistics) {
             if (!state.loading) StatisticsPage(state,currentDate(),navigation) { screen = if (selectedTab == AppTab.Mine) AppScreen.Mine else AppScreen.Entries }
             return@MaterialTheme

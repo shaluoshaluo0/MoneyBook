@@ -101,6 +101,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
     val plan = preview
     val header = if (short) BillCsv.simple else BillCsv.standard
     fun analyze() = runTask {
+        preview = null
         val result = withContext(Dispatchers.IO) {
             exchange.preview(ledger,name,rows,mapping.filterKeys { it in header },
                 when (order) { "月/日" -> true; "日/月" -> false; else -> null },

@@ -221,6 +221,25 @@ class ManagementUiTest {
         tag("navigation").assertExists()
     }
 
+    @Test fun dataScrollAcrossWidth() {
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("数据管理").performClick()
+        rule.onNodeWithText("CSV 账单导出").performScrollTo().performClick()
+        val area = tag("data_scroll")
+        val key = androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+        for (fraction in listOf(0.02f,0.5f,0.98f)) {
+            area.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f,-10000f) }
+            rule.waitForIdle()
+            area.performTouchInput {
+                val x = width * fraction
+                swipe(androidx.compose.ui.geometry.Offset(x,height*0.84f),
+                    androidx.compose.ui.geometry.Offset(x,height*0.24f),500)
+            }
+            rule.waitForIdle()
+            assertTrue(area.fetchSemanticsNode().config[key].value() > 0f)
+        }
+    }
+
     @Test fun dataManagementAndCancellation() {
         rule.onNodeWithText("我的").performClick()
         rule.onNodeWithText("数据管理").performClick()
@@ -234,7 +253,12 @@ class ManagementUiTest {
             if (i == 0) rule.onAllNodesWithText("下载模板").assertCountEquals(2)
             if (i == 5) {
                 rule.onAllNodesWithText(page).onLast().performScrollTo().performClick()
+                rule.onNodeWithText("取消").performClick()
+                assertEquals(1,vm.state.value.transactions.size)
+                rule.onAllNodesWithText(page).onLast().performScrollTo().performClick()
                 rule.onNodeWithText("继续").performClick()
+                rule.onNodeWithText("备份并清除").assertIsDisplayed()
+                rule.onNodeWithText("直接清除").assertIsDisplayed()
                 rule.onNodeWithText("取消").performClick()
                 assertEquals(1,vm.state.value.transactions.size)
             }

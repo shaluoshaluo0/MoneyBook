@@ -10,6 +10,36 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun optionalBackupAndFailedWrite() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
+        val file = File.createTempFile("safety",".zip",context.cacheDir)
+        try {
+            LedgerRepository(db).initialize()
+            val ex = Exchange(db)
+            val service = com.personal.moneybook.LocalBackup(context,ex)
+            val initial = ex.snapshot()
+            ex.configure { it.copy(retention=9) }
+            val changed = ex.snapshot()
+            val archive = Archive(1,"0.1.0-test.12",initial)
+            val invalid = android.net.Uri.fromFile(context.cacheDir)
+            assertTrue(runCatching { service.replace(archive,invalid) }.isFailure)
+            assertTrue(runCatching { service.replace(null,invalid) }.isFailure)
+            assertEquals(changed,ex.snapshot())
+            assertTrue(runCatching { service.saveSettings("content://invalid/tree/missing","每天",3) }.isFailure)
+            assertEquals(changed,ex.snapshot())
+            service.replace(archive,null)
+            assertEquals(initial,ex.snapshot())
+            ex.configure { it.copy(retention=9) }
+            service.replace(null,android.net.Uri.fromFile(file))
+            assertEquals(changed,Backup.read(file).data)
+            assertEquals(Preferences(),ex.snapshot().prefs)
+            service.replace(Backup.read(file),null)
+            assertEquals(changed,ex.snapshot())
+            assertTrue(file.exists())
+        } finally { db.close(); file.delete() }
+    }
+
     @Test fun bothTemplatesWithSingleDigitHours() = runBlocking {
         for (header in listOf(BillCsv.simple,BillCsv.standard)) {
             val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
