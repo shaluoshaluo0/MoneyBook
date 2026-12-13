@@ -10,6 +10,42 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun correctedSignsBeforeDuplicatesAndTotals() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
+        try {
+            val repo = LedgerRepository(db)
+            val ledger = repo.initialize()
+            val ex = Exchange(db)
+            val fields = BillCsv.standard.reversed()
+            val mapping = fields.withIndex().associate { it.value to it.index }
+            val rows = BillCsv.read(("说明,数值,单位,卡,子,类,方向,时间\n"+
+                ",-10,CNY,合成卡,,工资,收入,20261201\n"+
+                ",10,CNY,合成卡,,工资,收入,20261201\n"+
+                ",3,CNY,合成卡,,午餐,支出,20261201\n"+
+                ",0,CNY,合成卡,,午餐,支出,20261201\n"+
+                ",1,CNY,合成卡,,午餐,,20261201").reader()).toList()
+            suspend fun plan() = ex.preview(ledger,"合成.csv",rows,mapping,null,false,false,false)
+            val preview = plan()
+            assertEquals(1,preview.duplicateCount)
+            assertEquals(1,preview.batch.errors)
+            assertEquals(1,preview.batch.zeros)
+            assertEquals(2,preview.corrections)
+            assertTrue(preview.summary().contains("自动修正金额正负号 2 笔"))
+            assertEquals("CNY 收入 10.00 支出 3.00 净额 7.00",preview.totals)
+            ex.commit(preview)
+            assertFalse(plan().summary().contains("自动修正"))
+            assertEquals(700L,repo.observeBalances(ledger).first().single { it.name=="合成卡" }.balanceMinor)
+            val bills = db.transactionDao().observeRowsByLedger(ledger).first()
+            val cats = ex.snapshot().categories
+            val stats = Statistics(ScopeFilter.month(java.time.LocalDate.of(2026,12,1)),cats,bills)
+            assertEquals("10.00",stats.income.display("CNY"))
+            assertEquals("3.00",stats.expense.display("CNY"))
+            val writer = java.io.StringWriter()
+            CsvExport.write(writer,bills,cats,CsvExport.formats.first())
+            assertEquals(setOf("10.00","-3.00"),BillCsv.read(writer.toString().reader()).drop(1).map { it.fields[6] }.toSet())
+        } finally { db.close() }
+    }
+
     @Test fun optionalBackupAndFailedWrite() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()

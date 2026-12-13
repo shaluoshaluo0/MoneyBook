@@ -145,10 +145,19 @@ object BillCsv {
         return result
     }
 
-    fun amount(text: String, currency: String, type: String?): Long {
-        val minor = MoneyAmount.parseBalanceMinor(text, currency)
-        require(minor != Long.MIN_VALUE) { "金额溢出" }
-        require(type == null || type == "收入" && minor >= 0 || type == "支出" && minor <= 0) { "类型与金额符号冲突" }
-        return minor
+    data class ImportAmount(val minor: Long, val corrected: Boolean)
+
+    fun importAmount(text: String, currency: String, type: String?): ImportAmount {
+        val original = MoneyAmount.parseBalanceMinor(text, currency)
+        require(original != Long.MIN_VALUE) { "金额溢出" }
+        val minor = when (type) {
+            null -> original
+            "收入" -> kotlin.math.abs(original)
+            "支出" -> -kotlin.math.abs(original)
+            else -> throw IllegalArgumentException("类型必须为收入或支出")
+        }
+        return ImportAmount(minor,minor != original)
     }
+
+    fun amount(text: String, currency: String, type: String?) = importAmount(text,currency,type).minor
 }

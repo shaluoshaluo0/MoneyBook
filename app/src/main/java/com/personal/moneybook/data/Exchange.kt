@@ -14,8 +14,10 @@ data class Snapshot(
 data class Preview(
     val before: Snapshot, val batch: ImportBatch, val accounts: List<AccountEntity>,
     val categories: List<CategoryEntity>, val bills: List<TransactionEntity>, val lines: List<String>,
-    val duplicateCount: Int, val totals: String
-)
+    val duplicateCount: Int, val totals: String, val corrections: Int
+) {
+    fun summary() = batch.summary() + if (corrections > 0) "\n已自动修正金额正负号 $corrections 笔" else ""
+}
 
 fun ImportBatch.summary() = "$fileName · $template · 账本 $ledgerId\n" +
     LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(createdAt),ZoneId.systemDefault()).withNano(0) +
@@ -50,6 +52,7 @@ class Exchange(internal val db: MoneyBookDatabase) {
         var zeros = 0
         var duplicates = 0
         var errors = 0
+        var corrections = 0
         var unresolved = false
         var order = before.categories.maxOfOrNull { it.sortOrder } ?: 0
         for (i in 1 until rows.size) {
@@ -61,7 +64,7 @@ class Exchange(internal val db: MoneyBookDatabase) {
                 require(row.fields.size == rows.first().fields.size) { "列数不符" }
                 val time = BillCsv.date(field("日期时间"),monthFirst,excel)
                 val currency = if (short) "CNY" else field("币种").trim().uppercase()
-                val amount = BillCsv.amount(field("金额"),currency,if (short) null else field("类型").trim())
+                val (amount, corrected) = BillCsv.importAmount(field("金额"),currency,if (short) null else field("类型").trim())
                 if (amount == 0L) {
                     zeros++
                     lines.add(original+"零金额")
@@ -92,9 +95,14 @@ class Exchange(internal val db: MoneyBookDatabase) {
                     time.toLocalDate().toEpochDay(),text("备注"),time.toLocalTime().toSecondOfDay())
                 val duplicate = !seen.add(bill)
                 if (duplicate) duplicates++
-                if (!duplicate || keep) accepted.add(bill)
-                lines.add(original+"$time · "+account.name+" · $currency "+MoneyAmount.format(amount,currency)+
-                    if (duplicate) " · 疑似重复" else "")
+                if (!duplicate || keep) {
+                    accepted.add(bill)
+                    if (corrected) corrections++
+                }
+                val direction = if (amount > 0) "收入" else "支出"
+                lines.add(original+"$time · $direction · "+account.name+" · $currency "+MoneyAmount.format(amount,currency)+
+                    (if (corrected) " · 已修正正负号" else "")+
+                    (if (duplicate) " · 疑似重复" else ""))
             } catch (e: Exception) {
                 errors++
                 val reason = when (e) {
@@ -119,7 +127,7 @@ class Exchange(internal val db: MoneyBookDatabase) {
             val minus = total("expense")
             "$code 收入 "+format(plus)+" 支出 "+format(minus)+" 净额 "+format(plus-minus)
         }.joinToString("\n")
-        return Preview(before,batch,newAccounts.values.toList(),newCats.values.toList(),accepted,lines,duplicates,totals)
+        return Preview(before,batch,newAccounts.values.toList(),newCats.values.toList(),accepted,lines,duplicates,totals,corrections)
     }
 
     suspend fun commit(plan: Preview) = db.withTransaction {

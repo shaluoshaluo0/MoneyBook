@@ -1,6 +1,7 @@
 package com.personal.moneybook
 
 import android.content.Intent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import android.net.Uri
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,8 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         scope.launch {
             try {
                 info = withContext(Dispatchers.IO) { work() }
+            } catch (e: DirectoryFailure) {
+                info = e.message.orEmpty()
             } catch (_: Exception) {
                 info = "操作失败，请核对备份版本、文件完整性、目录权限及可用空间"
             } finally { busy = false }
@@ -83,19 +86,17 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         waiting = true
         safety.launch(context.outputName(kind))
     }
-    val treeContract = remember { object : ActivityResultContracts.OpenDocumentTree() {
-        override fun createIntent(context: android.content.Context, input: Uri?) =
-            super.createIntent(context,input).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-    } }
-    val directory = rememberLauncherForActivityResult(treeContract) { uri ->
-        if (uri != null) task {
-            context.contentResolver.takePersistableUriPermission(uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            service.validateTree(uri)
-            withContext(Dispatchers.Main) { tree = uri.toString() }
-            "目录已验证，保存设置后生效"
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var diagnostics by remember { mutableStateOf(false) }
+    val directory = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        picking = false
+        task {
+            val candidate = service.receiveDirectory(result)
+            if (candidate == null) "已取消选择，原设置未更改。"
+            else {
+                withContext(Dispatchers.Main) { tree = candidate }
+                "目录已验证，保存设置后生效"
+            }
         }
     }
     if (busy) { LinearProgressIndicator(); return }
@@ -109,10 +110,21 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             Choice("周期",frequency,listOf("关闭","每天","每周","每月")) { frequency = it }
             Text("系统可能延后执行。恢复或更换设备后需重新授权目录并保存设置。")
             Text(folder)
-            OutlinedButton({ val initial = tree?.let { Uri.parse(it) }?.takeIf { candidate ->
-                context.contentResolver.persistedUriPermissions.any { it.uri == candidate && it.isReadPermission }
-            }
-            directory.launch(initial?.let(::treeRoot)) }) { Text("选择备份目录") }
+            val saved = service.local.getString("tree",null)
+            if (saved != tree) Text("新目录尚未保存，自动备份仍使用原设置。")
+            OutlinedButton({
+                if (!picking) {
+                    picking = true
+                    service.trace("启动目录选择，初始 URI 为空，已保存目录",saved?.let(Uri::parse))
+                    try {
+                        directory.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+                    } catch (e: Exception) {
+                        picking = false
+                        service.trace("启动失败 "+e.javaClass.simpleName)
+                        info = "无法打开系统目录选择器，请检查系统文件管理器是否可用。"
+                    }
+                }
+            },enabled = !picking) { Text(if (saved == null) "选择备份目录" else "更换备份目录") }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0
             Button({
@@ -128,6 +140,17 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             }
             Text("最近成功："+(last?.plus("\n"+service.local.getString("result","").orEmpty()) ?: "暂无"))
             Text("最近失败："+service.local.getString("error","暂无"))
+            TextButton({ diagnostics = true }) { Text("查看目录诊断") }
+            if (diagnostics) AlertDialog(onDismissRequest = { diagnostics = false },
+                title = { Text("目录诊断（仅本机）") },
+                text = { SelectionContainer {
+                    Text(service.local.getString("directory_trace","暂无").orEmpty(),Modifier.verticalScroll(rememberScrollState()))
+                } },
+                dismissButton = { TextButton({
+                    service.local.edit().remove("directory_trace").apply()
+                    diagnostics = false
+                }) { Text("清空诊断") } },
+                confirmButton = { TextButton({ diagnostics = false }) { Text("关闭") } })
         }
         "清除全部数据" -> {
             Text("将清空所有账本、账单、账户、分类、导入记录和偏好，重建初始账本。外部文件保留。")

@@ -58,7 +58,20 @@ class BillCsvTest {
         assertEquals(-2500L,BillCsv.amount("-25.00","CNY","支出"))
         assertEquals(0L,BillCsv.amount("-0.00","CNY",null))
         assertEquals(Long.MAX_VALUE,BillCsv.amount("92233720368547758.07","CNY","收入"))
-        assertTrue(runCatching { BillCsv.amount("-1","JPY","收入") }.isFailure)
+        assertEquals(1L,BillCsv.amount("-1","JPY","收入"))
+        assertEquals(-1001L,BillCsv.amount("1.001","KWD","支出"))
+        for ((type,expected) in listOf("收入" to 10000L,"支出" to -10000L)) {
+            for (raw in listOf("100.00","-100.00")) {
+                val result = BillCsv.importAmount(raw,"CNY",type)
+                assertEquals(expected,result.minor)
+                assertEquals(raw.startsWith("-") != (expected < 0),result.corrected)
+                assertEquals(MoneyAmount.parseBalanceMinor(raw,"CNY"),BillCsv.amount(raw,"CNY",null))
+            }
+            assertEquals(BillCsv.ImportAmount(0,false),BillCsv.importAmount("-0","CNY",type))
+            for (raw in listOf("非法","1.001","92233720368547758.08","-92233720368547758.08"))
+                assertTrue(runCatching { BillCsv.amount(raw,"CNY",type) }.isFailure)
+        }
+        for (invalid in listOf("","未知")) assertTrue(runCatching { BillCsv.amount("0","CNY",invalid) }.isFailure)
         assertTrue(runCatching { BillCsv.amount("1.01","JPY",null) }.isFailure)
         assertTrue(runCatching { BillCsv.amount("-92233720368547758.08","CNY",null) }.isFailure)
     }

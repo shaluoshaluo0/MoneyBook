@@ -133,7 +133,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
     }
     if (plan != null) {
         specialOptions()
-        Text(plan.batch.summary()+"\n有效 "+(plan.batch.total-plan.batch.errors-plan.batch.zeros)+"，疑似重复 "+plan.duplicateCount+"\n"+plan.totals)
+        Text(plan.summary()+"\n有效 "+(plan.batch.total-plan.batch.errors-plan.batch.zeros)+"，疑似重复 "+plan.duplicateCount+"\n"+plan.totals)
         Text("目标账本："+plan.before.ledgers.single { it.id == ledger }.name)
         TextButton({ details = plan.lines }) { Text("核对原始数据、日期、重复及错误行") }
         fun remap(path: List<String>, value: String) {
@@ -161,13 +161,13 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
                 TextButton({ details = plan.lines.filter { it.endsWith("零金额") } }) { Text("查看零金额账单") }
             } },confirmButton = { TextButton({ acknowledged = true; zero = false }) { Text("跳过并继续") } },
             dismissButton = { TextButton({ cancel() }) { Text("取消导入") } })
-        if (confirm) AlertDialog(onDismissRequest = { confirm = false },text = { Text(plan.batch.summary()) },
+        if (confirm) AlertDialog(onDismissRequest = { confirm = false },text = { Text(plan.summary()) },
             confirmButton = { TextButton({
                 confirm = false
                 runTask {
                     val id = withContext(Dispatchers.IO) { exchange.commit(plan) }
                     cancel()
-                    msg = "批次 $id 导入成功\n"+plan.batch.summary()
+                    msg = "批次 $id 导入成功\n"+plan.summary()
                     refresh()
                 }
             }) { Text(if (plan.batch.errors > 0) "跳过错误并导入" else "导入") } },

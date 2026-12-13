@@ -1,0 +1,47 @@
+name: 自动备份目录实测
+on:
+  push:
+    branches: [main]
+    paths: ['.github/saf-check.py', '.github/workflows/saf.yml', '**/BackupForm.kt', '**/LocalBackup.kt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  saf:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: ''
+      - name: 安装 SDK 并验证 KVM 加速
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator"
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: 在启动模拟器前编译应用及测试
+        run: bash ./gradlew assembleDebug
+      - name: 使用系统选择器验证自动备份换目录
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-linux-hw-accel: false
+          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: python3 .github/saf-check.py
