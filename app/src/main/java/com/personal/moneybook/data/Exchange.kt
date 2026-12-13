@@ -8,7 +8,7 @@ import java.math.BigInteger
 data class Snapshot(
     val ledgers: List<LedgerEntity>, val accounts: List<AccountEntity>, val categories: List<CategoryEntity>,
     val bills: List<TransactionEntity>, val batches: List<ImportBatch>, val sources: List<TransactionOrigin>,
-    val wallets: List<AccountOrigin>, val labels: List<CategoryOrigin>
+    val wallets: List<AccountOrigin>, val labels: List<CategoryOrigin>, val prefs: Preferences
 )
 
 data class Preview(
@@ -26,7 +26,7 @@ class Exchange(internal val db: MoneyBookDatabase) {
     private val dao = db.exchangeDao()
     suspend fun snapshot() = db.withTransaction {
         Snapshot(dao.ledgers(),dao.accounts(),db.categoryDao().getAll(),dao.bills(),
-            dao.batches(),dao.sources(),dao.wallets(),dao.labels())
+            dao.batches(),dao.sources(),dao.wallets(),dao.labels(),dao.settings() ?: Preferences())
     }
 
     suspend fun preview(

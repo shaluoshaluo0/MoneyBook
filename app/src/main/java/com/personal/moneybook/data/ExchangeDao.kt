@@ -18,4 +18,17 @@ interface ExchangeDao {
     @Insert suspend fun label(value: CategoryOrigin)
     @Query("DELETE FROM transactions WHERE id IN (:ids)") suspend fun remove(ids: List<Long>): Int
     @Query("UPDATE import_batches SET closed = 1 WHERE id IN (:ids)") suspend fun close(ids: List<Long>)
+
+    @Query("SELECT * FROM preferences WHERE id=1") suspend fun settings(): Preferences?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun settings(value: Preferences)
+    @Query("DELETE FROM preferences") suspend fun clearSettings()
+    @Query("DELETE FROM transactions") suspend fun clearBills()
+    @Query("DELETE FROM accounts") suspend fun clearAccounts()
+    @Query("DELETE FROM categories") suspend fun clearCategories()
+    @Query("DELETE FROM import_batches") suspend fun clearBatches()
+    @Query("DELETE FROM ledgers") suspend fun clearLedgers()
+    @Insert suspend fun restoreLedgers(values: List<LedgerEntity>)
+    @Insert suspend fun restoreAccounts(values: List<AccountEntity>)
+    @Insert suspend fun restoreCategories(values: List<CategoryEntity>)
+    @Insert suspend fun restoreBatches(values: List<ImportBatch>)
 }

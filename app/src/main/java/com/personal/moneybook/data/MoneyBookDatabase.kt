@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [LedgerEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, ImportBatch::class, TransactionOrigin::class, AccountOrigin::class, CategoryOrigin::class], version = 5, exportSchema = true)
+@Database(entities = [LedgerEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, ImportBatch::class, TransactionOrigin::class, AccountOrigin::class, CategoryOrigin::class, Preferences::class], version = 5, exportSchema = true)
 abstract class MoneyBookDatabase : RoomDatabase() {
     abstract fun exchangeDao(): ExchangeDao
     abstract fun ledgerDao(): LedgerDao
@@ -16,6 +16,7 @@ abstract class MoneyBookDatabase : RoomDatabase() {
     companion object {
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE preferences (id INTEGER NOT NULL PRIMARY KEY, pattern TEXT NOT NULL, frequency TEXT NOT NULL, retention INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE import_batches (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, createdAt INTEGER NOT NULL, fileName TEXT NOT NULL, template TEXT NOT NULL, ledgerId INTEGER NOT NULL, total INTEGER NOT NULL, imported INTEGER NOT NULL, income INTEGER NOT NULL, expense INTEGER NOT NULL, zeros INTEGER NOT NULL, duplicates INTEGER NOT NULL, errors INTEGER NOT NULL, accounts INTEGER NOT NULL, parents INTEGER NOT NULL, children INTEGER NOT NULL, closed INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE transactions_origin (id INTEGER NOT NULL PRIMARY KEY, batchId INTEGER NOT NULL, FOREIGN KEY(id) REFERENCES transactions(id) ON DELETE CASCADE, FOREIGN KEY(batchId) REFERENCES import_batches(id))")
                 db.execSQL("CREATE INDEX index_transactions_origin_batchId ON transactions_origin(batchId)")

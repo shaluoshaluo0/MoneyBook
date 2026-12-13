@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter
 internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
 
 @Composable
-internal fun DataPage(state: DashboardState, exchange: Exchange, close: () -> Unit) {
+internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
     var page by remember { mutableStateOf("数据管理") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -63,7 +63,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, close: () -> Un
         else key(page) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (page) {
-                    "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出")) {
+                    "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
                         OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }
                     }
                     "CSV 账单导入" -> {
@@ -78,8 +78,9 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, close: () -> Un
                     }
                     state.ledgerId?.let { ImportForm(exchange,it) }
                     }
+                    "完整数据备份","完整数据恢复","自动备份设置","清除全部数据" -> BackupForm(page,exchange,reload)
                     else -> {
-                        ExportForm(state) { block ->
+                        ExportForm(state,exchange) { block ->
                             pending = true to block
                             save.launch("MoneyBook_账单_"+stamp()+".csv")
                         }
@@ -115,10 +116,14 @@ internal fun Choice(label: String, value: String, options: List<String>, choose:
 }
 
 @Composable
-private fun ExportForm(state: DashboardState, save: ((Writer) -> Unit) -> Unit) {
-    val prefs = LocalContext.current.getSharedPreferences("data",0)
-    var pattern by remember { mutableStateOf(prefs.getString("date",null) ?: CsvExport.formats.first()) }
+private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer) -> Unit) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var pattern by remember { mutableStateOf(CsvExport.formats.first()) }
     var custom by remember { mutableStateOf(pattern !in CsvExport.formats) }
+    LaunchedEffect(exchange) {
+        pattern = exchange.db.exchangeDao().settings()?.pattern ?: CsvExport.formats.first()
+        custom = pattern !in CsvExport.formats
+    }
     var range by remember { mutableStateOf("全部") }
     var from by remember { mutableStateOf("") }
     var until by remember { mutableStateOf("") }
@@ -179,15 +184,15 @@ private fun ExportForm(state: DashboardState, save: ((Writer) -> Unit) -> Unit) 
         require(a <= b)
         CsvFilter(a,b,when (type) { "收入" -> "income"; "支出" -> "expense"; else -> null },accounts,codes,cats)
     }.getOrNull()
-    val rows by produceState<List<TransactionRow>?>(null,state.transactions,filter) {
-        value = null
-        value = withContext(Dispatchers.Default) { filter?.let { state.transactions.filter(it::accepts) } }
+    var rows by remember(state.transactions,filter) { mutableStateOf<List<TransactionRow>?>(null) }
+    LaunchedEffect(state.transactions,filter) {
+        rows = withContext(Dispatchers.Default) { filter?.let { state.transactions.filter(it::accepts) } }
     }
     Text(if (filter == null) "请检查日期范围" else "当前账本符合条件的账单 "+(rows?.size ?: "计算中"))
     Button({
         val snapshot = rows.orEmpty()
         val format = pattern
-        prefs.edit().putString("date",format).apply()
+        scope.launch { exchange.configure { it.copy(pattern=format) } }
         save { CsvExport.write(it,snapshot,state.categories,format) }
     },enabled = sample != null && filter != null && !rows.isNullOrEmpty()) { Text("导出 CSV") }
 }

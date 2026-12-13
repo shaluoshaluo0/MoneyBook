@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 
 data class DashboardState(
@@ -44,18 +46,22 @@ class MoneyBookViewModel(
             try {
                 val ledgerId = repository.initialize()
                 activeLedgerId.value = ledgerId
+                activeLedgerId.filterNotNull().collectLatest { current ->
                 combine(
-                    repository.observeBalances(ledgerId),
+                    repository.observeBalances(current),
                     repository.observeCategories(),
-                    repository.observeTransactions(ledgerId)
+                    repository.observeTransactions(current)
                 ) { accounts, categories, transactions ->
-                    DashboardState(ledgerId, accounts, categories, transactions, loading = false)
+                    DashboardState(current, accounts, categories, transactions, loading = false)
                 }.collect { _state.value = it }
+                }
             } catch (exception: Exception) {
                 _state.update { it.copy(loading = false, error = exception.message ?: "本地数据初始化失败") }
             }
         }
     }
+
+    internal suspend fun reload() { activeLedgerId.value = repository.initialize() }
 
     suspend fun saveTransaction(draft: TransactionDraft): Long =
         repository.saveTransaction(activeLedgerId.value ?: error("账本尚未准备好"), draft)
