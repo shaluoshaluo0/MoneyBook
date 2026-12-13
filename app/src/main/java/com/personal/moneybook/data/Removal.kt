@@ -32,6 +32,8 @@ fun Snapshot.removal(batch: Long?): Removal {
 suspend fun Exchange.remove(plan: Removal) = db.withTransaction {
     val current = snapshot()
     require(current == plan.before) { "数据已变化，请重新确认" }
+    val checked = current.removal(plan.batches.singleOrNull())
+    require(checked == plan) { "删除范围已变化，请重新确认" }
     val dao = db.exchangeDao()
     for (chunk in plan.bills.chunked(500)) check(dao.remove(chunk) == chunk.size)
     for (id in plan.children + plan.parents) {

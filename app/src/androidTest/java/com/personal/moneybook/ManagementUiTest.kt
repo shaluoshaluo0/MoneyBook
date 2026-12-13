@@ -214,6 +214,8 @@ class ManagementUiTest {
     @Test fun dataManagementAndCancellation() {
         rule.onNodeWithText("我的").performClick()
         rule.onNodeWithText("数据管理").performClick()
+        rule.onNodeWithText("CSV 账单导入").assertIsDisplayed()
+        rule.waitForIdle()
         captureWindow("D01")
         for ((i,page) in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据").withIndex()) {
             rule.onNodeWithText(page).performScrollTo().performClick()

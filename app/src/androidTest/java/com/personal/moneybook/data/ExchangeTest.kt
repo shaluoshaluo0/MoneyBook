@@ -34,7 +34,18 @@ class ExchangeTest {
             val bill = ex.snapshot().bills.first()
             if (manual) repo.saveTransaction(id,TransactionDraft(kind=bill.kind,amountMinor=300,
                 accountId=bill.accountId,categoryId=bill.categoryId,date=java.time.LocalDate.of(2026,12,2)))
+            val original = ex.snapshot()
+            val target = original.removal(a)
+            repo.saveAccount(bill.accountId,"修改后的账户","CNY",0)
+            assertTrue(runCatching { ex.remove(target) }.isFailure)
+            assertEquals(2,ex.snapshot().sources.size)
+            repo.saveTransaction(id,TransactionDraft(id=bill.id,kind=bill.kind,amountMinor=500,accountId=bill.accountId,
+                categoryId=bill.categoryId,date=java.time.LocalDate.of(2026,12,3),note="已编辑"))
             val saved = ex.snapshot()
+            assertEquals(original.sources,saved.sources)
+            assertEquals(original.wallets,saved.wallets)
+            assertTrue(runCatching { ex.replace(saved,saved.copy(bills=saved.bills.reversed())) }.isFailure)
+            assertEquals(saved,ex.snapshot())
             Backup.write(file,Archive(1,"0.1.0-test.12",saved))
             val other = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
             try {

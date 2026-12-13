@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 directory, required = {
-    "jvm": ("test-results/testDebugUnitTest", {"BillCsvTest": 4, "CsvExportTest": 2, "MoneyBookFoundationTest": 6, "EntryPeriodTest": 5, "StatisticsTest": 4}),
+    "jvm": ("test-results/testDebugUnitTest", {"BackupTest": 2, "BillCsvTest": 4, "CsvExportTest": 2, "MoneyBookFoundationTest": 6, "EntryPeriodTest": 5, "StatisticsTest": 4}),
     "room": ("outputs/androidTest-results/connected", {
         "ExchangeTest": 3, "ManagementUiTest": 7, "StatisticsUiTest": 3, "LedgerRepositoryTest": 9, "MigrationTest": 5, "UpgradePersistenceTest": 1,
         "TransactionFormUiTest": 11, "StageTwoUiTest": 8, "StatisticsChartsTest": 1,

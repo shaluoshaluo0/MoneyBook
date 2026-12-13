@@ -70,12 +70,15 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
                     "CSV 账单导入" -> {
                     for (short in listOf(false,true)) {
                         val label = if (short) "简易" else "标准"
-                        Text(label+"导入模板",style = MaterialTheme.typography.titleMedium)
-                        Text(if (short) "仅需填写 4 个账单字段，默认账户为钱包，币种为 CNY" else "支持完整的 8 个账单字段")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(label+"导入模板",Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
                         OutlinedButton({
                             pending = Pair(false) { out: Writer -> BillCsv.template(out,short) }
                             save.launch(label+"账单导入模板.csv")
                         }) { Text("下载模板") }
+                        }
+                        Text(if (short) "仅需填写 4 个账单字段，默认账户为钱包，币种为 CNY" else "支持完整的 8 个账单字段")
+                        HorizontalDivider()
                     }
                     state.ledgerId?.let { ImportForm(exchange,it) { active -> childBusy = active } }
                     }

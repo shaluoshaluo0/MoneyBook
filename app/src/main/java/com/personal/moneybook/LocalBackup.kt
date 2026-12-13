@@ -42,13 +42,28 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         } finally { file.delete() }
     }
 
-    private fun write(uri: Uri, data: Snapshot) {
+    private fun hash(input: java.io.InputStream): String = input.use {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(32768)
+        var remaining = 48L*1024*1024
+        while (true) {
+            val n = it.read(buffer)
+            if (n < 0) break
+            remaining -= n
+            require(remaining >= 0)
+            md.update(buffer,0,n)
+        }
+        android.util.Base64.encodeToString(md.digest(),android.util.Base64.NO_WRAP)
+    }
+
+    private fun write(uri: Uri, data: Snapshot): String {
         val file = File.createTempFile("backup",".zip",context.cacheDir)
         try {
             val archive = Archive(System.currentTimeMillis(),version,data)
             Backup.write(file,archive)
             checkNotNull(resolver.openOutputStream(uri,"wt")).use { output -> file.inputStream().use { it.copyTo(output) } }
             check(load(uri) == archive)
+            return hash(file.inputStream())
         } finally { file.delete() }
     }
 
@@ -80,17 +95,21 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             val root = DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
             val name = "MoneyBook_Auto_"+stamp()+"_"+java.util.UUID.randomUUID()+".zip"
             val file = checkNotNull(DocumentsContract.createDocument(resolver,root,"application/zip",name))
-            write(file,exchange.snapshot())
+            val digest = write(file,exchange.snapshot())
             val history = local.getString("history","").orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
-            history.add(0,"$name|$file")
+            history.add(0,"$name|$digest|$file")
             for (entry in history.drop(prefs.retention)) {
-                val old = Uri.parse(entry.substringAfter('|'))
+                val old = Uri.parse(entry.substringAfterLast('|'))
                 if (old.authority != tree.authority || DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) continue
                 runCatching {
                     val same = resolver.query(old,arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),null,null,null)?.use {
                         it.moveToFirst() && it.getString(0) == entry.substringBefore('|')
                     }
-                    if (same == true && DocumentsContract.deleteDocument(resolver,old)) history.remove(entry)
+                    if (same == true) {
+                        val current = hash(checkNotNull(resolver.openInputStream(old)))
+                        if (current == entry.substringAfter('|').substringBefore('|') &&
+                            DocumentsContract.deleteDocument(resolver,old)) history.remove(entry)
+                    }
                 }
             }
             local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).remove("error").apply()

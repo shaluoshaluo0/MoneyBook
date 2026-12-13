@@ -114,7 +114,9 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     }
     MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         if (screen == AppScreen.Data) {
-            DataPage(state,viewModel.exchange,viewModel::reload) { screen = AppScreen.Mine }
+            Surface(Modifier.fillMaxSize()) {
+                DataPage(state,viewModel.exchange,viewModel::reload) { screen = AppScreen.Mine }
+            }
             return@MaterialTheme
         }
         if (screen == AppScreen.Statistics) {
@@ -362,7 +364,7 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 
 @Composable
 private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit) {
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("我的", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmall)
         ListItem(
             headlineContent = { Text("账户管理") },
@@ -380,7 +382,13 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
             modifier = Modifier.clickable(onClick = onCategories)
         )
         HorizontalDivider()
-        ListItem(headlineContent = { Text("数据管理") }, modifier = Modifier.clickable(onClick = onData))
+        ListItem(
+            headlineContent = { Text("数据管理") },
+            supportingContent = { Text("导入导出账单、备份与恢复") },
+            leadingContent = { Icon(Icons.Filled.ReceiptLong, null) },
+            trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
+            modifier = Modifier.clickable(onClick = onData)
+        )
         HorizontalDivider()
     }
 }

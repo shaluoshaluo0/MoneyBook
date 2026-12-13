@@ -91,7 +91,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
                 }
             },enabled=count in 1..100 && (frequency=="关闭" || tree != null)) { Text("保存设置") }
             Button({ task { service.auto(true); "备份已验证" } },enabled=tree != null) { Text("立即备份") }
-            Text("最近成功："+service.local.getLong("last",0).takeIf { it > 0 }?.let { java.util.Date(it).toString() }.orEmpty())
+            Text("最近成功："+service.local.getLong("last",0).takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T',' ') }.orEmpty())
             Text(service.local.getString("error","暂无失败记录").orEmpty())
         }
         "清除全部数据" -> {

@@ -31,7 +31,7 @@ object BillCsv {
         out.write("\r\n")
     }
 
-    private fun risky(value: String) = value.trimStart().firstOrNull() in listOf('=','+','-','@','\'') ||
+    private fun risky(value: String) = value.trimStart().firstOrNull() in listOf('=','+','-','@','\'','＝','＋','－','＠') ||
         value.startsWith("\t") || value.startsWith("\r") || value.startsWith("\n")
     fun protect(value: String) = if (risky(value)) "'$value" else value
     fun restore(value: String) = if (value.startsWith("'") && risky(value.drop(1))) value.drop(1) else value
