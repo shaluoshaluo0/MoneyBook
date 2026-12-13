@@ -45,11 +45,46 @@ class UpgradePersistenceTest {
                         it.onActivity { activity -> assertFalse(activity.isFinishing) }
                     }
                 }
+                "exportFixture", "restoreFixture" -> verifyArchive(context,phase)
                 "before" -> writeLegacy(context)
                 "after" -> verifyFixture(context, "moneybook.db")
                 else -> error("无效的升级测试参数")
             }
         }
+    }
+
+    private fun verifyArchive(context: Context, phase: String) = runBlocking {
+        val file = java.io.File(context.filesDir,"stage5.zip")
+        val db = open(context,"moneybook.db")
+        try {
+            val exchange = Exchange(db)
+            val initial = exchange.snapshot()
+            if (phase == "exportFixture") {
+                assertEquals(2,initial.bills.size)
+                val csv = "日期时间,一级分类,金额,备注\n20261201,跨安装测试,-2.34,合成"
+                repeat(2) {
+                    val plan = exchange.preview(1,"同名.csv",BillCsv.read(csv.reader()).toList(),
+                        BillCsv.simple.withIndex().associate { it.value to it.index },null,null,true,false)
+                    exchange.commit(plan)
+                }
+                Backup.write(file,Archive(System.currentTimeMillis(),"0.1.0-test.12",exchange.snapshot()))
+            } else {
+                assertTrue(initial.bills.isEmpty())
+                val before = java.io.File(context.filesDir,"before.zip")
+                Backup.write(before,Archive(System.currentTimeMillis(),"0.1.0-test.12",initial))
+                assertEquals(initial,Backup.read(before).data)
+                val saved = Backup.read(file).data
+                exchange.replace(initial,saved)
+                assertEquals(saved,exchange.snapshot())
+                assertEquals(2,saved.sources.size)
+                exchange.remove(saved.removal(saved.batches.last().id))
+                assertEquals(1,exchange.snapshot().wallets.size)
+                exchange.remove(exchange.snapshot().removal(null))
+                assertEquals(2,exchange.snapshot().bills.size)
+                assertTrue(exchange.snapshot().wallets.isEmpty())
+                assertTrue(exchange.snapshot().labels.isEmpty())
+            }
+        } finally { db.close() }
     }
 
     // 旧 APK 提供 v2 的 Room 实现，不能从旧进程调用 v3 的构造函数或迁移对象。

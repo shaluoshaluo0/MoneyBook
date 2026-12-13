@@ -36,6 +36,15 @@ class ExchangeTest {
                 accountId=bill.accountId,categoryId=bill.categoryId,date=java.time.LocalDate.of(2026,12,2)))
             val saved = ex.snapshot()
             Backup.write(file,Archive(1,"0.1.0-test.12",saved))
+            val other = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
+            try {
+                LedgerRepository(other).initialize()
+                val target = Exchange(other)
+                target.replace(target.snapshot(),Backup.read(file).data)
+                assertEquals(saved,target.snapshot())
+                target.remove(target.snapshot().removal(null))
+                assertEquals(if (manual) 1 else 0,target.snapshot().bills.size)
+            } finally { other.close() }
             ex.replace(saved,null)
             ex.replace(ex.snapshot(),Backup.read(file).data)
             assertEquals(saved,ex.snapshot())

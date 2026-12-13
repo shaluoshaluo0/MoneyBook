@@ -154,6 +154,7 @@ object Backup {
         val batches = index(s.batches) { it.id }
         require(s.prefs.retention in 1..100 && s.prefs.frequency in listOf("关闭","每天","每周","每月"))
         CsvExport.formatter(s.prefs.pattern)
+        for (ledger in s.ledgers) { require(ledger.name.isNotBlank()); MoneyAmount.scale(ledger.currencyCode) }
         for (a in s.accounts) {
             require(a.ledgerId in ledgers && a.name.isNotBlank())
             MoneyAmount.scale(a.currencyCode)
@@ -167,7 +168,7 @@ object Backup {
             val a = accounts.getValue(b.accountId)
             require(a.ledgerId == b.ledgerId && b.currencyCode == a.currencyCode && b.amountMinor > 0)
             require(cats.getValue(b.categoryId).kind == b.kind && (b.secondOfDay == null || b.secondOfDay in 0..86399))
-            java.time.LocalDate.ofEpochDay(b.occurredAtEpochDay)
+            require(java.time.LocalDate.ofEpochDay(b.occurredAtEpochDay).year in 1..9999)
             sums[a.id] = Math.addExact(sums[a.id] ?: 0L,if (b.kind=="income") b.amountMinor else -b.amountMinor)
         }
         for (a in s.accounts) Math.addExact(a.openingBalanceMinor,sums[a.id] ?: 0L)

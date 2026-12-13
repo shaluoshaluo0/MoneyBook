@@ -24,6 +24,9 @@ if [[ ${1:-} == fresh ]]; then
   adb install -t inputs/current.apk
   adb install -t inputs/instrumentation.apk
   check_phase fresh "$code"
+  adb shell run-as "$package" mkdir -p files
+  adb shell -T run-as "$package" sh -c "'cat > files/stage5.zip'" < "$RUNNER_TEMP/stage5.zip"
+  check_phase restoreFixture "$code"
   exit 0
 fi
 previous="$stage/test6.apk"
@@ -42,3 +45,7 @@ adb install -r -t inputs/test11.apk
 check_phase after 11
 adb install -r -t inputs/current.apk
 check_phase after "$code"
+
+check_phase exportFixture "$code"
+adb exec-out run-as "$package" cat files/stage5.zip > "$RUNNER_TEMP/stage5.zip"
+unzip -t "$RUNNER_TEMP/stage5.zip"

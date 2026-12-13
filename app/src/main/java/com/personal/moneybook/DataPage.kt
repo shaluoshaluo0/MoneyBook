@@ -25,6 +25,7 @@ internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("y
 @Composable
 internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
     var page by remember { mutableStateOf("数据管理") }
+    var childBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
@@ -51,7 +52,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
         }
     }
     fun back() {
-        if (!busy) {
+        if (!busy && !childBusy) {
             if (page == "数据管理") close() else page = "数据管理"
         }
     }
@@ -76,9 +77,9 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
                             save.launch(label+"账单导入模板.csv")
                         }) { Text("下载模板") }
                     }
-                    state.ledgerId?.let { ImportForm(exchange,it) }
+                    state.ledgerId?.let { ImportForm(exchange,it) { active -> childBusy = active } }
                     }
-                    "完整数据备份","完整数据恢复","自动备份设置","清除全部数据" -> BackupForm(page,exchange,reload)
+                    "完整数据备份","完整数据恢复","自动备份设置","清除全部数据" -> BackupForm(page,exchange,reload) { active -> childBusy = active }
                     else -> {
                         ExportForm(state,exchange) { block ->
                             pending = true to block
