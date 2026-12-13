@@ -142,8 +142,8 @@ internal fun EntriesPage(
 }
 
 @Composable
-private fun TransactionListItem(
-    row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: () -> Unit, onDelete: () -> Unit
+internal fun TransactionListItem(
+    row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?
 ) {
     val transfer = row.kind == TransactionKind.TRANSFER
     val title = if (transfer) "账户转账" else listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
@@ -185,8 +185,8 @@ private fun TransactionListItem(
                     TransactionKind.EXPENSE -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurface
                 })
-            IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
-            IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
+            if (onEdit != null) IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
+            if (onDelete != null) IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
         }
         if (stacked) Column {
             info(Modifier.fillMaxWidth())

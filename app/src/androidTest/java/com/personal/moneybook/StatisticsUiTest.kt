@@ -69,4 +69,58 @@ class StatisticsUiTest {
         tag("stats").performScrollToIndex(0)
         tag("sum_收入").assertTextEquals("0.00")
     }
+    @Test fun drillDownAndReturn() {
+        launchPage()
+        click("bar_13")
+        tag("bar_hint").assertTextContains("58.00",substring = true)
+        shot("S09")
+        scroll("rank_5")
+        shot("S12")
+        click("rank_1")
+        shot("S04")
+        scroll("rank_3")
+        click("rank_3")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("amount_1").fetchSemanticsNodes().isNotEmpty() }
+        tag("amount_2").assertDoesNotExist()
+        shot("S10")
+        click("stat_back")
+        tag("rank_3").assertIsDisplayed()
+        click("rank_1")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("amount_2").fetchSemanticsNodes().isNotEmpty() }
+        tag("amount_1").assertDoesNotExist()
+        click("stat_back")
+        click("stat_back")
+        tag("rank_5").assertIsDisplayed()
+        tag("stats").performScrollToIndex(0)
+        click("select_年度")
+        scroll("ring")
+        tag("ring").performTouchInput { click(percentOffset(.93f,.5f)) }
+        ready()
+        shot("S05")
+        scroll("rank_3")
+        click("rank_3")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("bar_12").fetchSemanticsNodes().isNotEmpty() }
+        click("bar_12")
+        tag("bar_hint").assertTextContains("28.00",substring = true)
+        shot("S07")
+        scroll("period_12")
+        click("period_12")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("amount_1").fetchSemanticsNodes().isNotEmpty() }
+        click("stat_back")
+        click("stat_back")
+        click("stat_back")
+        tag("stats").performScrollToIndex(0)
+        click("select_自定义")
+        scroll("rank_1")
+        click("rank_1")
+        shot("S06")
+        scroll("rank_3")
+        click("rank_3")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("bar_2026").fetchSemanticsNodes().isNotEmpty() }
+        shot("S08")
+        scroll("period_2026")
+        click("period_2026")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("amount_1").fetchSemanticsNodes().isNotEmpty() }
+        tag("amount_5").assertDoesNotExist()
+    }
 }

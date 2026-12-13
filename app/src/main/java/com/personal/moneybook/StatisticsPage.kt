@@ -106,17 +106,42 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         PeriodMode.YEAR -> ScopeFilter.year(year)
         PeriodMode.CUSTOM -> ScopeFilter(mode,start,end)
     }
-    val filter = date.copy(currency = currency, account = account)
+    var leafYear by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val filter = (leafYear?.let { ScopeFilter.year(it) } ?: date).copy(currency = currency, account = account)
     var report by remember(filter, state) { mutableStateOf<Statistics?>(null) }
     LaunchedEffect(filter, state) {
         report = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
     }
     val label = if (kind == TransactionKind.EXPENSE) "支出" else "收入"
     val rootList = rememberLazyListState()
-    BackHandler { exit() }
+    var parent by rememberSaveable { mutableStateOf<Long?>(null) }
+    var leaf by rememberSaveable { mutableStateOf<Long?>(null) }
+    var detail by rememberSaveable { mutableStateOf(false) }
+    var period by rememberSaveable { mutableStateOf<Int?>(null) }
+    val childList = rememberLazyListState()
+    val trendList = rememberLazyListState()
+    fun back() {
+        when {
+            detail -> {
+                detail = false
+                period = null
+                if (mode == PeriodMode.MONTH) leaf = null
+            }
+            leaf != null -> { leaf = null; leafYear = null }
+            parent != null -> parent = null
+            else -> exit()
+        }
+    }
+    val pageTitle = when {
+        detail -> "账单明细"
+        leaf != null -> if (leaf == parent) "未细分" else state.categories.find { it.id == leaf }?.name.orEmpty()
+        parent != null -> state.categories.find { it.id == parent }?.name.orEmpty()
+        else -> "统计"
+    }
+    BackHandler { back() }
     Scaffold(topBar = {
-        CenterAlignedTopAppBar(title = { Text("统计") }, navigationIcon = {
-            IconButton(exit, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
+        CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
+            IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
         val stats = report?.takeIf { it.filter == filter }
@@ -126,7 +151,97 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         }
         val ranks = remember(stats,kind) { stats.ranks(kind) }
         val total = if (kind == TransactionKind.EXPENSE) stats.expense else stats.income
-        val bars = remember(stats) { stats.bars() }
+        val parentId = parent
+        val leafId = leaf
+        if (parentId != null) {
+            val parentRank = ranks.find { it.category.id == parentId } ?: return@Scaffold
+            val children = remember(stats,kind,parentId) { stats.ranks(kind,parentId) }
+            val child = children.find { it.category.id == leafId }
+            val name = parentRank.category.name
+            val accountName = state.accounts.find { it.id == account }?.name ?: "全部账户"
+            val context = "${filter.caption()} · $accountName · $currency · $label"
+            val unit = if (mode == PeriodMode.YEAR) "月" else "年"
+            val modifier = Modifier.padding(padding).fillMaxSize().testTag("stats")
+            val insets = PaddingValues(16.dp)
+            val spacing = Arrangement.spacedBy(12.dp)
+            if (detail) {
+                var bills by remember(stats,leafId,period) { mutableStateOf<List<TransactionRow>?>(null) }
+                LaunchedEffect(stats,leafId,period) {
+                    bills = withContext(Dispatchers.Default) { stats.details(kind,parentId,leafId,period) }
+                }
+                LazyColumn(modifier,contentPadding = insets,verticalArrangement = spacing) {
+                    item {
+                        Text(name + (child?.let { " › " + it.category.name } ?: "") +
+                            (period?.let { " · $it$unit" } ?: ""),style = MaterialTheme.typography.titleMedium)
+                        Text(context,style = MaterialTheme.typography.bodySmall)
+                    }
+                    val rows = bills
+                    if (rows == null) item { CircularProgressIndicator() }
+                    else if (rows.isEmpty()) item { Text("暂无符合条件的账单") }
+                    else items(rows,key = { it.id }) { row ->
+                        val category = stats.byId[row.categoryId]
+                        Column {
+                            val time = row.secondOfDay?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()).toString() }
+                            Text("${LocalDate.ofEpochDay(row.occurredAtEpochDay)}  ${time.orEmpty()}",
+                                style = MaterialTheme.typography.labelMedium)
+                            TransactionListItem(row,category,stats.byId[category?.parentId]?.name,null,null)
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            } else if (child != null && leafId != null) {
+                val annual = mode == PeriodMode.YEAR
+                val color = chartColor(child.category)
+                var series by remember(stats,leafId) { mutableStateOf<List<Bar>>(emptyList()) }
+                LaunchedEffect(stats,leafId) {
+                    series = withContext(Dispatchers.Default) { stats.bars(leafId) }
+                }
+                LazyColumn(modifier,trendList,insets,verticalArrangement = spacing) {
+                    item {
+                        if (annual) PeriodControl(filter) { leafYear = it.start }
+                        Text(context,style = MaterialTheme.typography.bodySmall)
+                        Text("总$label  ${child.amount.display(currency)}",style = MaterialTheme.typography.headlineSmall)
+                        Text("${unit}均$label  ${stats.average(child.amount).display(currency)}  ·  占$name ${child.amount.share(parentRank.amount)}")
+                        Text(if (annual) "按全年 12 个月计算" else "按涉及的 ${filter.periods.count()} 个年份计算，首尾年只计所选日期",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    item { AmountBars(series,currency,unit,color) }
+                    item {
+                        OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("all_bills")) {
+                            Text(if (annual) "查看全年账单" else "查看全部账单")
+                        }
+                        Text("每${unit}金额明细",style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(series) { bar ->
+                        Row(Modifier.fillMaxWidth().testTag("period_${bar.period}").clickable {
+                            period = bar.period
+                            detail = true
+                        }.padding(vertical = 10.dp),Arrangement.SpaceBetween) {
+                            Text("${bar.period}$unit")
+                            Text("${bar.first.display(currency)}  ›")
+                        }
+                    }
+                }
+            } else {
+                val open: (Long) -> Unit = {
+                    leaf = it
+                    detail = mode == PeriodMode.MONTH
+                    trendList.requestScrollToItem(0)
+                }
+                LazyColumn(modifier,childList,insets,verticalArrangement = spacing) {
+                    item { Text(context,style = MaterialTheme.typography.bodySmall) }
+                    item { Distribution(children,"总$label",currency,open) }
+                    item {
+                        OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("parent_bills")) { Text("查看分类账单") }
+                        Text("二级分类排行榜",style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(children) { RankingRow(it,parentRank.amount,currency,open) }
+                }
+            }
+            return@Scaffold
+        }
+        val open: (Long) -> Unit = { parent = it; childList.requestScrollToItem(0) }
+        val bars = stats.trend
         LazyColumn(Modifier.padding(padding).fillMaxSize().testTag("stats"), state = rootList,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,9 +283,9 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
                     kind = if (it == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
                 }
             }
-            item { Distribution(ranks,"总$label",currency) {} }
+            item { Distribution(ranks,"总$label",currency,open) }
             item { Text("分类排行榜",style = MaterialTheme.typography.titleMedium) }
-            items(ranks) { RankingRow(it,total,currency) {} }
+            items(ranks) { RankingRow(it,total,currency,open) }
         }
     }
 }

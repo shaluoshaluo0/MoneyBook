@@ -122,7 +122,7 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
             }
         }
         BoxWithConstraints(Modifier.weight(1f).padding(start = 6.dp, top = 10.dp * scale)) {
-            val width = maxOf(maxWidth / data.size, (if (unit == "年") 52.dp else 27.dp) * scale)
+            val width = maxOf(maxWidth / data.size, (when (unit) { "年" -> 52.dp; "月" -> 20.dp; else -> 8.dp }) * scale)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 data.forEach { bar ->
                     Column(Modifier.width(width).testTag("bar_${bar.period}").clickable { selected = bar },
@@ -140,7 +140,10 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
                             column(bar.first, if (single == null) .12f else .22f, first)
                             bar.second?.let { column(it,.54f,second) }
                         }
-                        Text(bar.period.toString(), style = MaterialTheme.typography.labelSmall)
+                        if (unit != "日" || bar.period == 1 || bar.period % 5 == 0) {
+                            Text(bar.period.toString(), Modifier.wrapContentWidth(unbounded = true),
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
                     }
                 }
             }

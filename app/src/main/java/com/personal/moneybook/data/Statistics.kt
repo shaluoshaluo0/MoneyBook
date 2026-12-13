@@ -77,5 +77,6 @@ class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, sour
                 bucket.filter { it.kind == TransactionKind.EXPENSE }.total())
         }
     }
+    val trend = bars()
     fun average(amount: BigDecimal) = amount.divide(filter.periods.count().toBigDecimal(), 0, RoundingMode.HALF_UP)
 }
