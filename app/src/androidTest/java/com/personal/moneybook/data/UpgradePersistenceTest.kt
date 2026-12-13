@@ -108,6 +108,9 @@ class UpgradePersistenceTest {
         val db = if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode < 11)
             Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
                 .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
+        else if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode == 11)
+            Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
+                .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
         else open(context, name)
         try {
             checkFixture(db)

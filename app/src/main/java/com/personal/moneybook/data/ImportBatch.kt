@@ -51,3 +51,11 @@ data class AccountOrigin(@PrimaryKey val id: Long, val batchId: Long)
     ]
 )
 data class CategoryOrigin(@PrimaryKey val id: Long, val batchId: Long)
+
+@Entity(tableName = "preferences")
+data class Preferences(
+    @PrimaryKey val id: Int = 1,
+    val pattern: String = "yyyy-MM-dd HH:mm:ss",
+    val frequency: String = "关闭",
+    val retention: Int = 5
+)

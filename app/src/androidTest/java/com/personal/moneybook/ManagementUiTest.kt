@@ -210,4 +210,23 @@ class ManagementUiTest {
         androidx.test.espresso.Espresso.pressBack()
         tag("navigation").assertExists()
     }
+
+    @Test fun dataManagementAndCancellation() {
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("数据管理").performClick()
+        captureWindow("D01")
+        for ((i,page) in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据").withIndex()) {
+            rule.onNodeWithText(page).performScrollTo().performClick()
+            rule.waitForIdle()
+            captureWindow("D0"+(i+2))
+            if (i == 0) rule.onAllNodesWithText("下载模板").assertCountEquals(2)
+            if (i == 5) {
+                rule.onAllNodesWithText(page).onLast().performScrollTo().performClick()
+                rule.onNodeWithText("继续").performClick()
+                rule.onNodeWithText("取消").performClick()
+                assertEquals(1,vm.state.value.transactions.size)
+            }
+            rule.onNodeWithText("‹ 返回").performClick()
+        }
+    }
 }
