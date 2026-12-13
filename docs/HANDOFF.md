@@ -1,5 +1,11 @@
 # MoneyBook 交接（2026-12-13）
 
+## 第五阶段第二轮 test.14 待 Galaxy S24+ 复测
+
+[测试报告和本机诊断步骤](TEST14.md) · [已验签安装包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49112191435/artifacts/16674953582) · [构建和测试](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49105412208) · [系统选择器实测](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49105412203) · [覆盖及全新安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49112191435)
+
+源码 97c5478，公开签名记录 abbf704。标准 CSV 按类型修正金额方向，查重前处理，显示实际导入的修正数。本机预览两份原始 CSV 均可导入 923 笔，标准修正 2 笔、简易 0 笔。BUG-02 重新标记为未解决，One UI 根因尚未确认。改为无初始 URI 的系统目录请求，增加授权、保存与写入诊断。API 35 模拟器已实测切换目录、原文件保留、取消、进程及设备重启后的 ZIP 写入。JVM 24 项、仪器 52 项通过，Lint 0 错误、40 警告。固定签名覆盖、全新安装和跨安装恢复通过。等待三星实机和定时任务复测，不进入第六阶段。
+
 ## 2026-12-13 第五阶段 test.13 待 Galaxy S24+ 验收
 
 [整改报告及真机清单](TEST13.md) · [下载已验签测试包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101832636/artifacts/16671516156) · [构建和测试](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101001664) · [覆盖及全新安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101832636)

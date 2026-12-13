@@ -1,5 +1,7 @@
 # 第五阶段真机问题整改与交付报告
 
+> 历史记录。Galaxy S24+ 复测确认 BUG-02 仍未解决。金额符号冲突的旧处理规则已被 [test.14](TEST14.md) 取代。
+
 基线 test.12（0e5c36d），目标 0.1.0-test.13，versionCode 13，包名 com.personal.moneybook。仅限测试。第五阶段等待 Galaxy S24+ 验收，不进入第六阶段。
 
 ## 逐项记录
