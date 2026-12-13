@@ -1,5 +1,12 @@
 # MoneyBook 交接（2026-12-13）
 
+## 第三阶段 test.10（2026-12-13，待 Galaxy S24+ 真机验收）
+
+[固定签名下载](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49068095318/artifacts/16656992192) · [开发报告、统计口径及真机清单](TEST10.md)
+
+基于 test.9 实现月度、年度、自定义、账户币种过滤、收支趋势、分类环图、排行及分期账单。直接账单归未细分，排除转账。Room v3、依赖和权限不变。源码 fcd20cf，JVM 15/15、API 35 41/41，Lint 0 错误 39 警告。已验签、连续升级及独立全新安装通过，增加 96 KiB。后续等待真机反馈，不进入第四阶段。
+
+
 ## 第二阶段整改 test.9（2026-12-13，待真机验收）
 
 [下载固定签名测试包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49059999417/artifacts/16653890151) · [整改报告、测试结果与三星验收清单](TEST9.md)
