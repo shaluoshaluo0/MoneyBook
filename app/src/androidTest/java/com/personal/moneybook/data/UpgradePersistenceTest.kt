@@ -29,6 +29,22 @@ class UpgradePersistenceTest {
             }
         } else {
             when (phase) {
+                "fresh" -> {
+                    assertFalse(context.getDatabasePath("moneybook.db").exists())
+                    val fresh = open(context, "moneybook.db")
+                    try {
+                        runBlocking {
+                            val repo = LedgerRepository(fresh)
+                            val ledger = repo.initialize()
+                            assertTrue(repo.observeTransactions(ledger).first().isEmpty())
+                            assertTrue(repo.observeAccounts(ledger).first().isEmpty())
+                            assertEquals(11, repo.observeCategories().first().size)
+                        }
+                    } finally { fresh.close() }
+                    androidx.test.core.app.ActivityScenario.launch(com.personal.moneybook.MainActivity::class.java).use {
+                        it.onActivity { activity -> assertFalse(activity.isFinishing) }
+                    }
+                }
                 "before" -> writeLegacy(context)
                 "after" -> verifyFixture(context, "moneybook.db")
                 else -> error("无效的升级测试参数")
@@ -104,7 +120,10 @@ class UpgradePersistenceTest {
                 assertEquals(12, repo.observeCategories().first().size)
                 assertEquals(1L, db.categoryDao().getById(100)?.parentId)
                 if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode == 7) {
-                    repo.saveCategory(100, "三餐", "expense", 1, "coffee", 0xFF6750A4)
+                    // 使用旧版也具备的事务接口，避免调用新版本才有的移动参数。
+                    db.runInTransaction {
+                        db.openHelper.writableDatabase.execSQL("UPDATE categories SET icon='coffee', colorArgb=${0xFF6750A4} WHERE id=100")
+                    }
                 }
                 assertEquals(0xFF6750A4, db.categoryDao().getById(100)?.colorArgb)
                 assertEquals("coffee", db.categoryDao().getById(100)?.icon)

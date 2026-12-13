@@ -38,11 +38,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
           test "$(cat inputs/commit)" = "$sha"
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - name: 核实 test.6 和 test.7 原始交付包
+      - name: 核实 test.6、test.7 和 test.8 原始交付包
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(cat inputs/code)" = 8
+          test "$(cat inputs/code)" = 9
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16642140883/zip" > "$RUNNER_TEMP/test8.zip"
+          echo "f720bdb02fbbb5497441d3f7230ec279f227a7fac51c2b6a4dda0f1fd9b9f989  $RUNNER_TEMP/test8.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/test8.zip" app-debug.apk > inputs/test8.apk
+          echo "e5a9fd85c7b647266b7083e8d4aa0a5747b0268fbe442117e9b71571ee1da084  inputs/test8.apk" | sha256sum --check
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16641850657/zip" > "$RUNNER_TEMP/test7.zip"
           echo "059ce16098410bcd277a70a69a8fefc060eddb4b31960a0e0413a0eae95b32aa  $RUNNER_TEMP/test7.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/test7.zip" app-debug.apk > inputs/test7.apk
@@ -81,6 +85,16 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/verify-upgrade.sh
+      - name: 独立模拟器全新安装
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          avd-name: fresh9
+          api-level: 35
+          target: google_atd
+          arch: x86_64
+          disable-linux-hw-accel: false
+          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: bash .github/verify-upgrade.sh fresh
       - name: 只交付已验证的当前版本
         run: |
           cp inputs/current.apk app-debug.apk
