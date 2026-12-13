@@ -58,7 +58,7 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
     Entries("明细", Icons.Filled.ReceiptLong), Statistics("统计", Icons.Filled.PieChart), Mine("我的", Icons.Filled.Person)
 }
 
-private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories }
+private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data }
 
 class MainActivity : ComponentActivity() {
     // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
@@ -113,6 +113,10 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         if (screen == AppScreen.Entries) { editId = null; selectedTab = AppTab.Entries }
     }
     MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+        if (screen == AppScreen.Data) {
+            DataPage(state) { screen = AppScreen.Mine }
+            return@MaterialTheme
+        }
         if (screen == AppScreen.Statistics) {
             if (!state.loading) StatisticsPage(state,currentDate()) { screen = if (selectedTab == AppTab.Mine) AppScreen.Mine else AppScreen.Entries }
             return@MaterialTheme
@@ -204,7 +208,8 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 }
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
-                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories })
+                AppScreen.Data -> Unit
+                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { screen = AppScreen.Data })
             }
         }
     }
@@ -356,7 +361,7 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 }
 
 @Composable
-private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit) {
+private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit) {
     Column(modifier.fillMaxSize()) {
         Text("我的", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmall)
         ListItem(
@@ -374,6 +379,8 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
             trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
             modifier = Modifier.clickable(onClick = onCategories)
         )
+        HorizontalDivider()
+        ListItem(headlineContent = { Text("数据管理") }, modifier = Modifier.clickable(onClick = onData))
         HorizontalDivider()
     }
 }
