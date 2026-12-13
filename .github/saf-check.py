@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 PACKAGE = "com.personal.moneybook"
-BASE = "/sdcard/Download/MB14"
+FOLDERS = {"A": "/sdcard/AAAMB14A", "B": "/sdcard/AAAMB14A/AAAMB14B"}
 
 
 def adb(*args):
@@ -47,7 +47,7 @@ def click(pattern, scroll=False):
             return
         if scroll and i == 1:
             shell("input", "swipe", "500", "1450", "500", "700", "400")
-    raise AssertionError((pattern, [n.get("text") or n.get("content-desc") for n in items][:55]))
+    raise AssertionError((pattern, [n.get("text") or n.get("content-desc") for n in items][:100]))
 
 
 def open_settings():
@@ -60,12 +60,11 @@ def open_settings():
 def choose(letter):
     click("选择备份目录" if letter == "A" else "更换备份目录")
     time.sleep(1)
-    target = "MB14"+letter
-    if find(nodes(), target) is None:
-        click("Show roots|Open navigation drawer|显示根目录|打开导航抽屉")
-        click("Downloads|下载")
-    click(target)
-    click("Use this folder|使用此文件夹|.*:id/action_menu_select")
+    if letter == "A" or find(nodes(), "AAAMB14B") is None:
+        click("AAAMB14A", True)
+    if letter == "B":
+        click("AAAMB14B", True)
+    click("Use this folder|使用此文件夹|.*:id/action_menu_select|.*:id/button_select")
     click("Allow|允许|android:id/button1")
     click("确定")
     click("保存设置", True)
@@ -73,7 +72,7 @@ def choose(letter):
 
 
 def archives(letter):
-    folder = BASE+letter
+    folder = FOLDERS[letter]
     result = set()
     for name in shell("ls", "-1", folder).splitlines():
         if name.endswith(".zip"):
@@ -94,7 +93,7 @@ assert adb("get-serialno").startswith(b"emulator-")
 assert shell("getprop", "ro.boot.qemu") == "1" or shell("getprop", "ro.kernel.qemu") == "1"
 assert not shell("pm", "list", "packages", PACKAGE)
 adb("install", "-t", "app/build/outputs/apk/debug/app-debug.apk")
-shell("mkdir", BASE+"A", BASE+"B")
+shell("mkdir", "-p", FOLDERS["B"])
 open_settings()
 choose("A")
 backup()
@@ -122,3 +121,18 @@ click("确定")
 backup()
 assert len(archives("B")) == 2 and b < archives("B") and a == archives("A")
 print("进程重启及取消重选后仍写入 B，A 内容不变")
+
+adb("reboot")
+time.sleep(6)
+adb("wait-for-device")
+for _ in range(90):
+    if shell("getprop", "sys.boot_completed") == "1":
+        break
+    time.sleep(2)
+else:
+    raise RuntimeError("模拟器重启超时")
+shell("wm", "dismiss-keyguard")
+open_settings()
+backup()
+assert len(archives("B")) == 3 and b < archives("B") and a == archives("A")
+print("模拟器重启后持久授权有效，实际写入 B 并保留 A")
