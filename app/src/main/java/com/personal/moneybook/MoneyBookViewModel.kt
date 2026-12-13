@@ -33,6 +33,7 @@ class MoneyBookViewModel(
         .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5)
         .build()
 ) : AndroidViewModel(application) {
+    internal val exchange = com.personal.moneybook.data.Exchange(database)
     private val repository = LedgerRepository(database)
     private val activeLedgerId = MutableStateFlow<Long?>(null)
     private val _state = MutableStateFlow(DashboardState())

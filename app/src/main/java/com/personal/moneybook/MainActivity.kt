@@ -114,7 +114,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     }
     MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         if (screen == AppScreen.Data) {
-            DataPage(state) { screen = AppScreen.Mine }
+            DataPage(state,viewModel.exchange) { screen = AppScreen.Mine }
             return@MaterialTheme
         }
         if (screen == AppScreen.Statistics) {

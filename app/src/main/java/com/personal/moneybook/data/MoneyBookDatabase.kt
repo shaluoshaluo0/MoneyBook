@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(entities = [LedgerEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, ImportBatch::class, TransactionOrigin::class, AccountOrigin::class, CategoryOrigin::class], version = 5, exportSchema = true)
 abstract class MoneyBookDatabase : RoomDatabase() {
+    abstract fun exchangeDao(): ExchangeDao
     abstract fun ledgerDao(): LedgerDao
     abstract fun accountDao(): AccountDao
     abstract fun categoryDao(): CategoryDao

@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter
 internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
 
 @Composable
-internal fun DataPage(state: DashboardState, close: () -> Unit) {
+internal fun DataPage(state: DashboardState, exchange: Exchange, close: () -> Unit) {
     var page by remember { mutableStateOf("数据管理") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -66,7 +66,8 @@ internal fun DataPage(state: DashboardState, close: () -> Unit) {
                     "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出")) {
                         OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }
                     }
-                    "CSV 账单导入" -> for (short in listOf(false,true)) {
+                    "CSV 账单导入" -> {
+                    for (short in listOf(false,true)) {
                         val label = if (short) "简易" else "标准"
                         Text(label+"导入模板",style = MaterialTheme.typography.titleMedium)
                         Text(if (short) "仅需填写 4 个账单字段，默认账户为钱包，币种为 CNY" else "支持完整的 8 个账单字段")
@@ -74,6 +75,8 @@ internal fun DataPage(state: DashboardState, close: () -> Unit) {
                             pending = Pair(false) { out: Writer -> BillCsv.template(out,short) }
                             save.launch(label+"账单导入模板.csv")
                         }) { Text("下载模板") }
+                    }
+                    state.ledgerId?.let { ImportForm(exchange,it) }
                     }
                     else -> {
                         ExportForm(state) { block ->
