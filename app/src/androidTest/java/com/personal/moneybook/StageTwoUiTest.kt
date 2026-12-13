@@ -98,10 +98,11 @@ class StageTwoUiTest {
         val amount = tag("amount_4").assertTextEquals("−9999999999999999.99").assertIsDisplayed()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         amount.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse(layouts.single().hasVisualOverflow)
+        shot("R19")
+        val result = layouts.single()
+        assertFalse("布局 ${result.size} 可用 ${result.layoutInput.constraints} 字号 ${result.layoutInput.style.fontSize} 实宽 ${result.multiParagraph.width} 高 ${result.multiParagraph.height} 超宽 ${result.didOverflowWidth} 超高 ${result.didOverflowHeight}", result.hasVisualOverflow)
         assertEquals(1, layouts.single().lineCount)
         assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("edit_4").fetchSemanticsNode().boundsInRoot.left)
-        shot("R19")
     }
 
     @Test fun monthNavigationAndBalance() {

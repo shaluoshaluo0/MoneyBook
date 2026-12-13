@@ -177,7 +177,9 @@ private fun TransactionListItem(
             }
         }
         val actions: @Composable () -> Unit = {
-            Text(amount, Modifier.testTag("amount_${row.id}"), style = style.copy(fontSize = size.sp), maxLines = 1, softWrap = false,
+            val amountWidth = with(androidx.compose.ui.platform.LocalDensity.current) { (width(size) + 6).toDp() }
+            Text(amount, Modifier.width(amountWidth).testTag("amount_${row.id}"),
+                style = style.copy(fontSize = size.sp, lineHeight = (size + 8).sp), maxLines = 1,
                 color = when (row.kind) {
                     TransactionKind.INCOME -> MaterialTheme.colorScheme.primary
                     TransactionKind.EXPENSE -> MaterialTheme.colorScheme.error
