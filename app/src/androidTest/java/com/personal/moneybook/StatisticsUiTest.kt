@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.personal.moneybook.data.*
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import org.junit.*
 
 class StatisticsUiTest {
@@ -32,6 +33,25 @@ class StatisticsUiTest {
     private fun click(s: String) { tag(s).performClick(); ready() }
     private fun scroll(s: String) { tag("stats").performScrollToNode(hasTestTag(s)); rule.waitForIdle() }
     private fun shot(s: String) { rule.waitForIdle(); captureWindow(s) }
+
+    @Test fun newlyInitializedLedger() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(app,MoneyBookDatabase::class.java).build()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val repo = LedgerRepository(db)
+                val ledger = repo.initialize()
+                state = DashboardState(ledger,repo.observeBalances(ledger).first(),repo.observeCategories().first(),
+                    repo.observeTransactions(ledger).first(),false)
+            }
+            Assert.assertTrue(state.accounts.isEmpty() && state.transactions.isEmpty())
+            launchPage()
+            for (label in listOf("收入","支出","结余")) tag("sum_$label").assertTextEquals("0.00")
+            shot("B10")
+            scroll("ring")
+            shot("B11")
+        } finally { db.close() }
+    }
 
     @Test fun modesAndFilters() {
         launchPage()

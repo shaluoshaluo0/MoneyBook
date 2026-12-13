@@ -1,6 +1,7 @@
 package com.personal.moneybook
 
 import android.app.Application
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
@@ -144,6 +145,51 @@ class ManagementUiTest {
         waitFor { it.accounts.size == 1 }
         assertEquals(1L, vm.state.value.accounts.single().id)
     }
+    @Test fun twoEqualKindsAndAccountTotals() {
+        fun checkKinds() {
+            val left = tag("kind_expense").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val right = tag("kind_income").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(left.width, right.width, 1f)
+            assertTrue(left.right <= right.left)
+            rule.onAllNodes(SemanticsMatcher("账单类型") {
+                it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
+                    ?.startsWith("kind_") == true
+            }).assertCountEquals(2)
+        }
+        tag("add_entry").performClick()
+        tag("calculator_dialog").assertIsDisplayed()
+        tag("kind_expense").assertIsSelected()
+        rule.waitForIdle()
+        captureWindow("B02")
+        tag("calculator_key_5").performClick()
+        tag("calculator_done").performClick()
+        checkKinds()
+        tag("kind_expense").assertIsSelected()
+        captureWindow("B01")
+        tag("kind_income").performClick().assertIsSelected()
+        tag("category_8").assertIsDisplayed()
+        captureWindow("B03")
+        tag("category_8").performClick()
+        tag("transaction_save").performClick()
+        waitFor { it.transactions.size == 2 && it.accounts.first().balanceMinor == 119500L }
+        tag("edit_2").assertIsDisplayed()
+        captureWindow("B05")
+        rule.onNodeWithText("账户实际余额").performClick()
+        tag("balance_1").assertTextEquals("CNY 1195.00")
+        tag("balance_2").assertTextEquals("CNY 0.00")
+        captureWindow("B06")
+        tag("entries").performScrollToNode(hasTestTag("edit_2"))
+        tag("edit_2").performClick()
+        checkKinds()
+        tag("kind_income").assertIsSelected()
+        captureWindow("B04")
+        tag("kind_expense").performClick()
+        tag("category_1").performClick()
+        tag("transaction_save").performClick()
+        waitFor { it.transactions.find { row -> row.id == 2L }?.kind == "expense" &&
+            it.accounts.first().balanceMinor == 118500L }
+    }
+
     @Test fun statisticsBackNavigation() {
         rule.onNodeWithText("统计").performClick()
         tag("navigation").assertDoesNotExist()
