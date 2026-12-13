@@ -78,6 +78,31 @@ class StageTwoUiTest {
         assertEquals(scroll.maxValue(), scroll.value(), 0f)
     }
 
+    @Test fun detailsByCurrencyAndLargeAmount() {
+        val bill = state.transactions.first()
+        val data = state.copy(categories = categories + CategoryEntity(300, "家庭日用品及节日赠礼采购超长分类名称", "expense", 3),
+            transactions = listOf(bill, bill.copy(id = 2, kind = "income", currencyCode = "USD", categoryId = 201),
+                bill.copy(id = 3, kind = "transfer", categoryId = null, toAccountId = 2, toAccountName = "银行卡"),
+                bill.copy(id = 4, categoryId = 300, amountMinor = 999999999999999999L)))
+        rule.setContent { MaterialTheme { EntriesPage(data, null, {}, false, {}, Modifier, {}, {}) } }
+        tag("title_1").assertTextEquals("餐饮 › 三餐")
+        tag("detail_1").assertTextEquals("现金")
+        tag("currency_1").assertTextEquals("CNY")
+        tag("currency_2").assertTextEquals("USD")
+        tag("amount_2").assertTextEquals("+20.00")
+        tag("currency_3").assertTextEquals("CNY")
+        tag("detail_3").assertTextEquals("现金 → 银行卡")
+        shot("R18")
+        tag("entries").performScrollToNode(hasTestTag("edit_4"))
+        val amount = tag("amount_4").assertTextEquals("−9999999999999999.99").assertIsDisplayed()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        amount.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().hasVisualOverflow)
+        assertEquals(1, layouts.single().lineCount)
+        assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("edit_4").fetchSemanticsNode().boundsInRoot.left)
+        shot("R19")
+    }
+
     @Test fun monthNavigationAndBalance() {
         rule.setContent {
             var month by remember { mutableStateOf<YearMonth?>(YearMonth.now()) }

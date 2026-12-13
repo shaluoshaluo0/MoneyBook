@@ -3,7 +3,6 @@ package com.personal.moneybook
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,9 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personal.moneybook.data.*
 import java.time.LocalDate
-import java.time.LocalTime
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.lazy.itemsIndexed
 
 @Composable
 internal fun EntriesPage(
@@ -95,15 +96,21 @@ internal fun EntriesPage(
                 groups.forEach { (day, bills) ->
                     item(key = "day$day") {
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            Text(LocalDate.ofEpochDay(day).toString(), fontWeight = FontWeight.SemiBold)
+                            Text(LocalDate.ofEpochDay(day).toString(), Modifier.testTag("day_$day"), fontWeight = FontWeight.SemiBold)
                             remember(bills) { totals(bills) }.forEach {
                                 Text("${it.currency}   收入 ${it.format(it.income)}   支出 ${it.format(it.expense)}",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    items(bills, key = { it.id }) { row ->
-                        TransactionListItem(row, categories[row.categoryId], { onEdit(row) }, { onDelete(row) })
+                    val mixed = bills.any { it.currencyCode != bills.first().currencyCode }
+                    itemsIndexed(bills, key = { _, row -> row.id }) { index, row ->
+                        if (mixed && bills.getOrNull(index - 1)?.currencyCode != row.currencyCode) {
+                            Text(row.currencyCode, Modifier.padding(horizontal = 16.dp).testTag("currency_${row.id}"),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        val category = categories[row.categoryId]
+                        TransactionListItem(row, category, categories[category?.parentId]?.name, { onEdit(row) }, { onDelete(row) })
                         HorizontalDivider()
                     }
                 }
@@ -135,37 +142,55 @@ internal fun EntriesPage(
 }
 
 @Composable
-private fun TransactionListItem(row: TransactionRow, category: CategoryEntity?, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val date = remember(row.occurredAtEpochDay) { LocalDate.ofEpochDay(row.occurredAtEpochDay).toString() }
-    val title = when (row.kind) {
-        TransactionKind.INCOME -> row.categoryName ?: "收入"
-        TransactionKind.EXPENSE -> row.categoryName ?: "支出"
-        else -> "账户转账"
+private fun TransactionListItem(
+    row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: () -> Unit, onDelete: () -> Unit
+) {
+    val transfer = row.kind == TransactionKind.TRANSFER
+    val title = if (transfer) "账户转账" else listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
+    val account = listOfNotNull(row.accountName, row.toAccountName).joinToString(" → ")
+    val sign = when (row.kind) {
+        TransactionKind.INCOME -> "+"
+        TransactionKind.EXPENSE -> "−"
+        else -> ""
     }
-    val amount = MoneyAmount.format(row.amountMinor, row.currencyCode)
-    val amountText = when (row.kind) {
-        TransactionKind.INCOME -> "+${row.currencyCode} $amount"
-        TransactionKind.EXPENSE -> "−${row.currencyCode} $amount"
-        else -> "${row.currencyCode} $amount"
-    }
-    ListItem(
-        leadingContent = { if (row.kind == TransactionKind.TRANSFER) Icon(Icons.Filled.ArrowForward, "转账") else CategoryIcon(category) },
-        headlineContent = { Text(title) },
-        supportingContent = {
-            Text(buildString {
-                append(date); row.secondOfDay?.let { append(" " + LocalTime.ofSecondOfDay(it.toLong()).format(DateTimeFormatter.ofPattern("HH:mm:ss"))) }; append(" · "); append(row.accountName)
-                row.toAccountName?.let { append(" → "); append(it) }
-                if (row.note.isNotBlank()) { append(" · "); append(row.note) }
-            }, Modifier.testTag("detail_${row.id}"))
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(amountText, Modifier.testTag("amount_${row.id}"), fontWeight = FontWeight.SemiBold)
-                Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_${row.id}")) { Icon(Icons.Filled.Edit, "编辑账单") }
-                    IconButton(onClick = onDelete) { Icon(Icons.Filled.DeleteOutline, "删除账单") }
+    val amount = sign + MoneyAmount.format(row.amountMinor, row.currencyCode)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
+        val measure = rememberTextMeasurer()
+        val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
+        val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.roundToPx() }
+        fun width(size: Int) = measure.measure(amount, style.copy(fontSize = size.sp), maxLines = 1).size.width
+        val stacked = width(28) + measure.measure("餐饮 › 三餐", MaterialTheme.typography.bodyLarge).size.width +
+            with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() } > available
+        val size = (28 downTo 6).firstOrNull { width(it) <= available } ?: 6
+        val info: @Composable (Modifier) -> Unit = { modifier ->
+            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                if (transfer) Icon(Icons.Default.ArrowForward, "转账") else CategoryIcon(category)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, Modifier.testTag("title_${row.id}"), style = MaterialTheme.typography.bodyLarge,
+                        maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    Text(account, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-    )
+        val actions: @Composable () -> Unit = {
+            Text(amount, Modifier.testTag("amount_${row.id}"), style = style.copy(fontSize = size.sp),
+                color = when (row.kind) {
+                    TransactionKind.INCOME -> MaterialTheme.colorScheme.primary
+                    TransactionKind.EXPENSE -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                })
+            IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
+            IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
+        }
+        if (stacked) Column {
+            info(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) { actions() }
+        } else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            info(Modifier.weight(1f).padding(end = 4.dp))
+            actions()
+        }
+    }
 }

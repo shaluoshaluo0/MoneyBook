@@ -104,6 +104,20 @@ class ManagementUiTest {
         assertEquals(119000L, vm.state.value.accounts.first().balanceMinor)
     }
 
+    @Test fun deleteLastEntryAfterScrolling() {
+        tag("entries").performScrollToNode(hasTestTag("delete_1"))
+        tag("entries").performTouchInput { swipeUp() }
+        val button = tag("delete_1").assertIsDisplayed()
+        assertTrue(button.fetchSemanticsNode().boundsInRoot.bottom <= tag("add_entry").fetchSemanticsNode().boundsInRoot.top)
+        button.performClick()
+        rule.onNodeWithText("取消").performClick()
+        assertEquals(1, vm.state.value.transactions.size)
+        button.performClick()
+        rule.onNodeWithText("删除").performClick()
+        waitFor { it.transactions.isEmpty() }
+        assertEquals(120000L, vm.state.value.accounts.first().balanceMinor)
+    }
+
     @Test fun accountConfirmationAndProtection() {
         rule.onNodeWithText("我的").performClick()
         rule.onNodeWithText("账户管理").performClick()

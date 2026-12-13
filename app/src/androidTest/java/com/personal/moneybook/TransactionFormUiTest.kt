@@ -266,9 +266,10 @@ class TransactionFormUiTest {
         step("明细流显示同一笔支出及所选日期") {
             awaitNode(hasTestTag("edit_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
-                .assertTextContains("−CNY 1.00").assertIsDisplayed()
+                .assertTextEquals("−1.00").assertIsDisplayed()
             compose.onNodeWithTag("detail_$id", useUnmergedTree = true)
-                .assertTextContains(chosen.toString(), substring = true).assertIsDisplayed()
+                .assert(hasText(chosen.toString(), substring = true).not()).assertIsDisplayed()
+            compose.onNodeWithTag("day_${chosen.toEpochDay()}").assertTextEquals(chosen.toString())
         }
         return id
     }
