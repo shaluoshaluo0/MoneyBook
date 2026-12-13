@@ -11,11 +11,12 @@ import com.personal.moneybook.data.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> Unit) {
+internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> Unit, onBusy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val service = remember { LocalBackup(context,exchange) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    SideEffect { onBusy(busy) }
     var info by remember { mutableStateOf("") }
     var archive by remember { mutableStateOf<Archive?>(null) }
     var stage by remember { mutableIntStateOf(0) }

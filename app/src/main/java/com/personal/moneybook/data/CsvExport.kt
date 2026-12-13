@@ -27,7 +27,10 @@ object CsvExport {
 
     fun formatter(pattern: String): DateTimeFormatter {
         require(pattern.length in 6..48 && pattern.matches(Regex("[yMdHms年月日时分秒 :./_-]+")) &&
-            listOf("yyyy","M","d").all { it in pattern }) { "请填写含年月日的有效格式" }
+            listOf("yyyy","M","d").all { it in pattern } &&
+            pattern.count { it == 'y' } == 4 && listOf('M','d','H','m','s').all { token ->
+                pattern.count { it == token } <= 2
+            } && ('m' !in pattern || 'H' in pattern) && ('s' !in pattern || 'm' in pattern)) { "请填写含年月日的有效格式" }
         return DateTimeFormatter.ofPattern(pattern, Locale.ROOT)
     }
 

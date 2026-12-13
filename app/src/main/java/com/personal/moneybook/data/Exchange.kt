@@ -50,6 +50,7 @@ class Exchange(internal val db: MoneyBookDatabase) {
         var zeros = 0
         var duplicates = 0
         var errors = 0
+        var unresolved = false
         var order = before.categories.maxOfOrNull { it.sortOrder } ?: 0
         for (i in 1 until rows.size) {
             val row = rows[i]
@@ -101,9 +102,11 @@ class Exchange(internal val db: MoneyBookDatabase) {
                     is ArithmeticException -> "金额溢出或小数精度过高"
                     else -> e.message ?: "数据无效"
                 }
+                if (reason.startsWith("请选择")) unresolved = true
                 lines.add(original+"错误：$reason")
             }
         }
+        require(!unresolved) { "请先选择歧义日期顺序或 Excel 日期系统，再预览" }
         val income = accepted.count { it.kind == "income" }
         val parents = newCats.values.count { it.parentId == null }
         val batch = ImportBatch(0,System.currentTimeMillis(),name,if (short) "简易" else "标准",ledger,

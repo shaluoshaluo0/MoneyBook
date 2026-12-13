@@ -28,10 +28,11 @@ internal fun java.io.InputStream.bounded(limit: Int): ByteArray {
 }
 
 @Composable
-internal fun ImportForm(exchange: Exchange, ledger: Long) {
+internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> Unit) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    SideEffect { onBusy(busy) }
     var msg by remember { mutableStateOf("") }
     var data by remember { mutableStateOf<Snapshot?>(null) }
     var rows by remember { mutableStateOf<List<BillCsv.Record>>(emptyList()) }
@@ -45,6 +46,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long) {
     var own by remember { mutableStateOf(false) }
     var aliases by remember { mutableStateOf(mapOf<List<String>,String>()) }
     var preview by remember { mutableStateOf<Preview?>(null) }
+    var acknowledged by remember { mutableStateOf(false) }
     var zero by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var records by remember { mutableStateOf(false) }
@@ -65,6 +67,8 @@ internal fun ImportForm(exchange: Exchange, ledger: Long) {
     LaunchedEffect(exchange) { runTask { refresh() } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
+            order = "未选择"
+            epoch = "未选择"
             val (file,parsed) = withContext(Dispatchers.IO) {
                 val file = resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
@@ -82,12 +86,18 @@ internal fun ImportForm(exchange: Exchange, ledger: Long) {
             val headers = parsed.first().fields
             short = headers.sorted() == BillCsv.simple.sorted()
             mapping = BillCsv.standard.filter { h -> headers.count { it == h } == 1 }.associateWith { headers.indexOf(it) }
+            acknowledged = false
             keep = false
             own = false
         }
     }
     if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
-    val snapshot = data ?: return
+    val snapshot = data
+    if (snapshot == null) {
+        Text(msg.ifBlank { "正在读取账本" })
+        TextButton({ runTask { refresh() } }) { Text("重试") }
+        return
+    }
     val plan = preview
     val header = if (short) BillCsv.simple else BillCsv.standard
     fun analyze() = runTask {
@@ -97,7 +107,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long) {
                 when (epoch) { "1904" -> true; "1900" -> false; else -> null },keep,own,aliases)
         }
         preview = result
-        zero = result.batch.zeros > 0
+        zero = result.batch.zeros > 0 && !acknowledged
     }
     fun cancel() { rows = emptyList(); preview = null; zero = false; confirm = false }
     if (plan != null) {
@@ -127,7 +137,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long) {
             text = { Column {
                 Text("本次导入检测到 "+plan.batch.zeros+" 条零金额账单。\n是否跳过零金额账单，继续导入？")
                 TextButton({ details = plan.lines.filter { it.endsWith("零金额") } }) { Text("查看零金额账单") }
-            } },confirmButton = { TextButton({ zero = false }) { Text("跳过并继续") } },
+            } },confirmButton = { TextButton({ acknowledged = true; zero = false }) { Text("跳过并继续") } },
             dismissButton = { TextButton({ cancel() }) { Text("取消导入") } })
         if (confirm) AlertDialog(onDismissRequest = { confirm = false },text = { Text(plan.batch.summary()) },
             confirmButton = { TextButton({
