@@ -89,7 +89,7 @@ private fun Options(titles: List<String>, selected: Int, choose: (Int) -> Unit) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () -> Unit) {
+internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation: @Composable () -> Unit = {}, exit: () -> Unit) {
     val currencies = remember(state.accounts) {
         state.accounts.map { it.currencyCode }.distinct().ifEmpty { listOf("CNY") }
     }
@@ -139,7 +139,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         else -> "统计"
     }
     BackHandler { back() }
-    Scaffold(topBar = {
+    Scaffold(bottomBar = { if (parent == null && leaf == null && !detail) navigation() }, topBar = {
         CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
             IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })

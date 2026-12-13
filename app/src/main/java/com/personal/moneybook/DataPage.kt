@@ -20,7 +20,7 @@ import java.io.Writer
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss",java.util.Locale.ROOT))
 
 @Composable
 internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
@@ -28,24 +28,33 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
     var childBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var success by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf("") }
     var shared by remember { mutableStateOf<Uri?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<Pair<Boolean,(Writer) -> Unit>?>(null) }
+    var pending by remember { mutableStateOf<Pair<Boolean,(Writer) -> Int>?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val job = pending
         pending = null
         if (uri != null && job != null) scope.launch {
             busy = true
             try {
-                withContext(Dispatchers.IO) {
-                    checkNotNull(context.contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use(job.second)
+                val (count,location) = withContext(Dispatchers.IO) {
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    val stream = checkNotNull(context.contentResolver.openOutputStream(uri,"wt"))
+                    val size = java.security.DigestOutputStream(stream,digest).bufferedWriter().use(job.second)
+                    val expected = digest.digest()
+                    java.security.DigestInputStream(checkNotNull(context.contentResolver.openInputStream(uri)),digest).use {
+                        val buffer = ByteArray(32768)
+                        while (it.read(buffer) >= 0) Unit
+                    }
+                    check(expected.contentEquals(digest.digest()))
+                    size to context.savedFile(uri).description()
                 }
                 if (job.first) {
                     shared = uri
-                    success = true
-                } else message = "模板已保存"
+                    success = "已导出 $count 笔账单。\n\n$location"
+                } else message = "模板已保存\n\n$location"
             } catch (_: Exception) {
                 message = "保存失败，请检查目录授权和剩余空间"
             } finally { busy = false }
@@ -62,7 +71,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
         Text(page,style = MaterialTheme.typography.headlineSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         else key(page) {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (page) {
                     "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
                         OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }
@@ -73,7 +82,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(label+"导入模板",Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
                         OutlinedButton({
-                            pending = Pair(false) { out: Writer -> BillCsv.template(out,short) }
+                            pending = Pair(false) { out: Writer -> BillCsv.template(out,short); 0 }
                             save.launch(label+"账单导入模板.csv")
                         }) { Text("下载模板") }
                         }
@@ -86,7 +95,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
                     else -> {
                         ExportForm(state,exchange) { block ->
                             pending = true to block
-                            save.launch("MoneyBook_账单_"+stamp()+".csv")
+                            save.launch(context.outputName("账单"))
                         }
                         shared?.let { file ->
                             TextButton({
@@ -101,10 +110,10 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
             }
         }
     }
-    if (success) AlertDialog(onDismissRequest = {},title = { Text("CSV 导出成功") },
-        text = { Text("CSV 文件已成功导出。\n\nCSV 本身不具备 Excel 单元格格式属性，因此 Excel 或 WPS 打开文件后可能自动改变日期的显示形式。\n\nApp 只能保证导出的 CSV 文本符合用户选择的格式。") },
-        confirmButton = { TextButton({ success = false }) { Text("确定") } })
-    if (message.isNotEmpty()) AlertDialog(onDismissRequest = { message = "" },text = { Text(message) },
+    if (success.isNotEmpty()) AlertDialog(onDismissRequest = {},title = { Text("CSV 导出成功") },
+        text = { Text("$success\n\nCSV 本身不具备 Excel 单元格格式属性，因此 Excel 或 WPS 打开文件后可能自动改变日期的显示形式。\n\nApp 只能保证导出的 CSV 文本符合用户选择的格式。",Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton({ success = "" }) { Text("确定") } })
+    if (message.isNotEmpty()) AlertDialog(onDismissRequest = { message = "" },text = { Text(message,Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton({ message = "" }) { Text("确定") } })
 }
 
@@ -120,7 +129,7 @@ internal fun Choice(label: String, value: String, options: List<String>, choose:
 }
 
 @Composable
-private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer) -> Unit) -> Unit) {
+private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer) -> Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var pattern by remember { mutableStateOf(CsvExport.formats.first()) }
     var custom by remember { mutableStateOf(pattern !in CsvExport.formats) }
@@ -197,6 +206,6 @@ private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer
         val snapshot = rows.orEmpty()
         val format = pattern
         scope.launch { exchange.configure { it.copy(pattern=format) } }
-        save { CsvExport.write(it,snapshot,state.categories,format) }
+        save { CsvExport.write(it,snapshot,state.categories,format); snapshot.size }
     },enabled = sample != null && filter != null && !rows.isNullOrEmpty()) { Text("导出 CSV") }
 }

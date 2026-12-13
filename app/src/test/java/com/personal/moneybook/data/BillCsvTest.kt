@@ -24,6 +24,23 @@ class BillCsvTest {
         assertTrue(runCatching { BillCsv.read("\"错误".reader()).toList() }.isFailure)
     }
 
+    @Test fun acceptanceDatesAndNames() {
+        for (v in listOf("2025/10/12 7:58","2025/10/13 7:49","2025/10/15 7:54","2025/1/2 7:01:02")) {
+            assertEquals(BillCsv.date(v.replace(" 7:", " 07:")),BillCsv.date(v))
+        }
+        assertFalse(BillCsv.isSerial("20251012"))
+        assertTrue(BillCsv.isSerial("45000.5"))
+        assertEquals(1462L,java.time.temporal.ChronoUnit.DAYS.between(
+            BillCsv.date("45000.5",excel1904=false),BillCsv.date("45000.5",excel1904=true)))
+        for (kind in listOf("账单","自动备份","完整备份","恢复数据前备份","清除数据前备份")) {
+            val ext = if (kind=="账单") "csv" else "zip"
+            assertEquals("新_名_"+kind+"_20261213_180000."+ext,
+                com.personal.moneybook.outputName("新/名",kind,"20261213_180000"))
+        }
+        for (v in listOf("'文本","''文本","=A1","@公式","普通")) assertEquals(v,BillCsv.restore(BillCsv.protect(v)))
+        assertEquals("'普通",BillCsv.restore("'普通"))
+    }
+
     @Test fun dates() {
         for (date in listOf("2026-12-1","2026/12/1","2026.12.1","2026年12月1日","20261201")) {
             assertEquals("2026-12-01T00:00", BillCsv.date(date).toString())

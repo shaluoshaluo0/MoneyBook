@@ -5,6 +5,7 @@ import android.content.*
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.personal.moneybook.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -69,15 +70,47 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
 
     suspend fun manual(uri: Uri) = lock.withLock { write(uri,exchange.snapshot()) }
 
-    suspend fun replace(archive: Archive?, safety: Uri?) = lock.withLock {
-        val before = exchange.snapshot()
-        if (archive != null) write(requireNotNull(safety),before)
-        exchange.replace(before,archive?.data)
-        schedule(false)
-        local.edit().clear().apply()
+    fun validateTree(tree: Uri): String {
+        require(resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission && it.isReadPermission })
+        val root = treeRoot(tree)
+        val flags = resolver.query(root,arrayOf(DocumentsContract.Document.COLUMN_FLAGS),null,null,null)?.use {
+            check(it.moveToFirst())
+            it.getInt(0)
+        } ?: error("无法读取目录")
+        require(flags and DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE != 0)
+        return context.savedFile(root,true).location
     }
 
-    suspend fun auto(force: Boolean) = lock.withLock {
+    suspend fun saveSettings(tree: String?, frequency: String, count: Int) = lock.withLock {
+        val previous = local.getString("tree",null)
+        val scheduled = scheduler.getPendingJob(512) != null
+        require(frequency == "关闭" || tree != null)
+        if (tree != null && (tree != previous || frequency != "关闭")) validateTree(Uri.parse(tree))
+        try {
+            exchange.db.withTransaction {
+                exchange.configure { it.copy(frequency=frequency,retention=count) }
+                schedule(frequency != "关闭")
+                check(local.edit().putString("tree",tree).commit())
+            }
+        } catch (e: Exception) {
+            local.edit().putString("tree",previous).commit()
+            schedule(scheduled)
+            throw e
+        }
+    }
+
+    suspend fun replace(archive: Archive?, safety: Uri?, saved: (String) -> Unit = {}) = lock.withLock {
+        val before = exchange.snapshot()
+        if (safety != null) {
+            write(safety,before)
+            saved(context.savedFile(safety).description())
+        }
+        exchange.replace(before,archive?.data)
+        local.edit().clear().commit()
+        schedule(false)
+    }
+
+    suspend fun auto(force: Boolean): String = lock.withLock {
         val prefs = exchange.db.exchangeDao().settings() ?: Preferences()
         if (!force) {
             val last = Instant.ofEpochMilli(local.getLong("last",0)).atZone(ZoneId.systemDefault())
@@ -85,22 +118,23 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
                 "每天" -> last.plusDays(1)
                 "每周" -> last.plusWeeks(1)
                 "每月" -> last.plusMonths(1)
-                else -> return@withLock
+                else -> return@withLock ""
             }
-            if (ZonedDateTime.now() < due) return@withLock
+            if (ZonedDateTime.now() < due) return@withLock ""
         }
         try {
             val tree = Uri.parse(requireNotNull(local.getString("tree",null)))
             require(resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission && it.isReadPermission })
             val root = DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
-            val name = "MoneyBook_Auto_"+stamp()+"_"+java.util.UUID.randomUUID()+".zip"
+            val name = context.outputName("自动备份")
             val file = checkNotNull(DocumentsContract.createDocument(resolver,root,"application/zip",name))
             val digest = write(file,exchange.snapshot())
             val history = local.getString("history","").orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
-            history.add(0,"$name|$digest|$file")
+            val actual = context.savedFile(file)
+            history.add(0,"${actual.name ?: name}|$digest|$file")
             for (entry in history.drop(prefs.retention)) {
                 val old = Uri.parse(entry.substringAfterLast('|'))
-                if (old.authority != tree.authority || DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) continue
+                if (old == file || old.authority != tree.authority || DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) continue
                 runCatching {
                     val same = resolver.query(old,arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),null,null,null)?.use {
                         it.moveToFirst() && it.getString(0) == entry.substringBefore('|')
@@ -112,7 +146,8 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
                     }
                 }
             }
-            local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).remove("error").apply()
+            local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
+            actual.description()
         } catch (e: Exception) {
             local.edit().putString("error","自动备份失败，请重新授权目录并检查可用空间").apply()
             throw e

@@ -1,6 +1,11 @@
 package com.personal.moneybook
 
 import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
@@ -22,6 +27,10 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
     var stage by remember { mutableIntStateOf(0) }
     var prefs by remember { mutableStateOf(Preferences()) }
     var tree by remember { mutableStateOf(service.local.getString("tree",null)) }
+    var folder by remember { mutableStateOf("尚未选择目录") }
+    LaunchedEffect(tree) {
+        tree?.let { folder = withContext(Dispatchers.IO) { context.savedFile(treeRoot(Uri.parse(it)),true).location } }
+    }
     var retention by remember { mutableStateOf("5") }
     var frequency by remember { mutableStateOf("关闭") }
     LaunchedEffect(exchange) {
@@ -42,7 +51,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
     }
     BackHandler(busy) {}
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { file ->
-        if (file != null) task { service.manual(file); "备份成功，已回读验证" }
+        if (file != null) task { service.manual(file); "完整数据备份成功\n\n"+context.savedFile(file).description() }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
         if (file != null) task {
@@ -51,48 +60,65 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             ""
         }
     }
+    fun replace(chosen: Archive?, file: Uri?) = task {
+        var extra = ""
+        try {
+            service.replace(chosen,file) { extra = "\n\n已创建备份\n$it" }
+            reload()
+            (if (chosen == null) "已恢复初始状态" else "恢复完成。请重新授权自动备份目录并保存设置。")+extra
+        } catch (_: Exception) {
+            "操作未全部完成，请检查数据、备份文件及目录权限。"+extra
+        }
+    }
+    var waiting by remember { mutableStateOf(false) }
     val safety = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { file ->
         val chosen = archive
         archive = null
-        if (file != null && chosen != null) task {
-            service.replace(chosen,file)
-            reload()
-            "恢复完成。恢复前备份保存在您选择的文件中：$file。请重新授权自动备份目录并保存设置。"
-        }
+        val proceed = waiting && file != null && (chosen != null || page == "清除全部数据")
+        waiting = false
+        if (proceed && file != null) replace(chosen,file)
     }
-    val directory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    fun backupFirst(kind: String) {
+        waiting = true
+        safety.launch(context.outputName(kind))
+    }
+    val directory = rememberLauncherForActivityResult(object : ActivityResultContracts.OpenDocumentTree() {
+        override fun createIntent(context: android.content.Context, input: Uri?) =
+            super.createIntent(context,input).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+    }) { uri ->
         if (uri != null) task {
             context.contentResolver.takePersistableUriPermission(uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            service.local.edit().putString("tree",uri.toString()).apply()
+            service.validateTree(uri)
             withContext(Dispatchers.Main) { tree = uri.toString() }
-            "已授权目录"
+            "目录已验证，保存设置后生效"
         }
     }
     if (busy) { LinearProgressIndicator(); return }
     Text("完整备份为未加密 ZIP，请妥善保管。")
     if (page == "完整数据备份" || page == "清除全部数据") {
-        OutlinedButton({ save.launch("MoneyBook_Backup_"+stamp()+".zip") }) { Text("创建完整备份") }
+        OutlinedButton({ save.launch(context.outputName("完整备份")) }) { Text("创建完整备份") }
     }
     when (page) {
         "完整数据恢复" -> Button({ restore.launch(arrayOf("*/*")) }) { Text("选择备份文件") }
         "自动备份设置" -> {
             Choice("周期",frequency,listOf("关闭","每天","每周","每月")) { frequency = it }
             Text("系统可能延后执行。恢复或更换设备后需重新授权目录并保存设置。")
-            Text(tree ?: "尚未授权目录，自动任务未启用")
-            OutlinedButton({ directory.launch(null) }) { Text("选择备份目录") }
+            Text(folder)
+            OutlinedButton({ directory.launch(tree?.let { treeRoot(Uri.parse(it)) }) }) { Text("选择备份目录") }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0
             Button({
                 task {
-                    exchange.configure { it.copy(frequency=frequency,retention=count) }
-                    service.schedule(frequency != "关闭")
+                    service.saveSettings(tree,frequency,count)
                     "设置已保存"
                 }
             },enabled=count in 1..100 && (frequency=="关闭" || tree != null)) { Text("保存设置") }
-            Button({ task { service.auto(true); "备份已验证" } },enabled=tree != null) { Text("立即备份") }
-            Text("最近成功："+service.local.getLong("last",0).takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T',' ') }.orEmpty())
-            Text(service.local.getString("error","暂无失败记录").orEmpty())
+            Button({ task { "完整数据备份成功\n\n"+service.auto(true) } },enabled=tree != null && tree == service.local.getString("tree",null)) { Text("立即备份") }
+            Text("最近成功："+(service.local.getLong("last",0).takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T',' ') }?.plus("\n"+service.local.getString("result","").orEmpty()) ?: "暂无"))
+            Text("最近失败："+service.local.getString("error","暂无"))
         }
         "清除全部数据" -> {
             Text("将清空所有账本、账单、账户、分类、导入记录和偏好，重建初始账本。外部文件保留。")
@@ -100,20 +126,28 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         }
     }
     if (stage > 0) AlertDialog(onDismissRequest = { stage=0 },title = { Text(if (stage==1) "清除全部数据？" else "最后确认") },
-        text = { Text("全部本地账务数据和设置将被清除，自动备份将关闭。无法撤销。") },
-        confirmButton = { TextButton({
-            if (stage==1) stage=2 else {
-                stage=0
-                task { service.replace(null,null); reload(); "已恢复初始状态" }
+        text = { Text(if (stage==1) "全部本地账务数据和设置将被清除，自动备份将关闭。无法撤销。" else "清除全部数据前是否备份当前数据？") },
+        confirmButton = {
+            Row {
+                TextButton({ stage=0 }) { Text("取消") }
+                if (stage==1) TextButton({ stage=2 }) { Text("继续") }
+                else {
+                    TextButton({ stage=0; backupFirst("清除数据前备份") }) { Text("备份并清除") }
+                    TextButton({ stage=0; replace(null,null) }) { Text("直接清除",color=MaterialTheme.colorScheme.error) }
+                }
             }
-        }) { Text(if (stage==1) "继续" else "确认清除",color=MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ stage=0 }) { Text("取消") } })
-    archive?.let { item ->
-        AlertDialog(onDismissRequest = { archive=null },title = { Text("覆盖恢复？") },
-            text = { Text(item.summary()+"\n当前数据将被替换。下一步请选择恢复前备份的新文件位置，取消或备份失败将终止恢复。") },
-            confirmButton = { TextButton({ safety.launch("MoneyBook_Before_"+stamp()+".zip") }) { Text("确认覆盖并备份当前数据") } },
-            dismissButton = { TextButton({ archive=null }) { Text("取消") } })
+        })
+    if (!waiting) archive?.let { item ->
+        AlertDialog(onDismissRequest = { archive=null },title = { Text("恢复完整数据") },
+            text = { Text("恢复完整数据将覆盖当前 App 中的所有数据。\n\n恢复完整数据前是否备份当前数据？") },
+            confirmButton = {
+                Row {
+                    TextButton({ archive=null }) { Text("取消") }
+                    TextButton({ backupFirst("恢复数据前备份") }) { Text("是") }
+                    TextButton({ archive=null; replace(item,null) }) { Text("否") }
+                }
+            })
     }
-    if (info.isNotEmpty()) AlertDialog(onDismissRequest = { info="" },text = { Text(info) },
+    if (info.isNotEmpty()) AlertDialog(onDismissRequest = { info="" },text = { Text(info,Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton({ info="" }) { Text("确定") } })
 }

@@ -41,7 +41,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
     var short by remember { mutableStateOf(false) }
     var mapping by remember { mutableStateOf(mapOf<String,Int>()) }
     var order by remember { mutableStateOf("未选择") }
-    var epoch by remember { mutableStateOf("未选择") }
+    var epoch by remember { mutableStateOf("1900") }
     var keep by remember { mutableStateOf(false) }
     var own by remember { mutableStateOf(false) }
     var aliases by remember { mutableStateOf(mapOf<List<String>,String>()) }
@@ -68,7 +68,7 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
             order = "未选择"
-            epoch = "未选择"
+            epoch = "1900"
             val (file,parsed) = withContext(Dispatchers.IO) {
                 val file = resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
@@ -110,7 +110,28 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
         zero = result.batch.zeros > 0 && !acknowledged
     }
     fun cancel() { rows = emptyList(); preview = null; zero = false; confirm = false }
+    val samples = remember(rows, mapping, short) {
+        val dateIndex = mapping["日期时间"] ?: -1
+        val textIndices = listOf("一级分类","二级分类","账户","备注").filter { it in header }.mapNotNull { mapping[it] }
+        val serial = rows.asSequence().drop(1).mapNotNull { it.fields.getOrNull(dateIndex) }.firstOrNull(BillCsv::isSerial)
+        val protected = rows.asSequence().drop(1).flatMap { row ->
+            textIndices.asSequence().mapNotNull { row.fields.getOrNull(it) }
+        }.firstOrNull { BillCsv.restore(it) != it }
+        serial to protected
+    }
+    @Composable fun specialOptions() {
+        samples.first?.let { value ->
+            Choice("Excel 日期系统",epoch,listOf("1900","1904")) { epoch = it; if (plan != null) analyze() }
+            Text("$value → "+runCatching { BillCsv.date(value,excel1904=epoch=="1904").toString() }.getOrDefault("日期无效"))
+        }
+        samples.second?.let { value ->
+            Row { Checkbox(own,{ own = it; aliases = emptyMap(); if (plan != null) analyze() }); Text("还原公式保护文本（仅适用于本应用导出的 CSV）") }
+            Text("如果文件由本应用导出，可勾选此项以还原原始文本。")
+            Text("预览："+if (own) BillCsv.restore(value) else value)
+        }
+    }
     if (plan != null) {
+        specialOptions()
         Text(plan.batch.summary()+"\n有效 "+(plan.batch.total-plan.batch.errors-plan.batch.zeros)+"，疑似重复 "+plan.duplicateCount+"\n"+plan.totals)
         Text("目标账本："+plan.before.ledgers.single { it.id == ledger }.name)
         TextButton({ details = plan.lines }) { Text("核对原始数据、日期、重复及错误行") }
@@ -152,15 +173,15 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
             dismissButton = { TextButton({ confirm = false }) { Text("取消") } })
     } else if (rows.isNotEmpty()) {
         Text(name+"\n"+rows[1].fields.joinToString(" | "))
-        Choice("模板",if (short) "简易" else "标准",listOf("标准","简易")) { short = it == "简易" }
+        Choice("模板",if (short) "简易" else "标准",listOf("标准","简易")) { short = it == "简易"; own = false; epoch = "1900" }
         val options = rows.first().fields.mapIndexed { i,v -> (i+1).toString()+" · "+v }
         for (key in header) Choice(key,options.getOrNull(mapping[key] ?: -1) ?: "请选择",options) {
+            own = false; epoch = "1900"
             mapping = mapping + (key to options.indexOf(it))
         }
         Choice("歧义日期",order,listOf("未选择","月/日","日/月")) { order = it }
-        Choice("Excel 日期系统",epoch,listOf("未选择","1900","1904")) { epoch = it }
+        specialOptions()
         Row { Checkbox(keep,{ keep = it }); Text("保留疑似重复账单") }
-        Row { Checkbox(own,{ own = it }); Text("本应用导出的文件，解除公式保护前缀") }
         Button({ analyze() }) { Text("预览导入") }
         TextButton({ cancel() }) { Text("取消导入") }
     } else {

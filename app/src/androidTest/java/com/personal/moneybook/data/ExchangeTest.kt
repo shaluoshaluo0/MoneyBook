@@ -10,6 +10,25 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun bothTemplatesWithSingleDigitHours() = runBlocking {
+        for (header in listOf(BillCsv.simple,BillCsv.standard)) {
+            val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
+            try {
+                val ledger = LedgerRepository(db).initialize()
+                val exchange = Exchange(db)
+                val rows = listOf(BillCsv.Record(1,header)) + (1..923).map {
+                    val date = if (it <= 130) "2025/10/12 7:58" else "2025/10/15 17:54"
+                    BillCsv.Record(it+1,if (header == BillCsv.simple) listOf(date,"餐饮","-1","合成")
+                        else listOf(date,"支出","餐饮","","钱包","CNY","-1","合成"))
+                }
+                val plan = exchange.preview(ledger,"合成.csv",rows,header.withIndex().associate { it.value to it.index },null,false,true,false)
+                assertEquals(0,plan.batch.errors)
+                exchange.commit(plan)
+                assertEquals(923,exchange.snapshot().bills.size)
+            } finally { db.close() }
+        }
+    }
+
     @Test fun sharedWithManual() = shared(true)
     @Test fun sharedWithoutManual() = shared(false)
 

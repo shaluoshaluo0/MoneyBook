@@ -103,15 +103,18 @@ object BillCsv {
         }
     }
 
-    private val local = DateTimeFormatter.ofPattern("uuuu-M-d[ HH:mm[:ss]]")
+    private val local = DateTimeFormatter.ofPattern("uuuu-M-d[ H:mm[:ss]]")
         .withResolverStyle(ResolverStyle.STRICT)
+
+    private val serialPattern = Regex("""\d{1,7}(\.\d{1,16})?""")
+    fun isSerial(raw: String) = serialPattern.matches(raw.trim())
 
     fun date(raw: String, monthFirst: Boolean? = null, excel1904: Boolean? = null): LocalDateTime {
         val s = raw.trim()
         val western = Regex("""(\d{1,2})/(\d{1,2})/(\d{4})( .*)?""").matchEntire(s)
         val result = when {
             s.matches(Regex("[0-9]{8}")) -> LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE).atStartOfDay()
-            s.matches(Regex("""\d{1,7}(\.\d{1,16})?""")) -> {
+            isSerial(s) -> {
                 require(excel1904 != null) { "请选择 Excel 日期系统" }
                 val serial = s.toBigDecimal()
                 val day = serial.toLong()
@@ -131,8 +134,8 @@ object BillCsv {
                 date(if (us) "$y-$a-$b$t" else "$y-$b-$a$t")
             }
             else -> {
-                require(s.matches(Regex("""\d{4}(?:([-/.])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)([ T]\d{2}:\d{2}(:\d{2})?)?"""))) {
-                    "日期格式无效，暂不支持时区或偏移量"
+                require(s.matches(Regex("""\d{4}(?:([-/.])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)([ T]\d{1,2}:\d{2}(:\d{2})?)?"""))) {
+                    "日期格式无效"
                 }
                 val parsed = local.parse(s.replace(Regex("[/.年月]"),"-").replace("日","").replace('T',' '))
                 LocalDate.from(parsed).atTime(parsed.query(java.time.temporal.TemporalQueries.localTime()) ?: LocalTime.MIDNIGHT)
