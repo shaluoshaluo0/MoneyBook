@@ -38,11 +38,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
           test "$(cat inputs/commit)" = "$sha"
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - name: 核实 test.6、test.7 和 test.8 原始交付包
+      - name: 核实 test.6、test.7、test.8 和 test.9 原始交付包
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(cat inputs/code)" = 9
+          test "$(cat inputs/code)" = 10
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16653890151/zip" > "$RUNNER_TEMP/test9.zip"
+          echo "514ebc3780b06b6d7fda0845f419ba7249b99db4e08bc011f92718be6022c734  $RUNNER_TEMP/test9.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/test9.zip" app-debug.apk > inputs/test9.apk
+          echo "736f6ed0fe9c249de5f1101ddf2fc0361d6f3a916c7b0c9df4be931de761fd89  inputs/test9.apk" | sha256sum --check
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16642140883/zip" > "$RUNNER_TEMP/test8.zip"
           echo "f720bdb02fbbb5497441d3f7230ec279f227a7fac51c2b6a4dda0f1fd9b9f989  $RUNNER_TEMP/test8.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/test8.zip" app-debug.apk > inputs/test8.apk
@@ -88,7 +92,7 @@ jobs:
       - name: 独立模拟器全新安装
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          avd-name: fresh9
+          avd-name: fresh10
           api-level: 35
           target: google_atd
           arch: x86_64

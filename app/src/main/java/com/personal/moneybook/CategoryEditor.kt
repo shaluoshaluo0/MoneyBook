@@ -30,7 +30,7 @@ internal val palette = listOf(0xFF6750A4, 0xFF2563EB, 0xFF0891B2, 0xFF0D9488, 0x
 private val colorNames = listOf("紫", "蓝", "青", "青绿", "绿", "黄绿", "金黄", "橙", "红", "粉", "棕", "灰")
 private val byKey = glyphs.associateBy { it.key }
 
-private fun defaults(name: String) = when (name.trim()) {
+internal fun defaults(name: String) = when (name.trim()) {
     "餐饮" -> "tools-kitchen" to 7
     "交通" -> "bus" to 1
     "购物" -> "shopping-cart" to 9
@@ -48,7 +48,7 @@ private fun defaults(name: String) = when (name.trim()) {
 internal fun resolvedGlyph(key: String?, name: String) = byKey[key] ?: byKey.getValue(defaults(name).first)
 
 @Composable
-private fun readable(argb: Long): Color {
+internal fun readable(argb: Long): Color {
     val bg = MaterialTheme.colorScheme.surface.luminance()
     val original = Color(argb)
     val end = if (bg < 0.5f) Color.White else Color.Black
