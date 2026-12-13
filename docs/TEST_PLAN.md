@@ -1,10 +1,18 @@
 # 测试计划
 
+## 2026-12-13 第五阶段测试版已交付
+
+[下载 test.12 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636/artifacts/16665908365) · [主分支 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49089267614) · [固定签名覆盖安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636)
+
+源码 6f279d1，公开签名记录 3448859。JVM 23 项、API 35 仪器 48 项通过，Lint 0 错误、39 警告。test.11 原包覆盖至 test.12、独立全新安装、跨模拟器备份恢复和批次清理均通过。仅在模拟器执行，等待 Galaxy S24+ 真机验收，暂停第六阶段。
+
+APK 为 17,159,263 字节，较 test.11 增加 212,992 字节（208 KiB）。下载包内 app-debug.apk 与本机验签文件逐字节一致，仅一个签名者。APK SHA-256 为 `39a056d8634f3ef57830785dce79d826e6e5c0a56defa6084272f895e43f633a`。
+
 ## 第五阶段独立分支验证
 
-[6f279d1 双任务 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49087076417) 成功。JVM 23 项、API 35 仪器 48 项通过。Lint 0 错误、39 警告，按规则和源文件核对无新增。Room v5 导出结构已比对。仅验证分支，尚无 test.12 安装包。固定签名、test.11 原包覆盖、独立安装跨设备恢复须待 main 构建。
+[6f279d1 双任务 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49087076417) 成功。JVM 23 项、API 35 仪器 48 项通过。Lint 0 错误、39 警告，按规则和源文件核对无新增。Room v5 导出结构已比对。
 
-[第五阶段开发记录、限制及验收清单](TEST12.md)。验证分支 b787cc5 的 JVM 19 项通过，Lint 0 错误、39 警告。新增独立模拟器跨安装恢复检查，待签名流程验证。
+[第五阶段开发记录、限制及验收清单](TEST12.md)。验证分支 b787cc5 的 JVM 19 项通过，Lint 0 错误、39 警告。独立模拟器跨安装恢复检查已通过。
 
 ## 2026-12-13 第五阶段启动
 
