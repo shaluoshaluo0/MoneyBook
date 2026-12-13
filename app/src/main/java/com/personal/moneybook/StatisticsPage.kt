@@ -107,10 +107,9 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         PeriodMode.CUSTOM -> ScopeFilter(mode,start,end)
     }
     val filter = date.copy(currency = currency, account = account)
-    val report by key(filter,state) {
-        produceState<Statistics?>(null) {
-            value = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
-        }
+    val report by produceState<Statistics?>(null, filter, state) {
+        value = null
+        value = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
     }
     val label = if (kind == TransactionKind.EXPENSE) "支出" else "收入"
     val rootList = rememberLazyListState()
@@ -120,7 +119,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
             IconButton(exit, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
-        val stats = report
+        val stats = report?.takeIf { it.filter == filter }
         if (stats == null) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Scaffold
