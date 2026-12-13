@@ -1,5 +1,11 @@
 # 更新记录
 
+## 2026-12-13 第五阶段 test.13 待 Galaxy S24+ 验收
+
+[整改报告及真机清单](TEST13.md) · [下载已验签测试包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101832636/artifacts/16671516156) · [构建和测试](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101001664) · [覆盖及全新安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49101832636)
+
+源码 5e69206，公开签名记录 23ff5e5。统计主页恢复三项共用底栏，数据管理全宽滚动，备份目录保存后启用，恢复及清除可选备份，文件按应用标签命名并展示实际位置。修复个位数小时，Excel 与公式保护选项按映射显示。本机只读预览简易 923、标准 921，标准另有两行类型与符号冲突。JVM 24 项、仪器 51 项通过，Lint 0 错误、41 警告。固定签名覆盖、全新安装及跨安装恢复通过。三星文件选择器重选、重启授权、实际定时轮换及中断恢复待实测。暂停第六阶段。
+
 ## 2026-12-13 第五阶段测试版已交付
 
 [下载 test.12 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636/artifacts/16665908365) · [主分支 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49089267614) · [固定签名覆盖安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636)

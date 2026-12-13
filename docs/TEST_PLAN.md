@@ -1,5 +1,9 @@
 # 测试计划
 
+## 第五阶段 test.13
+
+执行[整改报告中的验收清单](TEST13.md)。自动检查包含左右及中央滑动、导航互切、两次清除取消、无效目录与写入失败、可选备份恢复、两种模板各 923 笔合成输入。真实 CSV 仅在本机核验。
+
 ## 2026-12-13 第五阶段测试版已交付
 
 [下载 test.12 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636/artifacts/16665908365) · [主分支 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49089267614) · [固定签名覆盖安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636)
