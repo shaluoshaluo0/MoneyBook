@@ -90,7 +90,7 @@ internal fun EntriesPage(
                     if (state.loading) CircularProgressIndicator()
                     else if (rows.isEmpty()) Column(Modifier.padding(horizontal = 24.dp)) {
                         Text("还没有账单", style = MaterialTheme.typography.titleLarge)
-                        Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入、支出或转账。")
+                        Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
                     }
                 }
                 groups.forEach { (day, bills) ->
@@ -145,9 +145,8 @@ internal fun EntriesPage(
 internal fun TransactionListItem(
     row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?
 ) {
-    val transfer = row.kind == TransactionKind.TRANSFER
-    val title = if (transfer) "账户转账" else listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
-    val account = listOfNotNull(row.accountName, row.toAccountName).joinToString(" → ")
+    val title = listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
+    val account = row.accountName
     val sign = when (row.kind) {
         TransactionKind.INCOME -> "+"
         TransactionKind.EXPENSE -> "−"
@@ -165,7 +164,7 @@ internal fun TransactionListItem(
         val size = (28 downTo 6).firstOrNull { width(it) <= available } ?: 6
         val info: @Composable (Modifier) -> Unit = { modifier ->
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                if (transfer) Icon(Icons.Default.ArrowForward, "转账") else CategoryIcon(category)
+                CategoryIcon(category)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, Modifier.testTag("title_${row.id}"), style = MaterialTheme.typography.bodyLarge,

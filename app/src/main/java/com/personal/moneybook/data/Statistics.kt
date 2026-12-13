@@ -41,7 +41,7 @@ class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, sour
     val byId = categories.associateBy { it.id }
     private val days = filter.start.toEpochDay()..filter.end.toEpochDay()
     private val rows = source.filter {
-        it.kind != TransactionKind.TRANSFER && it.currencyCode == filter.currency &&
+        it.currencyCode == filter.currency &&
             (filter.account == null || filter.account == it.accountId) && it.occurredAtEpochDay in days
     }
     private fun List<TransactionRow>.total() = sumOf { it.amountMinor.toBigDecimal() }

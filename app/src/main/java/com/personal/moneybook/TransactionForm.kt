@@ -46,7 +46,6 @@ internal fun TransactionForm(
     }
     var calculator by rememberSaveable { mutableStateOf(editing == null) }
     var source by rememberSaveable { mutableStateOf(editing?.accountId ?: recent(kind)) }
-    var target by rememberSaveable { mutableStateOf(editing?.toAccountId) }
     var category by rememberSaveable { mutableStateOf(editing?.categoryId) }
     var day by rememberSaveable { mutableLongStateOf(editing?.occurredAtEpochDay ?: currentDate().toEpochDay()) }
     var seconds by rememberSaveable {
@@ -58,7 +57,6 @@ internal fun TransactionForm(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val account = accounts.find { it.id == source }
     val currency = account?.currencyCode ?: "CNY"
-    val transfer = kind == TransactionKind.TRANSFER
     val date = LocalDate.ofEpochDay(day)
     val categories = remember(state.categories, kind) { state.categories.filter { it.kind == kind } }
     val selected = categories.find { it.id == category }
@@ -68,15 +66,12 @@ internal fun TransactionForm(
     val header: @Composable () -> Unit = {
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入",
-                    TransactionKind.TRANSFER to "转账").forEach { (type, title) ->
+                listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
                     FilterChip(kind == type, {
                         if (kind != type) {
                             kind = type
                             category = editing?.takeIf { it.kind == type }?.categoryId
-                            if (editing == null && type != TransactionKind.TRANSFER) source = recent(type)
-                            if (type == TransactionKind.TRANSFER && target == null)
-                                target = accounts.firstOrNull { it.id != source && it.currencyCode == currency }?.id
+                            if (editing == null) source = recent(type)
                             error = null
                         }
                     }, { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(title) } },
@@ -91,15 +86,7 @@ internal fun TransactionForm(
                         fontSize = when { amount.length > 14 -> 18.sp; amount.length > 9 -> 24.sp; else -> 36.sp },
                         lineHeight = 40.sp)
                 }
-                if (!transfer) AccountChoice("账户", "source", accounts, source, Modifier.weight(3f)) { source = it }
-            }
-            if (transfer) Row(verticalAlignment = Alignment.CenterVertically) {
-                AccountChoice("转出账户", "source", accounts, source, Modifier.weight(1f)) {
-                    source = it
-                    if (target == it) target = null
-                }
-                Icon(Icons.Default.ArrowForward, null, Modifier.padding(horizontal = 8.dp))
-                AccountChoice("转入账户", "destination", accounts.filter { it.id != source }, target, Modifier.weight(1f)) { target = it }
+                AccountChoice("账户", "source", accounts, source, Modifier.weight(3f)) { source = it }
             }
             val large = LocalDensity.current.fontScale > 1.3f
             val datePart: @Composable (Modifier) -> Unit = { width ->
@@ -120,7 +107,7 @@ internal fun TransactionForm(
                 else Row { datePart(Modifier.weight(3f)); timePart(Modifier.weight(2f)) }
             }
             HorizontalDivider()
-            if (!transfer) Text("分类：$path", Modifier.padding(vertical = 8.dp).testTag("category_path"),
+            Text("分类：$path", Modifier.padding(vertical = 8.dp).testTag("category_path"),
                 style = MaterialTheme.typography.titleSmall)
         }
     }
@@ -134,9 +121,9 @@ internal fun TransactionForm(
                 Button({
                     try {
                         val id = account?.id ?: error("请先在账户管理添加账户")
-                        require(transfer || selected != null) { "请选择分类" }
+                        require(selected != null) { "请选择分类" }
                         onSave(TransactionDraft(editing?.id, kind, MoneyAmount.parseMinor(amount, currency), id,
-                            if (transfer) target else null, if (transfer) null else category, date, note, seconds))
+                            category, date, note, seconds))
                     } catch (_: ArithmeticException) {
                         error = "金额超出范围或小数位过多"
                     } catch (e: IllegalArgumentException) { error = e.message }
@@ -146,7 +133,7 @@ internal fun TransactionForm(
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-        val compact = maxHeight < (if (transfer) 440.dp else 460.dp) || LocalDensity.current.fontScale > 1.3f || path.length > 35
+        val compact = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.3f || path.length > 35
         val scrollFooter = maxHeight < 200.dp
         Column(Modifier.fillMaxSize()) {
             if (!compact) header()

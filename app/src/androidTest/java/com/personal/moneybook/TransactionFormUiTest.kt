@@ -343,7 +343,7 @@ class TransactionFormUiTest {
 
     private fun readRows(): List<TransactionEntity> {
         val db = Room.databaseBuilder(compose.activity.applicationContext, MoneyBookDatabase::class.java, "moneybook.db")
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
         return try {
             runBlocking {
                 val ledger = checkNotNull(db.ledgerDao().firstActive())

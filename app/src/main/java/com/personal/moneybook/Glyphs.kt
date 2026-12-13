@@ -92,7 +92,7 @@ internal val glyphs = listOf(
     Glyph("chart-line", "投资", "工资与金融", R.drawable.tabler_chart_line),
     Glyph("receipt", "账单", "工资与金融", R.drawable.tabler_receipt),
     Glyph("pig-money", "储蓄", "工资与金融", R.drawable.tabler_pig_money),
-    Glyph("arrows-exchange", "转账", "工资与金融", R.drawable.tabler_arrows_exchange),
+    Glyph("arrows-exchange", "双向箭头", "工资与金融", R.drawable.tabler_arrows_exchange),
     Glyph("device-mobile", "手机", "数码与电器", R.drawable.tabler_device_mobile),
     Glyph("device-laptop", "电脑", "数码与电器", R.drawable.tabler_device_laptop),
     Glyph("device-tv", "电视", "数码与电器", R.drawable.tabler_device_tv),

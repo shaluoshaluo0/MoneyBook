@@ -76,7 +76,7 @@ class UpgradePersistenceTest {
 
     private fun open(context: Context, name: String) =
         Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
 
     private fun writeFixture(context: Context, name: String) {
         assertFalse("已有数据库，拒绝写入", context.getDatabasePath(name).exists())
@@ -87,7 +87,7 @@ class UpgradePersistenceTest {
                 val ledger = repo.initialize()
                 repo.saveAccount(null, "测试现金", "CNY", 10_000)
                 repo.saveAccount(null, "测试银行卡", "CNY", 0)
-                val (cash, bank) = repo.observeAccounts(ledger).first()
+                val (cash) = repo.observeAccounts(ledger).first()
                 val categories = repo.observeCategories().first()
                 val date = LocalDate.of(2026, 5, 1)
                 for ((kind, amount) in listOf(TransactionKind.INCOME to 5_000L, TransactionKind.EXPENSE to 1_000L)) {
@@ -96,10 +96,6 @@ class UpgradePersistenceTest {
                         categoryId = categories.first { it.kind == kind }.id, note = "升级验证"
                     ))
                 }
-                repo.saveTransaction(ledger, TransactionDraft(
-                    kind = TransactionKind.TRANSFER, amountMinor = 2_000, accountId = cash.id,
-                    toAccountId = bank.id, date = date
-                ))
             }
         } finally {
             db.close()
@@ -109,9 +105,18 @@ class UpgradePersistenceTest {
 
     private fun verifyFixture(context: Context, name: String) {
         assertTrue("覆盖后找不到原数据库", context.getDatabasePath(name).isFile)
-        val db = open(context, name)
+        val db = if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode < 11)
+            Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
+                .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
+        else open(context, name)
         try {
             checkFixture(db)
+            if (name == "moneybook.db" && db.openHelper.readableDatabase.version == 4) {
+                db.openHelper.readableDatabase.query("SELECT payload FROM legacy_v3 WHERE id=3").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(2000L, org.json.JSONObject(it.getString(0)).getLong("amountMinor"))
+                }
+            }
             if (name == "moneybook.db") runBlocking {
                 val repo = LedgerRepository(db)
                 val rows = repo.observeTransactions(1).first()
@@ -137,13 +142,17 @@ class UpgradePersistenceTest {
                 val ledger = checkNotNull(db.ledgerDao().firstActive()).id
                 val balances = repo.observeBalances(ledger).first()
                 assertEquals(listOf("测试现金", "测试银行卡"), balances.map { it.name })
-                assertEquals(listOf(12_000L, 2_000L), balances.map { it.balanceMinor })
+                val sql = db.openHelper.readableDatabase
+                val legacy = sql.version < 4
+                assertEquals(if (legacy) listOf(12_000L,2_000L) else listOf(14_000L,0L), balances.map { it.balanceMinor })
                 val rows = repo.observeTransactions(ledger).first()
-                assertEquals(3, rows.size)
-                val transfer = rows.single { it.kind == TransactionKind.TRANSFER }
-                assertEquals(balances.first().id, transfer.accountId)
-                assertEquals(balances.last().id, transfer.toAccountId)
-                assertEquals(2_000L, transfer.amountMinor)
+                assertEquals(if (legacy) 3 else 2, rows.size)
+                if (legacy) sql.query("SELECT accountId,toAccountId,amountMinor FROM transactions WHERE id=3").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(balances.first().id,it.getLong(0))
+                    assertEquals(balances.last().id,it.getLong(1))
+                    assertEquals(2000L,it.getLong(2))
+                }
                 assertEquals(5_000L, rows.single { it.kind == TransactionKind.INCOME }.amountMinor)
                 assertEquals(1_000L, rows.single { it.kind == TransactionKind.EXPENSE }.amountMinor)
                 assertEquals(2, rows.count { it.note == "升级验证" && it.categoryName != null })

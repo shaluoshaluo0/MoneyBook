@@ -8,7 +8,7 @@ import org.junit.Test
 
 class EntryPeriodTest {
     private fun row(day: String, kind: String = "income", amount: Long = 100, currency: String = "CNY") =
-        TransactionRow(1, kind, amount, currency, 1, null, null, LocalDate.parse(day).toEpochDay(), "", "现金", null, null, 0)
+        TransactionRow(1, kind, amount, currency, 1, null, LocalDate.parse(day).toEpochDay(), "", "现金", null, 0)
 
     @Test fun leapMonthHalfOpenAndEmpty() {
         val feb = YearMonth.of(2024, 2)
@@ -25,9 +25,9 @@ class EntryPeriodTest {
         assertEquals(rows.first(), entriesFor(rows, YearMonth.of(2027, 1).minusMonths(1)).single())
     }
 
-    @Test fun separateCurrenciesExcludeTransfers() {
+    @Test fun separateCurrencies() {
         val day = "2026-12-13"
-        val sums = totals(listOf(row(day), row(day, "expense", 75), row(day, "transfer", 300),
+        val sums = totals(listOf(row(day), row(day, "expense", 75),
             row(day, "expense", 51, "JPY")))
         assertEquals(listOf("1.00", "0.75", "0.25"), sums.first().run { listOf(income, expense, net).map(::format) })
         assertEquals("-51", sums.last().run { format(net) })

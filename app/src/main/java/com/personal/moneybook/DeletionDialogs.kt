@@ -43,11 +43,8 @@ internal fun AccountDeletion(
 ) {
     val reasons = remember(account, rows) {
         buildList {
-            val bills = rows.count { it.accountId == account.id && it.kind != TransactionKind.TRANSFER }
-            val outgoing = rows.count { it.accountId == account.id && it.kind == TransactionKind.TRANSFER }
-            val incoming = rows.count { it.toAccountId == account.id }
+            val bills = rows.count { it.accountId == account.id }
             if (bills > 0) add("请先处理 $bills 笔收支账单。")
-            if (outgoing + incoming > 0) add("请先处理转出 $outgoing 笔、转入 $incoming 笔转账。")
             if (account.balanceMinor != 0L) {
                 add("请先处理账户余额 ${account.currencyCode} ${MoneyAmount.format(account.balanceMinor, account.currencyCode)}。")
             }

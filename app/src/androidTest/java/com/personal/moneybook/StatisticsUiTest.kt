@@ -12,7 +12,7 @@ class StatisticsUiTest {
     @get:Rule val rule = createComposeRule()
     private val today = LocalDate.of(2026,12,13)
     private val cash = AccountBalance(1,1,"现金","CNY",0,0)
-    private val meal = TransactionRow(1,"expense",2800,"CNY",1,null,3,today.toEpochDay(),"午餐","现金",null,"午饭",43200)
+    private val meal = TransactionRow(1,"expense",2800,"CNY",1,3,today.toEpochDay(),"午餐","现金","午饭",43200)
     private var state by mutableStateOf(DashboardState(1,listOf(cash,cash.copy(id=2,name="外币卡",currencyCode="USD")),
         listOf(CategoryEntity(1,"餐饮","expense"),CategoryEntity(2,"购物","expense"),
             CategoryEntity(3,"午饭","expense",1),CategoryEntity(4,"工资","income"),

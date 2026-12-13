@@ -10,7 +10,7 @@ class StatisticsTest {
     private val cats = listOf(CategoryEntity(1,"餐","expense"), CategoryEntity(2,"早","expense",1,isActive=false),
         CategoryEntity(3,"晚","expense",1), CategoryEntity(4,"薪","income"))
     private fun row(date: LocalDate, id: Long, amount: Long, kind: String = "expense") =
-        TransactionRow(1,kind,amount,"CNY",1,null,id,date.toEpochDay(),"","",null,null,86399)
+        TransactionRow(1,kind,amount,"CNY",1,id,date.toEpochDay(),"","",null,86399)
 
     @Test fun calendar() {
         for (date in listOf(LocalDate.now(),day,day.minusYears(1),day.plusMonths(2),day.minusMonths(1))) {
@@ -23,7 +23,7 @@ class StatisticsTest {
     }
 
     @Test fun filtersAndRanks() {
-        val rows = listOf(row(day,1,100),row(day,2,300),row(day,4,501,"income"),row(day,1,9,"transfer"),
+        val rows = listOf(row(day,1,100),row(day,2,300),row(day,4,501,"income"),
             row(day,2,7).copy(currencyCode="USD"),row(day,2,8).copy(accountId=2),row(day.plusDays(1),2,9))
         val report = Statistics(ScopeFilter(PeriodMode.CUSTOM,day,day,account=1),cats,rows)
         assertEquals("1.01",report.balance.display("CNY"))

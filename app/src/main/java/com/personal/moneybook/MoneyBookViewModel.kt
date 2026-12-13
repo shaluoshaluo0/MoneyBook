@@ -30,7 +30,7 @@ data class DashboardState(
 class MoneyBookViewModel(
     application: Application,
     private val database: MoneyBookDatabase = Room.databaseBuilder(application, MoneyBookDatabase::class.java, "moneybook.db")
-        .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3)
+        .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4)
         .build()
 ) : AndroidViewModel(application) {
     private val repository = LedgerRepository(database)

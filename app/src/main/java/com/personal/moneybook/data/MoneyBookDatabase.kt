@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [LedgerEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class], version = 3, exportSchema = true)
+@Database(entities = [LedgerEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class], version = 4, exportSchema = true)
 abstract class MoneyBookDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao
     abstract fun accountDao(): AccountDao
@@ -13,6 +13,38 @@ abstract class MoneyBookDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     companion object {
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val supported = "kind IN ('income','expense') AND categoryId IS NOT NULL"
+                // 旧库中无法映射为收支的行仅封存原始字段，不改写期初或虚构收支。
+                db.query("SELECT * FROM transactions WHERE NOT ($supported)").use { rows ->
+                    if (rows.moveToFirst()) {
+                        db.execSQL("CREATE TABLE legacy_v3 (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+                        do {
+                            val payload = org.json.JSONObject()
+                            for (i in 0 until rows.columnCount) {
+                                payload.put(rows.getColumnName(i), rows.getString(i) ?: org.json.JSONObject.NULL)
+                            }
+                            db.execSQL("INSERT INTO legacy_v3 VALUES (?,?)",
+                                arrayOf(rows.getLong(rows.getColumnIndexOrThrow("id")), payload.toString()))
+                        } while (rows.moveToNext())
+                    }
+                }
+                db.execSQL("""CREATE TABLE transactions_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ledgerId INTEGER NOT NULL,
+                    kind TEXT NOT NULL, amountMinor INTEGER NOT NULL, currencyCode TEXT NOT NULL,
+                    accountId INTEGER NOT NULL, categoryId INTEGER NOT NULL, occurredAtEpochDay INTEGER NOT NULL,
+                    note TEXT NOT NULL, secondOfDay INTEGER)""")
+                db.execSQL("""INSERT INTO transactions_new SELECT id,ledgerId,kind,amountMinor,currencyCode,
+                    accountId,categoryId,occurredAtEpochDay,note,secondOfDay FROM transactions WHERE $supported""")
+                db.execSQL("DROP TABLE transactions")
+                db.execSQL("ALTER TABLE transactions_new RENAME TO transactions")
+                for (column in listOf("occurredAtEpochDay","ledgerId","accountId","categoryId")) {
+                    db.execSQL("CREATE INDEX index_transactions_$column ON transactions($column)")
+                }
+            }
+        }
+
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE transactions ADD COLUMN secondOfDay INTEGER")

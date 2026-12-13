@@ -21,8 +21,7 @@ data class TransactionEntity(
     val amountMinor: Long,
     val currencyCode: String = "CNY",
     val accountId: Long,
-    val toAccountId: Long? = null,
-    val categoryId: Long? = null,
+    val categoryId: Long,
     val occurredAtEpochDay: Long,
     val note: String = "",
     val secondOfDay: Int? = null
@@ -31,7 +30,6 @@ data class TransactionEntity(
 object TransactionKind {
     const val INCOME = "income"
     const val EXPENSE = "expense"
-    const val TRANSFER = "transfer"
 }
 
 object CategoryKind {
@@ -54,12 +52,10 @@ data class TransactionRow(
     val amountMinor: Long,
     val currencyCode: String,
     val accountId: Long,
-    val toAccountId: Long?,
     val categoryId: Long?,
     val occurredAtEpochDay: Long,
     val note: String,
     val accountName: String,
-    val toAccountName: String?,
     val categoryName: String?,
     val secondOfDay: Int?
 )

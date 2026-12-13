@@ -9,7 +9,6 @@ data class TransactionDraft(
     val kind: String,
     val amountMinor: Long,
     val accountId: Long,
-    val toAccountId: Long? = null,
     val categoryId: Long? = null,
     val date: LocalDate,
     val note: String = "",
@@ -56,7 +55,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
 
     suspend fun deleteAccount(id: Long) = database.withTransaction {
         val account = accounts.getById(id) ?: error("账户不存在")
-        require(transactions.countByAccount(id) == 0) { "请先处理该账户的全部收支和转账记录" }
+        require(transactions.countByAccount(id) == 0) { "请先处理该账户的全部收支记录" }
         // 没有任何流入或流出时，实际余额等于期初余额。
         require(account.openingBalanceMinor == 0L) { "请先处理账户余额" }
         check(accounts.deleteEmpty(id) == 1) { "账户已变化，请重试" }
@@ -114,27 +113,10 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         require(previous == null || previous.ledgerId == ledgerId) { "账单不属于当前账本" }
         val source = accounts.getById(draft.accountId) ?: error("请选择有效账户")
         require(source.ledgerId == ledgerId) { "所选账户不可用" }
-        val destination = if (draft.kind == TransactionKind.TRANSFER) {
-            val targetId = draft.toAccountId ?: error("请选择转入账户")
-            require(targetId != source.id) { "转出和转入账户不能相同" }
-            val target = accounts.getById(targetId) ?: error("转入账户不存在")
-            require(target.ledgerId == ledgerId) { "转入账户不可用" }
-            require(target.currencyCode == source.currencyCode) { "转账双方币种必须一致" }
-            target
-        } else {
-            null
-        }
-        val categoryId = if (draft.kind == TransactionKind.INCOME || draft.kind == TransactionKind.EXPENSE) {
-            val categoryId = draft.categoryId ?: error("请选择分类")
-            val category = categories.getById(categoryId) ?: error("分类不存在")
-            require(category.kind == draft.kind) { "所选分类不可用" }
-            category.id
-        } else {
-            require(draft.kind == TransactionKind.TRANSFER) { "账单类型无效" }
-            require(draft.categoryId == null) { "转账不能关联收支分类" }
-            null
-        }
-        require(draft.kind != TransactionKind.TRANSFER || destination != null) { "转账账户无效" }
+        require(draft.kind == TransactionKind.INCOME || draft.kind == TransactionKind.EXPENSE) { "账单类型无效" }
+        val categoryId = draft.categoryId ?: error("请选择分类")
+        val category = categories.getById(categoryId) ?: error("分类不存在")
+        require(category.kind == draft.kind) { "所选分类不可用" }
         val entity = TransactionEntity(
             id = draft.id ?: 0,
             ledgerId = ledgerId,
@@ -142,7 +124,6 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
             amountMinor = draft.amountMinor,
             currencyCode = source.currencyCode,
             accountId = source.id,
-            toAccountId = destination?.id,
             categoryId = categoryId,
             occurredAtEpochDay = draft.date.toEpochDay(),
             note = draft.note.trim(),

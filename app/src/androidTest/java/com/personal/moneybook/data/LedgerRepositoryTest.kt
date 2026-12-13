@@ -34,7 +34,7 @@ class LedgerRepositoryTest {
     }
 
     @Test
-    fun incomeExpenseTransferEditAndDeleteKeepBalancesConsistent() = runBlocking {
+    fun incomeExpenseEditAndDeleteKeepBalancesConsistent() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 10_000)
         repository.saveAccount(null, "银行卡", "CNY", 0)
         val accounts = repository.observeBalances(ledgerId).first()
@@ -52,30 +52,24 @@ class LedgerRepositoryTest {
             kind = TransactionKind.EXPENSE, amountMinor = 1_000, accountId = cash.id,
             categoryId = expenseCategory.id, date = LocalDate.of(2026, 5, 2)
         ))
-        val transferId = repository.saveTransaction(ledgerId, TransactionDraft(
-            kind = TransactionKind.TRANSFER, amountMinor = 2_000, accountId = cash.id,
-            toAccountId = bank.id, date = LocalDate.of(2026, 5, 3)
-        ))
-
         var balances = repository.observeBalances(ledgerId).first().associateBy { it.id }
         val stats = Statistics(ScopeFilter.month(LocalDate.of(2026,5,1)), categories, repository.observeTransactions(ledgerId).first())
         assertEquals("40.00", stats.balance.display("CNY"))
-        assertEquals(12_000L, balances.getValue(cash.id).balanceMinor)
-        assertEquals(2_000L, balances.getValue(bank.id).balanceMinor)
+        assertEquals(14_000L, balances.getValue(cash.id).balanceMinor)
+        assertEquals(0L, balances.getValue(bank.id).balanceMinor)
 
         repository.saveTransaction(ledgerId, TransactionDraft(
             id = incomeId, kind = TransactionKind.INCOME, amountMinor = 4_000, accountId = cash.id,
             categoryId = incomeCategory.id, date = LocalDate.of(2026, 5, 1), note = "修改后"
         ))
         balances = repository.observeBalances(ledgerId).first().associateBy { it.id }
-        assertEquals(11_000L, balances.getValue(cash.id).balanceMinor)
+        assertEquals(13_000L, balances.getValue(cash.id).balanceMinor)
 
         val renamedCategory = categories.first { it.id == expenseCategory.id }
         repository.saveCategory(renamedCategory.id, "餐饮改名", renamedCategory.kind)
         assertEquals(renamedCategory.id, repository.observeTransactions(ledgerId).first().first { it.id == expenseId }.categoryId)
 
         repository.deleteTransaction(expenseId)
-        repository.deleteTransaction(transferId)
         balances = repository.observeBalances(ledgerId).first().associateBy { it.id }
         assertEquals(14_000L, balances.getValue(cash.id).balanceMinor)
         assertEquals(0L, balances.getValue(bank.id).balanceMinor)
@@ -83,7 +77,7 @@ class LedgerRepositoryTest {
     }
 
     @Test
-    fun referencedCategoryKeepsHistoryAndCrossCurrencyTransferIsRejected() = runBlocking {
+    fun referencedCategoryKeepsHistoryAndInvalidKindsAreRejected() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 1_000)
         repository.saveAccount(null, "外币", "USD", 500)
         val accounts = repository.observeAccounts(ledgerId).first()
@@ -96,7 +90,7 @@ class LedgerRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteCategory(category.id) } }
         repository.saveTransaction(ledgerId, expense.copy(id = id, note = "修改备注"))
         for (invalid in listOf(expense.copy(kind = "income"), expense.copy(
-            kind = TransactionKind.TRANSFER, categoryId = null, toAccountId = accounts.last().id
+            kind = "unknown"
         ))) {
             val failure = runCatching { repository.saveTransaction(ledgerId, invalid) }.exceptionOrNull()
             org.junit.Assert.assertTrue(failure is IllegalArgumentException)
@@ -108,26 +102,33 @@ class LedgerRepositoryTest {
     }
 
     @Test
-    fun invalidTransferDoesNotWriteAndTransferDoesNotChangeCombinedBalance() = runBlocking {
-        repository.saveAccount(null, "账户一", "CNY", 1_000)
-        repository.saveAccount(null, "账户二", "CNY", 2_000)
-        val accounts = repository.observeBalances(ledgerId).first()
-        val before = accounts.sumOf { it.balanceMinor }
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                repository.saveTransaction(ledgerId, TransactionDraft(
-                    kind = TransactionKind.TRANSFER, amountMinor = 500, accountId = accounts[0].id,
-                    toAccountId = accounts[0].id, date = LocalDate.now()
-                ))
-            }
+    fun editsRecalculateBothAccountsAndStatistics() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 1000)
+        repository.saveAccount(null, "卡", "CNY", 2000)
+        repository.saveAccount(null, "外币", "USD", 1)
+        val date = LocalDate.now()
+        suspend fun verify(a: Long, b: Long, net: Long, usd: Long = 1) {
+            assertEquals(listOf(a,b,usd), repository.observeBalances(ledgerId).first().map { it.balanceMinor })
+            val report = Statistics(ScopeFilter.month(date), repository.observeCategories().first(),
+                repository.observeTransactions(ledgerId).first())
+            assertEquals(net.toBigDecimal(),report.balance)
         }
+        verify(1000,2000,0)
+        val draft = TransactionDraft(kind="expense", amountMinor=101, accountId=1, categoryId=1, date=date)
+        val id = repository.saveTransaction(ledgerId,draft)
+        verify(899,2000,-101)
+        repository.saveTransaction(ledgerId,draft.copy(id=id,accountId=2,amountMinor=203))
+        verify(1000,1797,-203)
+        val income = draft.copy(id=id,accountId=2,kind="income",categoryId=8)
+        repository.saveTransaction(ledgerId,income)
+        verify(1000,2101,101)
+        repository.saveAccount(2,"卡","CNY",3000)
+        verify(1000,3101,101)
+        repository.saveTransaction(ledgerId,income.copy(amountMinor=9007199254740993L,accountId=3))
+        verify(1000,3000,0,9007199254740994L)
+        repository.deleteTransaction(id)
+        verify(1000,3000,0)
         assertEquals(0, repository.observeTransactions(ledgerId).first().size)
-        repository.saveTransaction(ledgerId, TransactionDraft(
-            kind = TransactionKind.TRANSFER, amountMinor = 500, accountId = accounts[0].id,
-            toAccountId = accounts[1].id, date = LocalDate.now()
-        ))
-        val after = repository.observeBalances(ledgerId).first().sumOf { it.balanceMinor }
-        assertEquals(before, after)
     }
 
     @Test
@@ -260,7 +261,7 @@ class LedgerRepositoryTest {
         }
     }
 
-    @Test fun accountDeletionGuardsBothEndsEvenAtZero() = runBlocking {
+    @Test fun accountDeletionGuardsBothKindsEvenAtZero() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 100)
         repository.saveAccount(null, "银行卡", "CNY", -100)
         repository.saveAccount(null, "外币", "USD", 0)
@@ -269,8 +270,10 @@ class LedgerRepositoryTest {
         repository.saveAccount(3, "美元", "USD", 0)
         assertEquals("美元", database.accountDao().getById(3)?.name)
         repository.deleteAccount(3)
-        val id = repository.saveTransaction(ledgerId, TransactionDraft(kind = "transfer", amountMinor = 100,
-            accountId = 1, toAccountId = 2, date = LocalDate.now()))
+        val id = repository.saveTransaction(ledgerId, TransactionDraft(kind = "expense", amountMinor = 100,
+            accountId = 1, categoryId = 1, date = LocalDate.now()))
+        val other = repository.saveTransaction(ledgerId, TransactionDraft(kind = "income", amountMinor = 100,
+            accountId = 2, categoryId = 8, date = LocalDate.now()))
         val before = repository.observeTransactions(ledgerId).first()
         for (account in listOf(1L, 2L)) {
             rejected { repository.deleteAccount(account) }
@@ -279,6 +282,7 @@ class LedgerRepositoryTest {
         assertEquals(before, repository.observeTransactions(ledgerId).first())
         assertEquals(listOf(0L, 0L), repository.observeBalances(ledgerId).first().map { it.balanceMinor })
         repository.deleteTransaction(id)
+        repository.deleteTransaction(other)
         repository.saveTransaction(ledgerId, TransactionDraft(kind = "expense", amountMinor = 100,
             accountId = 1, categoryId = 1, date = LocalDate.now()))
         repository.saveTransaction(ledgerId, TransactionDraft(kind = "income", amountMinor = 100,

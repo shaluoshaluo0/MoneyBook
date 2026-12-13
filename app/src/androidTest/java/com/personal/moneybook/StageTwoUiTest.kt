@@ -34,7 +34,7 @@ class StageTwoUiTest {
     } + (101L..180L).map { CategoryEntity(it, if (it == 101L) "三餐" else "子项$it", "expense", 1) } +
         CategoryEntity(200, "公交", "expense", 2) + CategoryEntity(201, "工资", "income")
     private val state = DashboardState(1, listOf(cash, cash.copy(id = 2, name = "银行卡")), categories,
-        listOf(TransactionRow(1, "expense", 2000, "CNY", 1, null, 101, today.toEpochDay(), "午餐", "现金", null, "三餐", 43200)),
+        listOf(TransactionRow(1, "expense", 2000, "CNY", 1, 101, today.toEpochDay(), "午餐", "现金", "三餐", 43200)),
         loading = false)
     private fun tag(s: String) = rule.onNodeWithTag(s)
     private fun shot(name: String) {
@@ -82,7 +82,7 @@ class StageTwoUiTest {
         val bill = state.transactions.first()
         val data = state.copy(categories = categories + CategoryEntity(300, "家庭日用品及节日赠礼采购超长分类名称", "expense", 3),
             transactions = listOf(bill, bill.copy(id = 2, kind = "income", currencyCode = "USD", categoryId = 201),
-                bill.copy(id = 3, kind = "transfer", categoryId = null, toAccountId = 2, toAccountName = "银行卡"),
+                bill.copy(id = 3, accountId = 2, accountName = "银行卡"),
                 bill.copy(id = 4, categoryId = 300, amountMinor = 999999999999999999L)))
         rule.setContent { MaterialTheme { EntriesPage(data, null, {}, false, {}, Modifier, {}, {}) } }
         tag("title_1").assertTextEquals("餐饮 › 三餐")
@@ -92,7 +92,7 @@ class StageTwoUiTest {
         tag("amount_2").assertTextEquals("+20.00")
         tag("entries").performScrollToNode(hasTestTag("detail_3"))
         tag("currency_3").assertTextEquals("CNY")
-        tag("detail_3").assertTextEquals("现金 → 银行卡")
+        tag("detail_3").assertTextEquals("银行卡")
         shot("R18")
         tag("entries").performScrollToNode(hasTestTag("edit_4"))
         val amount = tag("amount_4").assertTextEquals("−9999999999999999.99").assertIsDisplayed()
@@ -169,9 +169,9 @@ class StageTwoUiTest {
         tag("kind_income").performClick()
         tag("category_201").assertIsDisplayed()
         tag("category_path").assertTextContains("分类：请选择")
-        tag("kind_transfer").performClick()
-        tag("category_path").assertDoesNotExist()
-        tag("destination").assertIsDisplayed()
+        tag("kind_expense").performClick().assertIsSelected()
+        tag("category_path").assertIsDisplayed()
+        tag("source").assertIsDisplayed()
         shot("10")
         tag("note").performClick().performTextInput("测试")
         tag("transaction_save").assertIsDisplayed()

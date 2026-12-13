@@ -37,12 +37,10 @@ interface AccountDao {
 
     @Query("""SELECT a.id, a.ledgerId, a.name, a.currencyCode, a.openingBalanceMinor,
         a.openingBalanceMinor + COALESCE(SUM(CASE
-            WHEN t.kind = 'income' AND t.accountId = a.id THEN t.amountMinor
-            WHEN t.kind = 'expense' AND t.accountId = a.id THEN -t.amountMinor
-            WHEN t.kind = 'transfer' AND t.accountId = a.id THEN -t.amountMinor
-            WHEN t.kind = 'transfer' AND t.toAccountId = a.id THEN t.amountMinor
+            WHEN t.kind = 'income' THEN t.amountMinor
+            WHEN t.kind = 'expense' THEN -t.amountMinor
             ELSE 0 END), 0) AS balanceMinor
-        FROM accounts a LEFT JOIN `transactions` t ON (t.accountId = a.id OR t.toAccountId = a.id)
+        FROM accounts a LEFT JOIN `transactions` t ON t.accountId = a.id AND t.currencyCode = a.currencyCode AND t.ledgerId = a.ledgerId
         WHERE a.ledgerId = :ledgerId GROUP BY a.id ORDER BY a.id""")
     fun observeBalances(ledgerId: Long): Flow<List<AccountBalance>>
 }
@@ -88,11 +86,10 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: TransactionEntity): Long
 
-    @Query("""SELECT t.id, t.kind, t.amountMinor, t.currencyCode, t.accountId, t.toAccountId,
+    @Query("""SELECT t.id, t.kind, t.amountMinor, t.currencyCode, t.accountId,
         t.categoryId, t.occurredAtEpochDay, t.secondOfDay, t.note, a.name AS accountName,
-        destination.name AS toAccountName, c.name AS categoryName
+        c.name AS categoryName
         FROM `transactions` t JOIN accounts a ON a.id = t.accountId
-        LEFT JOIN accounts destination ON destination.id = t.toAccountId
         LEFT JOIN categories c ON c.id = t.categoryId
         WHERE t.ledgerId = :ledgerId
         ORDER BY t.occurredAtEpochDay DESC, t.secondOfDay DESC, t.id DESC""")
@@ -107,6 +104,6 @@ interface TransactionDao {
     @androidx.room.Query("DELETE FROM `transactions` WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
-    @Query("SELECT COUNT(*) FROM `transactions` WHERE accountId = :accountId OR toAccountId = :accountId")
+    @Query("SELECT COUNT(*) FROM `transactions` WHERE accountId = :accountId")
     suspend fun countByAccount(accountId: Long): Int
 }

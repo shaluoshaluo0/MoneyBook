@@ -124,7 +124,7 @@ class MigrationTest {
             }
             repeat(2) {
                 val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3).build()
+                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
                 try {
                     runBlocking {
                         val repository = LedgerRepository(db)
@@ -135,7 +135,7 @@ class MigrationTest {
                         assertEquals(4L, row.id)
                         assertEquals(20000L, row.occurredAtEpochDay)
                         assertEquals(null, row.secondOfDay)
-                        assertEquals(3, db.openHelper.readableDatabase.version)
+                        assertEquals(4, db.openHelper.readableDatabase.version)
                         assertEquals("旧分类", row.categoryName)
                         assertEquals(3L, row.categoryId)
                         assertEquals("测试", row.note)
