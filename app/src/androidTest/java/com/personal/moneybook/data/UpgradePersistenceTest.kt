@@ -76,7 +76,7 @@ class UpgradePersistenceTest {
 
     private fun open(context: Context, name: String) =
         Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5).build()
 
     private fun writeFixture(context: Context, name: String) {
         assertFalse("已有数据库，拒绝写入", context.getDatabasePath(name).exists())
@@ -111,7 +111,7 @@ class UpgradePersistenceTest {
         else open(context, name)
         try {
             checkFixture(db)
-            if (name == "moneybook.db" && db.openHelper.readableDatabase.version == 4) {
+            if (name == "moneybook.db" && db.openHelper.readableDatabase.version >= 4) {
                 db.openHelper.readableDatabase.query("SELECT payload FROM legacy_v3 WHERE id=3").use {
                     assertTrue(it.moveToFirst())
                     assertEquals(2000L, org.json.JSONObject(it.getString(0)).getLong("amountMinor"))

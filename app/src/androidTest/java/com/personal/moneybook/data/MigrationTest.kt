@@ -131,7 +131,7 @@ class MigrationTest {
             }
             repeat(2) {
                 val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
+                    .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5).build()
                 try {
                     runBlocking {
                         val repository = LedgerRepository(db)
@@ -153,7 +153,13 @@ class MigrationTest {
                             assertEquals(7L,payload.getLong("toAccountId"))
                             assertEquals(123,payload.getInt("secondOfDay"))
                         }
-                        assertEquals(4, db.openHelper.readableDatabase.version)
+                        assertEquals(5, db.openHelper.readableDatabase.version)
+                        for (table in listOf("transactions_origin", "accounts_origin", "categories_origin", "import_batches")) {
+                            sql.query("SELECT count(*) FROM $table").use {
+                                assertTrue(it.moveToFirst())
+                                assertEquals(0, it.getInt(0))
+                            }
+                        }
                         assertEquals("旧分类", row.categoryName)
                         assertEquals(3L, row.categoryId)
                         assertEquals("测试", row.note)
