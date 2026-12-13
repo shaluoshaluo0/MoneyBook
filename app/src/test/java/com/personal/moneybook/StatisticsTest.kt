@@ -47,4 +47,17 @@ class StatisticsTest {
         assertEquals("10",year.average(year.expense).toPlainString())
         assertEquals("184467440737095516.14",Statistics(ScopeFilter.month(day),cats,List(2){row(day,2,Long.MAX_VALUE)}).expense.display("CNY"))
     }
+    @Test fun crossMonthAndLargeLedger() {
+        val last = day.plusDays(1)
+        val rows = List(50000) { row(if (it % 2 == 0) day else last,2,1).copy(id = it.toLong()) }
+        val before = System.nanoTime()
+        val stats = Statistics(ScopeFilter(PeriodMode.CUSTOM,day,last),cats,rows)
+        assertEquals("500.00",stats.expense.display("CNY"))
+        assertEquals(50000,stats.details("expense",1,2,2024).size)
+        assertEquals(stats.expense,stats.bars(2).single().first)
+        println("五万条合成账单统计耗时毫秒=" + (System.nanoTime()-before)/1000000)
+        val february = Statistics(ScopeFilter.month(day),cats,rows)
+        assertEquals("250.00",february.trend.last().second!!.display("CNY"))
+        assertEquals(25000,february.details("expense",1,null).size)
+    }
 }

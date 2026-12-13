@@ -46,6 +46,9 @@ class StatisticsUiTest {
         tag("choose_period").assertTextEquals("2025年2月")
         tag("sum_支出").assertTextEquals("0.00")
         shot("S11")
+        scroll("ring")
+        shot("S14")
+        tag("stats").performScrollToIndex(0)
         click("select_年度")
         shot("S02")
         click("select_自定义")
@@ -97,6 +100,17 @@ class StatisticsUiTest {
         tag("ring").performTouchInput { click(percentOffset(.93f,.5f)) }
         ready()
         shot("S05")
+        scroll("rank_1")
+        click("rank_1")
+        rule.onNodeWithText("＜").performClick()
+        ready()
+        tag("choose_period").assertTextEquals("2025年")
+        rule.onNodeWithText("总支出  0.00").assertExists()
+        click("all_bills")
+        rule.waitUntil(10000) { rule.onAllNodesWithText("暂无符合条件的账单").fetchSemanticsNodes().isNotEmpty() }
+        click("stat_back")
+        click("stat_back")
+        tag("choose_period").assertTextEquals("2026年")
         scroll("rank_3")
         click("rank_3")
         rule.waitUntil(10000) { rule.onAllNodesWithTag("bar_12").fetchSemanticsNodes().isNotEmpty() }

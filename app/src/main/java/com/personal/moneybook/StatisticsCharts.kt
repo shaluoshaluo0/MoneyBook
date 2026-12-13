@@ -101,7 +101,8 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
     val first = single ?: readable(0xFF129B78)
     val second = readable(0xFFE86453)
     val max = data.maxOf { maxOf(it.first, it.second ?: BigDecimal.ZERO) }
-    val step = max.max(BigDecimal.ONE).divide(4.toBigDecimal(), 0, RoundingMode.CEILING)
+    val step = if (max.signum() == 0) BigDecimal.TEN.pow(MoneyAmount.scale(code))
+        else max.divide(4.toBigDecimal(), 0, RoundingMode.CEILING)
     val ceiling = step * 4.toBigDecimal()
     var selected by remember(data) { mutableStateOf<Bar?>(null) }
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)

@@ -155,7 +155,16 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         val leafId = leaf
         if (parentId != null) {
             val parentRank = ranks.find { it.category.id == parentId } ?: return@Scaffold
-            val children = remember(stats,kind,parentId) { stats.ranks(kind,parentId) }
+            val children = remember(stats,kind,parentId,leafId) {
+                val list = stats.ranks(kind,parentId)
+                val parentCategory = parentRank.category
+                val direct = parentCategory.copy(name = "未细分",
+                    colorArgb = parentCategory.colorArgb.takeIf { it in palette } ?: palette[defaults(name = parentCategory.name).second],
+                    icon = resolvedGlyph(parentCategory.icon,parentCategory.name).key)
+                if (leafId == parentId && list.none { it.category.id == parentId }) {
+                    list + Rank(direct,java.math.BigDecimal.ZERO)
+                } else list.map { if (it.category.id == parentId) it.copy(category = direct) else it }
+            }
             val child = children.find { it.category.id == leafId }
             val name = parentRank.category.name
             val accountName = state.accounts.find { it.id == account }?.name ?: "全部账户"
@@ -229,7 +238,10 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
                     trendList.requestScrollToItem(0)
                 }
                 LazyColumn(modifier,childList,insets,verticalArrangement = spacing) {
-                    item { Text(context,style = MaterialTheme.typography.bodySmall) }
+                    item {
+                        if (mode == PeriodMode.YEAR) PeriodControl(filter) { year = it.start }
+                        Text(context,style = MaterialTheme.typography.bodySmall)
+                    }
                     item { Distribution(children,"总$label",currency,open) }
                     item {
                         OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("parent_bills")) { Text("查看分类账单") }
