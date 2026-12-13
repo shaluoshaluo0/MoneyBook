@@ -107,9 +107,9 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, exit: () ->
         PeriodMode.CUSTOM -> ScopeFilter(mode,start,end)
     }
     val filter = date.copy(currency = currency, account = account)
-    val report by produceState<Statistics?>(null, filter, state) {
-        value = null
-        value = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
+    var report by remember(filter, state) { mutableStateOf<Statistics?>(null) }
+    LaunchedEffect(filter, state) {
+        report = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
     }
     val label = if (kind == TransactionKind.EXPENSE) "支出" else "收入"
     val rootList = rememberLazyListState()
