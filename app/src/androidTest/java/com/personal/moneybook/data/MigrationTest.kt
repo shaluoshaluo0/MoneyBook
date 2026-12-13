@@ -84,6 +84,8 @@ class MigrationTest {
 
     @Test fun currentUpgradeRetainsDateOnly() = verify(2)
 
+    @Test fun versionThreePreservesTimeAndIsolatesUnmappedRecords() = verify(3)
+
     private fun verify(version: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "migration-1-2-${System.nanoTime()}.db"
@@ -115,7 +117,12 @@ class MigrationTest {
                     db.execSQL("INSERT INTO accounts VALUES(2,1,'现金','CNY',10000,0)")
                     db.execSQL("INSERT INTO categories VALUES(3,'旧分类','expense',NULL,'category',0,0,0)")
                     db.execSQL("INSERT INTO transactions VALUES(4,1,'expense',125,'CNY',2,NULL,3,20000,'测试')")
-                    if (version == 2) db.execSQL("CREATE INDEX index_categories_isActive ON categories(isActive)")
+                    if (version >= 2) db.execSQL("CREATE INDEX index_categories_isActive ON categories(isActive)")
+                    if (version == 3) {
+                        db.execSQL("ALTER TABLE transactions ADD COLUMN secondOfDay INTEGER")
+                        db.execSQL("UPDATE transactions SET secondOfDay = 86399 WHERE id = 4")
+                        db.execSQL("INSERT INTO transactions VALUES(5,1,'legacy',500,'CNY',2,7,NULL,20000,'旧记录',123)")
+                    }
                     db.version = version
                     db.setTransactionSuccessful()
                 } finally {
@@ -134,7 +141,18 @@ class MigrationTest {
                         val row = repository.observeTransactions(ledgerId).first().single()
                         assertEquals(4L, row.id)
                         assertEquals(20000L, row.occurredAtEpochDay)
-                        assertEquals(null, row.secondOfDay)
+                        assertEquals(if (version == 3) 86399 else null, row.secondOfDay)
+                        val sql = db.openHelper.readableDatabase
+                        sql.query("SELECT * FROM transactions LIMIT 0").use {
+                            assertEquals(-1,it.getColumnIndex("toAccountId"))
+                        }
+                        if (version == 3) sql.query("SELECT payload FROM legacy_v3 WHERE id=5").use {
+                            assertTrue(it.moveToFirst())
+                            val payload = org.json.JSONObject(it.getString(0))
+                            assertEquals("旧记录",payload.getString("note"))
+                            assertEquals(7L,payload.getLong("toAccountId"))
+                            assertEquals(123,payload.getInt("secondOfDay"))
+                        }
                         assertEquals(4, db.openHelper.readableDatabase.version)
                         assertEquals("旧分类", row.categoryName)
                         assertEquals(3L, row.categoryId)

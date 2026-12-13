@@ -297,9 +297,11 @@ internal fun captureWindow(name: String) {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             // 下拉菜单有独立窗口，Espresso 默认根匹配会等待被遮挡的 Activity 获取焦点。
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val window = android.view.inspector.WindowInspector.getGlobalWindowViews()
-                    .last { it.isShown && it.width > 0 && it.height > 0 &&
+                val windows = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .filter { it.isShown && it.width > 0 && it.height > 0 &&
                         (name != "R16" || it.javaClass.simpleName.contains("Popup")) }
+                // 自动计算器弹出时分别记录 Activity 和对话框，均为原始窗口。
+                val window = if (name == "B00") windows.first() else windows.last()
                 val image = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
                 window.draw(Canvas(image))
                 File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }

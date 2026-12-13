@@ -160,6 +160,7 @@ class ManagementUiTest {
         tag("calculator_dialog").assertIsDisplayed()
         tag("kind_expense").assertIsSelected()
         rule.waitForIdle()
+        captureWindow("B00")
         captureWindow("B02")
         tag("calculator_key_5").performClick()
         tag("calculator_done").performClick()
@@ -183,6 +184,15 @@ class ManagementUiTest {
         checkKinds()
         tag("kind_income").assertIsSelected()
         captureWindow("B04")
+        tag("source").performClick()
+        rule.onNodeWithText("支付宝（CNY）").performClick()
+        tag("transaction_save").performClick()
+        waitFor { it.transactions.any { row -> row.id == 2L && row.accountId == 2L } &&
+            it.accounts.map { account -> account.balanceMinor } == listOf(119000L,500L) }
+        tag("entries").performScrollToNode(hasTestTag("edit_2"))
+        tag("edit_2").performClick()
+        tag("source").performClick()
+        rule.onNodeWithText("微信（CNY）").performClick()
         tag("kind_expense").performClick()
         tag("category_1").performClick()
         tag("transaction_save").performClick()

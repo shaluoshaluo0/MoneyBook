@@ -25,7 +25,11 @@ data class TransactionEntity(
     val occurredAtEpochDay: Long,
     val note: String = "",
     val secondOfDay: Int? = null
-)
+) {
+    init {
+        require(kind == TransactionKind.INCOME || kind == TransactionKind.EXPENSE) { "账单类型无效" }
+    }
+}
 
 object TransactionKind {
     const val INCOME = "income"

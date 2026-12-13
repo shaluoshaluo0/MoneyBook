@@ -146,12 +146,8 @@ internal fun TransactionListItem(
     row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?
 ) {
     val title = listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
-    val account = row.accountName
-    val sign = when (row.kind) {
-        TransactionKind.INCOME -> "+"
-        TransactionKind.EXPENSE -> "−"
-        else -> ""
-    }
+    val income = row.kind == TransactionKind.INCOME
+    val sign = if (income) "+" else "−"
     val amount = sign + MoneyAmount.format(row.amountMinor, row.currencyCode)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
         val measure = rememberTextMeasurer()
@@ -169,7 +165,7 @@ internal fun TransactionListItem(
                 Column(Modifier.weight(1f)) {
                     Text(title, Modifier.testTag("title_${row.id}"), style = MaterialTheme.typography.bodyLarge,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(account, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
+                    Text(row.accountName, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
                 }
@@ -179,11 +175,7 @@ internal fun TransactionListItem(
             val amountWidth = with(androidx.compose.ui.platform.LocalDensity.current) { (width(size) + 6).toDp() }
             Text(amount, Modifier.width(amountWidth).testTag("amount_${row.id}"),
                 style = style.copy(fontSize = size.sp, lineHeight = (size + 8).sp), maxLines = 1,
-                color = when (row.kind) {
-                    TransactionKind.INCOME -> MaterialTheme.colorScheme.primary
-                    TransactionKind.EXPENSE -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurface
-                })
+                color = if (income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             if (onEdit != null) IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
             if (onDelete != null) IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
         }
