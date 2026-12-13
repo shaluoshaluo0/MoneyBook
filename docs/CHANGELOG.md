@@ -112,3 +112,7 @@ R1 [#39](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49045707874) JV
 ## 第一阶段
 
 - 建立 Android 工程、五页导航、数据库与自动构建。真机导航验收通过。
+
+## 5.3 CSV 基础层（待验证）
+
+新增模板生成、严格解码、引号和换行处理、歧义及 Excel 日期解析、金额检查及 JVM 测试。尚未运行，未接入界面。
