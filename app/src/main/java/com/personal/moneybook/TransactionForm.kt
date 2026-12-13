@@ -134,7 +134,7 @@ internal fun TransactionForm(
                 Button({
                     try {
                         val id = account?.id ?: error("请先在账户管理添加账户")
-                        require(transfer || category != null) { "请选择分类" }
+                        require(transfer || selected != null) { "请选择分类" }
                         onSave(TransactionDraft(editing?.id, kind, MoneyAmount.parseMinor(amount, currency), id,
                             if (transfer) target else null, if (transfer) null else category, date, note, seconds))
                     } catch (_: ArithmeticException) {
@@ -221,7 +221,7 @@ private fun CategoryGrid(
 ) {
     val groups = remember(categories) { categories.filter { it.isActive }.groupBy { it.parentId } }
     val rows = remember(groups) { groups[null].orEmpty().chunked(4) }
-    var expanded by rememberSaveable { mutableStateOf(current?.parentId) }
+    var expanded by rememberSaveable { mutableStateOf(current?.parentId ?: current?.id?.takeIf { !groups[it].isNullOrEmpty() }) }
     val scroll = rememberLazyListState()
     var reveal by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(reveal) {
@@ -237,13 +237,10 @@ private fun CategoryGrid(
         rows.forEachIndexed { index, line ->
             item(key = "row_${line.first().id}") {
                 CategoryLine(line, false, expanded, current?.id) { id ->
-                    if (groups[id].isNullOrEmpty()) {
-                        expanded = null
-                        choose(id)
-                    } else {
-                        expanded = if (expanded == id) null else id
-                        if (expanded != null) reveal = index
-                    }
+                    val collapse = expanded == id && current?.id == id
+                    expanded = id.takeUnless { collapse || groups[it].isNullOrEmpty() }
+                    reveal = if (expanded != null) index else null
+                    choose(id)
                 }
             }
             if (line.any { it.id == expanded }) {

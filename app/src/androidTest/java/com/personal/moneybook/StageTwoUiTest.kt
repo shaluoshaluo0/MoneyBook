@@ -150,6 +150,65 @@ class StageTwoUiTest {
         tag("transaction_save").assertIsDisplayed()
     }
 
+    @Test fun selectParentChildAndRestoreEdit() {
+        var saved: TransactionDraft? = null
+        var editing by mutableStateOf<TransactionRow?>(null)
+        val incomeChild = CategoryEntity(202, "基本工资", "income", 201)
+        val data = state.copy(categories = state.categories + incomeChild)
+        rule.setContent {
+            MaterialTheme {
+                key(editing) {
+                    TransactionForm(data, { today }, editing, Modifier, false, {}, { saved = it })
+                }
+            }
+        }
+        fun save(id: Long) {
+            tag("category_$id").assertIsSelected()
+            tag("transaction_save").performClick()
+            rule.runOnIdle {
+                assertEquals(id, saved?.categoryId)
+                assertEquals(editing?.id, saved?.id)
+                saved = null
+            }
+        }
+        tag("calculator_key_5").performClick()
+        tag("calculator_done").performClick()
+        tag("transaction_save").performClick()
+        rule.onNodeWithText("请选择分类").assertIsDisplayed()
+        rule.runOnIdle { assertNull(saved) }
+        tag("category_1").performClick()
+        tag("category_path").assertTextEquals("分类：餐饮")
+        tag("category_101").assertIsDisplayed().assertIsNotSelected()
+        shot("R06")
+        save(1)
+        tag("category_101").performClick()
+        tag("category_1").assertIsNotSelected()
+        tag("category_path").assertTextEquals("分类：餐饮 › 三餐")
+        shot("R07")
+        save(101)
+        tag("category_1").performClick()
+        tag("category_101").assertIsNotSelected()
+        save(1)
+        tag("category_101").performClick()
+        tag("category_3").performClick()
+        tag("category_101").assertDoesNotExist()
+        tag("category_path").assertTextEquals("分类：购物")
+        save(3)
+        tag("kind_income").performClick()
+        tag("category_201").performClick()
+        save(201)
+        tag("category_202").performClick()
+        save(202)
+        rule.runOnIdle { editing = state.transactions.single() }
+        tag("category_101").assertIsSelected()
+        tag("category_1").performClick()
+        save(1)
+        rule.runOnIdle { editing = state.transactions.single().copy(categoryId = 1, categoryName = "餐饮") }
+        tag("category_1").assertIsSelected()
+        tag("category_101").performClick()
+        save(101)
+    }
+
     @Test fun iconsPreviewCancelResetSave() {
         var saved: Pair<String, Long>? = null
         var showing by mutableStateOf(true)

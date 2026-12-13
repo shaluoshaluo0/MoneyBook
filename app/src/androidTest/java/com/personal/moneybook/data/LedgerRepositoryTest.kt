@@ -171,7 +171,7 @@ class LedgerRepositoryTest {
         assertEquals("午餐", repository.observeTransactions(ledgerId).first().single().categoryName)
     }
 
-    @Test fun parentHistoryAndNewLeafRules() = runBlocking {
+    @Test fun parentAndChildAreBothValidForNewAndEditedRows() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 1000)
         val account = repository.observeBalances(ledgerId).first().single()
         val parent = repository.observeCategories().first().first { it.kind == "expense" }
@@ -180,7 +180,14 @@ class LedgerRepositoryTest {
         val id = repository.saveTransaction(ledgerId, draft)
         repository.saveCategory(null, "早饭", parent.kind, parent.id, "egg", 0xFF2563EB)
         val child = repository.observeCategories().first().single { it.parentId == parent.id }
-        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.saveTransaction(ledgerId, draft) } }
+        val direct = repository.saveTransaction(ledgerId, draft)
+        assertEquals(parent.id, database.transactionDao().getById(direct)?.categoryId)
+        repository.saveTransaction(ledgerId, draft.copy(id = direct, categoryId = child.id))
+        assertEquals(child.id, database.transactionDao().getById(direct)?.categoryId)
+        repository.saveTransaction(ledgerId, draft.copy(id = direct))
+        assertEquals(parent.id, database.transactionDao().getById(direct)?.categoryId)
+        assertEquals(2, repository.observeTransactions(ledgerId).first().size)
+        repository.deleteTransaction(direct)
         repository.saveTransaction(ledgerId, draft.copy(id = id, note = "保留"))
         repository.saveTransaction(ledgerId, draft.copy(categoryId = child.id, secondOfDay = 86399))
         repository.saveCategory(child.id, "早餐", parent.kind, parent.id, "coffee", 0xFF6750A4)

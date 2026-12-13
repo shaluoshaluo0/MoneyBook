@@ -124,9 +124,6 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         val categoryId = if (draft.kind == TransactionKind.INCOME || draft.kind == TransactionKind.EXPENSE) {
             val categoryId = draft.categoryId ?: error("请选择分类")
             val category = categories.getById(categoryId) ?: error("分类不存在")
-            if (category.parentId == null && previous?.categoryId != category.id) {
-                require(categories.getAll().none { it.parentId == category.id && it.isActive }) { "请选择二级分类" }
-            }
             val parentActive = category.parentId?.let { categories.getById(it)?.isActive == true } ?: true
             require(category.kind == draft.kind && ((category.isActive && parentActive) || previous?.categoryId == category.id)) { "所选分类不可用" }
             category.id
