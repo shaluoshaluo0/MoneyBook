@@ -1,5 +1,11 @@
 # MoneyBook 交接（2026-12-13）
 
+## 第五阶段 test.15 目录诊断版，BUG-02 未解决
+
+[对照测试说明与验证边界](TEST15.md) · [下载已验签 APK 压缩包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49115233189/artifacts/16676447592)
+
+源码 b6db3c7，公开签名 60a5886。test.14 的三次快速成功回调无法追溯到具体系统请求码。test.15 逐次隔离请求，记录实际启动与返回，用户确认后再授权。调试入口在我的 → 数据管理 → 目录选择对照测试。JVM 24 项、仪器 52 项通过，Lint 0 错误、41 警告。API 35 模拟器独立 A/B 等待与取消、换目录、重启写入及固定签名覆盖和全新安装通过。未复现无操作成功返回，等待 Galaxy S24+ 复测，不进入第六阶段。
+
 ## 第五阶段第二轮 test.14 待 Galaxy S24+ 复测
 
 [测试报告和本机诊断步骤](TEST14.md) · [已验签安装包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49112191435/artifacts/16674953582) · [构建和测试](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49105412208) · [系统选择器实测](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49105412203) · [覆盖及全新安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49112191435)
