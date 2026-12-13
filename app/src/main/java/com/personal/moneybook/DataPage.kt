@@ -75,8 +75,11 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
         else key(page) {
             Column(Modifier.fillMaxSize().testTag("data_scroll").verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (page) {
-                    "数据管理" -> for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
-                        OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }
+                    "数据管理" -> {
+                        for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
+                            OutlinedButton({ page = item },Modifier.fillMaxWidth()) { Text(item) }
+                        }
+                        DirectoryProbeEntry()
                     }
                     "CSV 账单导入" -> {
                     for (short in listOf(false,true)) {

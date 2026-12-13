@@ -57,15 +57,22 @@ def open_settings():
     click("自动备份设置", True)
 
 
+def idle_picker():
+    time.sleep(5)
+    assert any("documentsui" in n.get("package","").lower() for n in nodes()), "无操作等待后系统选择器已消失"
+    print("系统选择器等待 5 秒未自行返回", flush=True)
+
+
 def choose(letter):
     click("选择备份目录" if letter == "A" else "更换备份目录")
-    time.sleep(1)
+    idle_picker()
     if letter == "A" or find(nodes(), "AAAMB14B") is None:
         click("AAAMB14A", True)
     if letter == "B":
         click("AAAMB14B", True)
     click("Use this folder|使用此文件夹|.*:id/action_menu_select|.*:id/button_select")
     click("Allow|允许|android:id/button1")
+    click("确认使用")
     click("确定")
     click("保存设置", True)
     click("确定")
@@ -136,3 +143,22 @@ open_settings()
 backup()
 assert len(archives("B")) == 3 and b < archives("B") and a == archives("A")
 print("模拟器重启后持久授权有效，实际写入 B 并保留 A")
+
+click("‹ 返回")
+click("目录选择对照测试", True)
+for mode in ("A", "B"):
+    click("方案 "+mode+" · .*", True)
+    idle_picker()
+    for _ in range(8):
+        if any(PACKAGE == n.get("package") and "目录选择对照测试" == n.get("text") for n in nodes()):
+            break
+        shell("input", "keyevent", "BACK")
+    items = nodes()
+    assert any("方案 "+mode+" · RESULT_CANCELED (0)" in n.get("text","") for n in items)
+    click("清空对照记录")
+    print("独立方案 "+mode+" 等待及取消回调通过", flush=True)
+click("返回数据管理")
+click("自动备份设置", True)
+backup()
+assert len(archives("B")) == 4 and a == archives("A")
+print("对照测试后仍写入 B")

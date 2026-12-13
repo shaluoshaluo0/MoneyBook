@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.YearMonth
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -60,7 +59,7 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
 
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : DirectoryHost() {
     // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
     override fun attachBaseContext(newBase: Context) {
         val config = Configuration(newBase.resources.configuration)

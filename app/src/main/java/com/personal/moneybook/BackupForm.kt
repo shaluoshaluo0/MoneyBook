@@ -86,18 +86,37 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         waiting = true
         safety.launch(context.outputName(kind))
     }
-    var picking by rememberSaveable { mutableStateOf(false) }
+    val host = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<DirectoryHost>().firstOrNull()
+    }
     var diagnostics by remember { mutableStateOf(false) }
-    val directory = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        picking = false
-        task {
-            val candidate = service.receiveDirectory(result)
-            if (candidate == null) "已取消选择，原设置未更改。"
-            else {
-                withContext(Dispatchers.Main) { tree = candidate }
-                "目录已验证，保存设置后生效"
+    var pendingDirectory by remember { mutableStateOf<androidx.activity.result.ActivityResult?>(null) }
+    pendingDirectory?.let { result ->
+        val uri = result.data?.data
+        var location by remember(result) { mutableStateOf("正在读取目录名称…") }
+        LaunchedEffect(result) {
+            location = withContext(Dispatchers.IO) {
+                context.savedFile(treeRoot(requireNotNull(uri)),true).location
             }
         }
+        AlertDialog(onDismissRequest = { pendingDirectory = null },
+            title = { Text("确认备份目录") },
+            text = { Text("系统返回的目录：\n"+location+
+                "\n\n如果没有主动选择，请取消。确认后仍需保存设置。",Modifier.verticalScroll(rememberScrollState())) },
+            dismissButton = { TextButton({
+                service.trace("用户拒绝系统返回的目录",uri)
+                pendingDirectory = null
+            }) { Text("取消") } },
+            confirmButton = { TextButton({
+                pendingDirectory = null
+                task {
+                    service.trace("用户确认系统返回的目录",uri)
+                    val candidate = requireNotNull(service.receiveDirectory(result))
+                    withContext(Dispatchers.Main) { tree = candidate }
+                    "目录已验证，保存设置后生效"
+                }
+            }) { Text("确认使用") } })
     }
     if (busy) { LinearProgressIndicator(); return }
     Text("完整备份为未加密 ZIP，请妥善保管。")
@@ -113,18 +132,20 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             val saved = service.local.getString("tree",null)
             if (saved != tree) Text("新目录尚未保存，自动备份仍使用原设置。")
             OutlinedButton({
-                if (!picking) {
-                    picking = true
-                    service.trace("启动目录选择，初始 URI 为空，已保存目录",saved?.let(Uri::parse))
-                    try {
-                        directory.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
-                    } catch (e: Exception) {
-                        picking = false
-                        service.trace("启动失败 "+e.javaClass.simpleName)
-                        info = "无法打开系统目录选择器，请检查系统文件管理器是否可用。"
+                host?.chooseDirectory("备份",ActivityResultContracts.StartActivityForResult(),
+                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),service::trace) { result ->
+                    val uri = result?.data?.data
+                    when {
+                        result == null -> info = "无法启动选择器或返回结果不匹配，请重试。"
+                        result.resultCode == android.app.Activity.RESULT_CANCELED -> info = "已取消选择，原设置未更改。"
+                        result.resultCode != android.app.Activity.RESULT_OK || uri == null ||
+                            !android.provider.DocumentsContract.isTreeUri(uri) -> info = "系统未返回有效目录，原设置未更改。"
+                        else -> pendingDirectory = result
                     }
                 }
-            },enabled = !picking) { Text(if (saved == null) "选择备份目录" else "更换备份目录") }
+            },enabled = host != null && !host.selecting && pendingDirectory == null) {
+                Text(if (saved == null) "选择备份目录" else "更换备份目录")
+            }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0
             Button({
