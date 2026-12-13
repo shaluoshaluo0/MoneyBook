@@ -42,6 +42,42 @@ class StageTwoUiTest {
         captureWindow(name)
     }
 
+    @Test fun calculatorBoundsAndKeysStayFixed() {
+        rule.setContent { MaterialTheme { TransactionForm(state, { today }, null, Modifier, false, {}, {}) } }
+        val keys = listOf("dialog", "expression", "preview", "backspace", "clear", "equals", "cancel", "done") +
+            ("789÷456×123−.0+".map { "key_$it" } + "key_00")
+        fun bounds() = keys.associateWith { tag("calculator_$it").fetchSemanticsNode().boundsInWindow }
+        val initial = bounds()
+        fun verify(value: String, name: String? = null) {
+            tag("calculator_expression").assertTextEquals(value)
+            assertEquals(initial, bounds())
+            if (name != null) shot(name)
+        }
+        verify("0", "R01")
+        tag("calculator_key_1").performClick()
+        verify("1", "R02")
+        tag("calculator_key_×").performClick()
+        verify("1×", "R03")
+        tag("calculator_done").assertIsNotEnabled()
+        tag("calculator_key_5").performClick()
+        tag("calculator_preview").assertTextEquals("= 5.00")
+        verify("1×5", "R04")
+        tag("calculator_equals").performClick()
+        verify("5.00", "R05")
+        tag("calculator_done").performClick()
+        tag("transaction_amount").assertTextContains("5.00").performClick()
+        tag("calculator_backspace").performClick()
+        verify("5.0")
+        tag("calculator_clear").performClick()
+        verify("0")
+        repeat(12) { tag("calculator_key_00").performClick() }
+        verify("00".repeat(12))
+        val scroll = tag("calculator_expression").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+        assertTrue(scroll.maxValue() > 0f)
+        assertEquals(scroll.maxValue(), scroll.value(), 0f)
+    }
+
     @Test fun monthNavigationAndBalance() {
         rule.setContent {
             var month by remember { mutableStateOf<YearMonth?>(YearMonth.now()) }

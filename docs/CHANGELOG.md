@@ -1,5 +1,9 @@
 # 更新记录
 
+## test.9 R1（2026-12-13）
+
+算式和预览各固定为一行，保留错误提示与原键位。增加横向滚动、弹窗及全部键位边界一致性断言，待本次推送的云端测试。
+
 ## 第二阶段 test.8（2026-12-13，待真机验收）
 
 已交付 [0.1.0-test.8 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49033380868/artifacts/16642140883)。[CI #38](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49032831992) 源码 3400a6e，JVM 11/11，API 35 KVM 26/26，Lint 0 错误 39 警告。覆盖 #4 实测原包 6→7→8 账务与图标保留。test.7 在补充回归中出现重复提交问题，已修复并由 test.8 取代。仅使用 test.8，不卸载、不清除数据。

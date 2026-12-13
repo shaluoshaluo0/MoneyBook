@@ -12,6 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -228,14 +232,24 @@ internal fun CalculatorDialog(initial: String, currency: String, onCancel: () ->
     val result: String? = calculation.getOrNull()
     val keys = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "00", "+")
     AlertDialog(
+        modifier = Modifier.testTag("calculator_dialog"),
         onDismissRequest = onCancel,
         title = {
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                Text(expression.ifBlank { "0" }, Modifier.testTag("calculator_expression"), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                if (result != null) Text("= $result", color = MaterialTheme.colorScheme.primary)
-                else if (expression.isNotEmpty() && expression.last() !in "+-*/") {
-                    Text(calculation.exceptionOrNull()?.message ?: "金额无效", color = MaterialTheme.colorScheme.error)
+                val scroll = rememberScrollState()
+                LaunchedEffect(expression) { scroll.scrollTo(Int.MAX_VALUE) }
+                val lineHeight = with(LocalDensity.current) { 36.sp.toDp() }
+                Text(expression.ifBlank { "0" }.replace('*', '×').replace('/', '÷'),
+                    Modifier.fillMaxWidth().height(lineHeight).testTag("calculator_expression").horizontalScroll(scroll),
+                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                val preview = when {
+                    result != null -> "= $result"
+                    expression.isEmpty() || expression.last() in "+-*/" -> ""
+                    else -> calculation.exceptionOrNull()?.message ?: "金额无效"
                 }
+                Text(preview, Modifier.fillMaxWidth().height(lineHeight).testTag("calculator_preview")
+                    .horizontalScroll(rememberScrollState()), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                    color = if (result == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
         text = {
@@ -261,7 +275,7 @@ internal fun CalculatorDialog(initial: String, currency: String, onCancel: () ->
             }
         },
         confirmButton = {
-            Button(onClick = { result?.let(onComplete) }, enabled = result != null) { Text("完成") }
+            Button(modifier = Modifier.testTag("calculator_done"), onClick = { result?.let(onComplete) }, enabled = result != null) { Text("完成") }
         },
         dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.testTag("calculator_cancel")) { Text("取消") } }
     )
