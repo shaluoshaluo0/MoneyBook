@@ -71,13 +71,14 @@ internal fun CategoryIcon(category: CategoryEntity?) {
 @Composable
 internal fun CategoryDialog(
     category: CategoryEntity?, categories: List<CategoryEntity>, initialKind: String,
-    onDismiss: () -> Unit, onSave: suspend (String, String, Long?, String, Long) -> Unit
+    onDismiss: () -> Unit, linkedRows: Int = 0, onSave: suspend (String, String, Long?, String, Long) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(category?.name.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(category?.kind ?: initialKind) }
     var parentId by rememberSaveable { mutableStateOf(category?.parentId) }
     var key by rememberSaveable { mutableStateOf(category?.icon?.takeIf { it in byKey }) }
     var color by rememberSaveable { mutableStateOf(category?.colorArgb?.takeIf { it in palette }) }
+    var reset by rememberSaveable { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf("全部") }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -86,12 +87,24 @@ internal fun CategoryDialog(
     val argb = color ?: palette[defaults(name).second]
     val tint = readable(argb)
     val options = remember(group) { glyphs.filter { group == "全部" || it.group == group } }
+    var confirmMove by remember(parentId, linkedRows) { mutableStateOf(false) }
+    fun save() {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                val savedIcon = key ?: category?.icon?.takeUnless { reset } ?: glyph.key
+                val savedColor = color ?: category?.colorArgb?.takeUnless { reset } ?: argb
+                onSave(name, kind, parentId, savedIcon, savedColor)
+            } catch (e: Exception) { error = e.message ?: "保存失败"; saving = false }
+        }
+    }
     Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onDismiss, enabled = !saving) { Icon(Icons.Default.ArrowBack, "返回") }
-                    Text(if (category == null) "添加分类" else "编辑分类", style = MaterialTheme.typography.titleLarge)
+                    Text(if (category == null) "添加分类" else if (category.parentId != null) "编辑二级分类" else "编辑分类", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.weight(1f))
                     Icon(painterResource(glyph.drawable), "预览，${glyph.label}", Modifier.size(36.dp).testTag("preview"), tint)
                 }
@@ -105,10 +118,13 @@ internal fun CategoryDialog(
                                 FilterChip(kind == CategoryKind.EXPENSE, { kind = CategoryKind.EXPENSE; parentId = null }, { Text("支出") })
                                 FilterChip(kind == CategoryKind.INCOME, { kind = CategoryKind.INCOME; parentId = null }, { Text("收入") })
                             }
-                            if (category?.parentId == null && (category == null || categories.none { it.parentId == category.id })) {
-                                val parents = categories.filter { it.kind == kind && it.parentId == null && it.isActive && it.id != category?.id }
-                                DropdownChoice("上级分类", listOf(0L to "一级分类") + parents.map { it.id to it.name },
-                                    parentId ?: 0L, { parentId = it.takeIf { value -> value != 0L } })
+                            if (category == null || categories.none { it.parentId == category.id }) {
+                                val parents = categories.filter { it.kind == kind && it.parentId == null && it.id != category?.id }
+                                    .map { it.id to it.name }
+                                val choices = if (category?.parentId != null) parents else listOf(0L to "一级分类") + parents
+                                DropdownChoice("所属一级分类", choices, parentId ?: 0L) {
+                                    parentId = it.takeIf { value -> value != 0L }
+                                }
                             }
                             Text("图标颜色", Modifier.padding(top = 8.dp))
                             palette.indices.chunked(count).forEach { line ->
@@ -153,22 +169,21 @@ internal fun CategoryDialog(
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                TextButton({ key = null; color = null; group = "全部" }, Modifier.align(Alignment.CenterHorizontally).testTag("reset_icon")) {
+                TextButton({ reset = true; key = null; color = null; group = "全部" }, Modifier.align(Alignment.CenterHorizontally).testTag("reset_icon")) {
                     Text("恢复默认图标和颜色")
                 }
                 Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onDismiss, Modifier.weight(1f).testTag("icon_cancel"), enabled = !saving) { Text("取消") }
                     Button({
-                        if (!saving) {
-                            saving = true
-                            scope.launch {
-                                try { onSave(name, kind, parentId, glyph.key, argb) }
-                                catch (e: Exception) { error = e.message ?: "保存失败"; saving = false }
-                            }
-                        }
+                        if (category != null && parentId != category.parentId && linkedRows > 0) confirmMove = true
+                        else save()
                     }, Modifier.weight(1f).testTag("icon_save"), enabled = !saving) { Text("保存") }
                 }
             }
         }
     }
+    if (confirmMove) AlertDialog(onDismissRequest = { confirmMove = false }, title = { Text("确认移动分类") },
+        text = { Text("移动后，关联的 $linkedRows 笔历史账单将同时改变一级分类归属。") },
+        confirmButton = { TextButton({ confirmMove = false; save() }, Modifier.testTag("confirm_move")) { Text("确认移动") } },
+        dismissButton = { TextButton({ confirmMove = false }) { Text("取消") } })
 }

@@ -28,7 +28,7 @@ import org.junit.Test
 class StageTwoUiTest {
     @get:Rule val rule = createComposeRule()
     private val today = LocalDate.now()
-    private val cash = AccountBalance(1, 1, "现金", "CNY", 10000, 8000, false)
+    private val cash = AccountBalance(1, 1, "现金", "CNY", 10000, 8000)
     private val categories = (1L..64L).map {
         CategoryEntity(it, listOf("餐饮","交通","购物","居家","医疗","娱乐","其他支出").getOrNull(it.toInt()-1) ?: "分类$it", "expense")
     } + (101L..180L).map { CategoryEntity(it, if (it == 101L) "三餐" else "子项$it", "expense", 1) } +

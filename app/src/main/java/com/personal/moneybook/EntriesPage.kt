@@ -68,7 +68,7 @@ internal fun EntriesPage(
                                     }
                                 }
                             }
-                            if (state.accounts.any { !it.isArchived }) {
+                            if (state.accounts.isNotEmpty()) {
                                 HorizontalDivider(Modifier.padding(top = 12.dp))
                                 Row(Modifier.fillMaxWidth().clickable(onClick = toggle).heightIn(min = 48.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -76,7 +76,7 @@ internal fun EntriesPage(
                                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                         if (expanded) "收起余额" else "展开余额")
                                 }
-                                if (expanded) state.accounts.filterNot { it.isArchived }.forEach {
+                                if (expanded) state.accounts.forEach {
                                     Row {
                                         Text(it.name, Modifier.weight(1f))
                                         Text("${it.currencyCode} ${MoneyAmount.format(it.balanceMinor, it.currencyCode)}", Modifier.testTag("balance_${it.id}"))
@@ -89,7 +89,7 @@ internal fun EntriesPage(
                     if (state.loading) CircularProgressIndicator()
                     else if (rows.isEmpty()) Column(Modifier.padding(horizontal = 24.dp)) {
                         Text("还没有账单", style = MaterialTheme.typography.titleLarge)
-                        Text(if (state.accounts.none { !it.isArchived }) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入、支出或转账。")
+                        Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入、支出或转账。")
                     }
                 }
                 groups.forEach { (day, bills) ->

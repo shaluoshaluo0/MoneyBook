@@ -49,6 +49,39 @@ class MigrationTest {
         } finally { context.deleteDatabase(name) }
     }
 
+    @Test fun deletionAndMovedChildPersistAcrossReopen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "delete-${System.nanoTime()}.db"
+        try {
+            repeat(3) { pass ->
+                val db = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name).build()
+                try {
+                    runBlocking {
+                        val repo = LedgerRepository(db)
+                        val ledger = repo.initialize()
+                        when (pass) {
+                            0 -> {
+                                repo.saveAccount(null, "现金", "CNY", 0)
+                                repo.deleteAccount(1)
+                                repo.saveCategory(null, "三餐", "expense", 1)
+                                repo.saveCategory(12, "三餐", "expense", 3)
+                                repo.deleteCategory(1)
+                            }
+                            1 -> {
+                                assertEquals(0, repo.observeAccounts(ledger).first().size)
+                                assertEquals(null, db.categoryDao().getById(1))
+                                assertEquals(3L, db.categoryDao().getById(12)?.parentId)
+                                repo.deleteCategory(12)
+                                repo.observeCategories().first().forEach { repo.deleteCategory(it.id) }
+                            }
+                            else -> assertTrue(repo.observeCategories().first().isEmpty())
+                        }
+                    }
+                } finally { db.close() }
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+
     @Test fun currentUpgradeRetainsDateOnly() = verify(2)
 
     private fun verify(version: Int) {

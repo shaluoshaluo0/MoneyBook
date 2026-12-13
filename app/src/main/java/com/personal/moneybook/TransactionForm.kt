@@ -34,9 +34,9 @@ internal fun TransactionForm(
     state: DashboardState, currentDate: () -> LocalDate, editing: TransactionRow?,
     modifier: Modifier, saving: Boolean, onCancel: () -> Unit, onSave: (TransactionDraft) -> Unit
 ) {
-    val accounts = state.accounts.filter { !it.isArchived || it.id == editing?.accountId || it.id == editing?.toAccountId }
+    val accounts = state.accounts
     fun recent(type: String): Long? {
-        val valid = accounts.filterNot { it.isArchived }.map { it.id }.toSet()
+        val valid = accounts.map { it.id }.toSet()
         return state.transactions.asSequence().filter { it.kind == type && it.accountId in valid }
             .maxByOrNull { it.id }?.accountId ?: valid.firstOrNull()
     }
@@ -76,7 +76,7 @@ internal fun TransactionForm(
                             category = editing?.takeIf { it.kind == type }?.categoryId
                             if (editing == null && type != TransactionKind.TRANSFER) source = recent(type)
                             if (type == TransactionKind.TRANSFER && target == null)
-                                target = accounts.firstOrNull { it.id != source && it.currencyCode == currency && !it.isArchived }?.id
+                                target = accounts.firstOrNull { it.id != source && it.currencyCode == currency }?.id
                             error = null
                         }
                     }, { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(title) } },
@@ -187,8 +187,7 @@ private fun AccountChoice(label: String, tag: String, accounts: List<AccountBala
         DropdownMenu(expanded, { expanded = false }) {
             if (accounts.isEmpty()) DropdownMenuItem({ Text("暂无可选账户") }, {}, enabled = false)
             accounts.forEach {
-                DropdownMenuItem({ Text("${it.name}（${it.currencyCode}）") }, { select(it.id); expanded = false },
-                    enabled = !it.isArchived)
+                DropdownMenuItem({ Text("${it.name}（${it.currencyCode}）") }, { select(it.id); expanded = false })
             }
         }
     }
@@ -219,7 +218,7 @@ private fun CategoryGrid(
     categories: List<CategoryEntity>, current: CategoryEntity?, modifier: Modifier,
     header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?, choose: (Long) -> Unit
 ) {
-    val groups = remember(categories) { categories.filter { it.isActive }.groupBy { it.parentId } }
+    val groups = remember(categories) { categories.groupBy { it.parentId } }
     val rows = remember(groups) { groups[null].orEmpty().chunked(4) }
     var expanded by rememberSaveable { mutableStateOf(current?.parentId ?: current?.id?.takeIf { !groups[it].isNullOrEmpty() }) }
     val scroll = rememberLazyListState()

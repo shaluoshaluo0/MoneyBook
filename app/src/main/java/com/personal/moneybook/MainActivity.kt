@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.ArrowBack
@@ -88,7 +89,7 @@ private class MoneyBookViewModelFactory(private val application: android.app.App
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> LocalDate) {
+internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> LocalDate) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -294,14 +295,14 @@ internal fun DropdownChoice(label: String, options: List<Pair<Long, String>>, se
         OutlinedTextField(
             value = selected,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.fillMaxWidth().testTag(label).menuAnchor(MenuAnchorType.PrimaryNotEditable),
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Filled.ExpandMore, null) }
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (options.isEmpty()) DropdownMenuItem(text = { Text("暂无可选项") }, onClick = { expanded = false }, enabled = false)
-            options.forEach { option -> DropdownMenuItem(text = { Text(option.second) }, onClick = { onSelect(option.first); expanded = false }) }
+            options.forEach { option -> DropdownMenuItem(modifier = Modifier.testTag("option_${option.first}"), text = { Text(option.second) }, onClick = { onSelect(option.first); expanded = false }) }
         }
     }
 }
@@ -310,10 +311,11 @@ internal fun DropdownChoice(label: String, options: List<Pair<Long, String>>, se
 private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: MoneyBookViewModel, showMessage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<AccountBalance?>(null) }
+    var deleting by remember { mutableStateOf<AccountBalance?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("账户", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             Button(onClick = { editing = null; showAdd = true }) { Text("添加账户") }
         }
         if (state.accounts.isEmpty()) EmptyState("还没有账户", "账户余额由期初余额和账单自动计算。", { showAdd = true }, Modifier.weight(1f))
@@ -321,18 +323,27 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
             items(state.accounts, key = { it.id }) { account ->
                 ListItem(
                     headlineContent = { Text(account.name) },
-                    supportingContent = { Text("${account.currencyCode} ${MoneyAmount.format(account.balanceMinor, account.currencyCode)} · ${if (account.isArchived) "已停用" else "可用"}") },
+                    leadingContent = { Icon(Icons.Filled.AccountBalanceWallet, null) },
+                    supportingContent = { Text("余额  ${account.currencyCode} ${MoneyAmount.format(account.balanceMinor, account.currencyCode)}") },
                     trailingContent = {
                         Row {
-                            IconButton(onClick = { editing = account; showAdd = true }) { Icon(Icons.Filled.Edit, "编辑账户") }
-                            if (!account.isArchived) TextButton(onClick = {
-                                scope.launch { try { viewModel.archiveAccount(account.id); showMessage("账户已停用，历史账单保留") } catch (e: Exception) { showMessage(e.message ?: "操作失败") } }
-                            }) { Text("停用") }
+                            IconButton({ editing = account; showAdd = true }, Modifier.testTag("edit_account_${account.id}")) {
+                                Icon(Icons.Filled.Edit, "编辑账户")
+                            }
+                            IconButton({ deleting = account }, Modifier.testTag("delete_account_${account.id}")) {
+                                Icon(Icons.Filled.DeleteOutline, "删除账户")
+                            }
                         }
                     }
                 )
                 HorizontalDivider()
             }
+        }
+    }
+    deleting?.let { account ->
+        AccountDeletion(account, state.transactions, { deleting = null }) {
+            viewModel.deleteAccount(account.id)
+            showMessage("账户已删除")
         }
     }
     if (showAdd) AccountDialog(editing, onDismiss = { showAdd = false }, onSave = { name, currency, opening ->
@@ -400,51 +411,61 @@ private fun AccountDialog(account: AccountBalance?, onDismiss: () -> Unit, onSav
 private fun CategoriesPage(state: DashboardState, modifier: Modifier, viewModel: MoneyBookViewModel, showMessage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
+    var deleting by remember { mutableStateOf<CategoryEntity?>(null) }
     var showDialog by remember { mutableStateOf(false) }
     var kindFilter by remember { mutableStateOf(CategoryKind.EXPENSE) }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("分类管理", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            FilterChip(kindFilter == CategoryKind.EXPENSE, { kindFilter = CategoryKind.EXPENSE }, label = { Text("支出") })
+            Spacer(Modifier.width(8.dp))
+            FilterChip(kindFilter == CategoryKind.INCOME, { kindFilter = CategoryKind.INCOME }, label = { Text("收入") })
+            Spacer(Modifier.weight(1f))
             Button(onClick = { editing = null; showDialog = true }) { Text("添加分类") }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(kindFilter == CategoryKind.EXPENSE, { kindFilter = CategoryKind.EXPENSE }, label = { Text("支出") })
-            FilterChip(kindFilter == CategoryKind.INCOME, { kindFilter = CategoryKind.INCOME }, label = { Text("收入") })
-        }
         if (state.categories.none { it.kind == kindFilter }) EmptyState("暂无分类", "新增一级分类后即可记账。", { showDialog = true }, Modifier.weight(1f))
-        else LazyColumn(Modifier.weight(1f)) {
-            items(state.categories.filter { it.kind == kindFilter && it.parentId == null }, key = { it.id }) { category ->
-                CategoryManageRow(category, onEdit = { editing = category; showDialog = true }, onToggle = {
-                    scope.launch { try { viewModel.setCategoryActive(category.id, !category.isActive); showMessage(if (category.isActive) "分类已停用，历史账单引用保留" else "分类已启用") } catch (e: Exception) { showMessage(e.message ?: "操作失败") } }
-                })
-                state.categories.filter { it.parentId == category.id }.forEach { child ->
-                    CategoryManageRow(child, Modifier.padding(start = 28.dp), onEdit = { editing = child; showDialog = true }, onToggle = {
-                        scope.launch { try { viewModel.setCategoryActive(child.id, !child.isActive); showMessage(if (child.isActive) "分类已停用" else "分类已启用") } catch (e: Exception) { showMessage(e.message ?: "操作失败") } }
-                    })
+        else {
+            val ordered = remember(state.categories, kindFilter) {
+                val groups = state.categories.filter { it.kind == kindFilter }.groupBy { it.parentId }
+                groups[null].orEmpty().flatMap { listOf(it) + groups[it.id].orEmpty() }
+            }
+            LazyColumn(Modifier.weight(1f)) {
+                items(ordered, key = { it.id }) { category ->
+                    CategoryManageRow(category, Modifier.padding(start = if (category.parentId == null) 0.dp else 28.dp),
+                        onEdit = { editing = category; showDialog = true }, onDelete = { deleting = category })
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
-        Text("账单只保存本机；分类改名或停用不会删除历史账单。", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
     }
-    if (showDialog) CategoryDialog(editing, state.categories, kindFilter, onDismiss = { showDialog = false }, onSave = { name, kind, parentId, icon, argb ->
-        viewModel.saveCategory(editing?.id, name, kind, parentId, icon, argb)
-        showDialog = false
-        showMessage("分类已保存")
-    })
+    deleting?.let { category ->
+        CategoryDeletion(category, state, { deleting = null }) { target, count ->
+            viewModel.deleteCategory(category.id, target, count)
+            showMessage(if (count > 0) "账单已迁移，分类已删除" else "分类已删除")
+        }
+    }
+    if (showDialog) {
+        val count = remember(state.transactions, editing) {
+            editing?.let { category -> state.transactions.count { it.categoryId == category.id } } ?: 0
+        }
+        CategoryDialog(editing, state.categories, kindFilter, { showDialog = false }, count) { name, kind, parentId, icon, argb ->
+            viewModel.saveCategory(editing?.id, name, kind, parentId, icon, argb, count)
+            showDialog = false
+            showMessage("分类已保存")
+        }
+    }
 }
 
 @Composable
-private fun CategoryManageRow(category: CategoryEntity, modifier: Modifier = Modifier, onEdit: () -> Unit, onToggle: () -> Unit) {
+private fun CategoryManageRow(category: CategoryEntity, modifier: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     ListItem(
         modifier = modifier.testTag("manage_${category.id}"),
         leadingContent = { CategoryIcon(category) },
         headlineContent = { Text(category.name) },
-        supportingContent = { Text("${if (category.kind == CategoryKind.INCOME) "收入" else "支出"} · ${if (category.isActive) "启用" else "已停用"}${if (category.parentId != null) " · 二级" else " · 一级"}") },
+        supportingContent = { Text(if (category.parentId == null) "一级分类" else "二级分类") },
         trailingContent = {
             Row {
                 IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_category_${category.id}")) { Icon(Icons.Filled.Edit, "编辑分类") }
-                TextButton(onClick = onToggle) { Text(if (category.isActive) "停用" else "启用") }
+                IconButton(onDelete, Modifier.testTag("delete_category_${category.id}")) { Icon(Icons.Filled.DeleteOutline, "删除分类") }
             }
         }
     )

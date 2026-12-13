@@ -23,8 +23,9 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
     private val transactions = database.transactionDao()
 
     suspend fun initialize(): Long = database.withTransaction {
-        val ledger = ledgers.firstActive() ?: LedgerEntity(name = "我的账本").let { it.copy(id = ledgers.insert(it)) }
-        if (categories.getAll().isEmpty()) {
+        val existing = ledgers.firstActive()
+        val ledger = existing ?: LedgerEntity(name = "我的账本").let { it.copy(id = ledgers.insert(it)) }
+        if (existing == null && categories.getAll().isEmpty()) {
             defaultCategories.forEachIndexed { index, (kind, name) ->
                 categories.insert(CategoryEntity(name = name, kind = kind, sortOrder = index))
             }
@@ -53,20 +54,26 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         Unit
     }
 
-    suspend fun archiveAccount(id: Long) = database.withTransaction {
+    suspend fun deleteAccount(id: Long) = database.withTransaction {
         val account = accounts.getById(id) ?: error("账户不存在")
-        accounts.setArchived(account.id, true)
+        require(transactions.countByAccount(id) == 0) { "请先处理该账户的全部收支和转账记录" }
+        // 没有任何流入或流出时，实际余额等于期初余额。
+        require(account.openingBalanceMinor == 0L) { "请先处理账户余额" }
+        check(accounts.deleteEmpty(id) == 1) { "账户已变化，请重试" }
     }
 
     suspend fun saveCategory(id: Long?, name: String, kind: String, parentId: Long? = null,
-                             icon: String? = null, color: Long? = null): Unit = database.withTransaction {
+                             icon: String? = null, color: Long? = null, confirmedRows: Int = 0): Unit = database.withTransaction {
         require(kind == CategoryKind.INCOME || kind == CategoryKind.EXPENSE) { "分类类型无效" }
         val normalizedName = name.trim()
         require(normalizedName.isNotEmpty()) { "请输入分类名称" }
         val existing = id?.let { categories.getById(it) ?: error("分类不存在") }
         val parent = parentId?.let { categories.getById(it) ?: error("父分类不存在") }
-        require(parent == null || (parent.kind == kind && parent.parentId == null && (parent.isActive || existing?.parentId == parent.id))) {
-            "二级分类必须属于同类型的启用一级分类"
+        require(parent == null || (parent.kind == kind && parent.parentId == null)) {
+            "请选择同类型的一级分类"
+        }
+        require(categories.countSiblings(kind, parentId, normalizedName, id ?: 0) == 0) {
+            "同一层级已有同名分类，请修改名称"
         }
         if (id == null) {
             categories.insert(CategoryEntity(name = normalizedName, kind = kind, parentId = parentId,
@@ -75,7 +82,9 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
             checkNotNull(existing)
             require(existing.kind == kind) { "分类类型不可更改" }
             require(parentId != id) { "分类不能作为自己的父分类" }
-            require(existing.parentId == null || parentId == null || existing.parentId == parentId) { "分类最多两级" }
+            if (parentId != existing.parentId) {
+                require(categories.countTransactions(id) == confirmedRows) { "关联账单已变化，请重新确认移动" }
+            }
             require(parentId == null || categories.countChildren(id) == 0) { "已有子分类的分类不能成为子分类" }
             categories.update(existing.copy(name = normalizedName, parentId = parentId,
                 icon = icon ?: existing.icon, colorArgb = color ?: existing.colorArgb))
@@ -83,25 +92,19 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         Unit
     }
 
-    suspend fun setCategoryActive(id: Long, active: Boolean) = database.withTransaction {
+    suspend fun deleteCategory(id: Long, targetId: Long? = null, confirmedRows: Int = 0) = database.withTransaction {
         val category = categories.getById(id) ?: error("分类不存在")
-        if (active && category.parentId != null) {
-            val parent = categories.getById(category.parentId) ?: error("父分类不存在")
-            require(parent.isActive) { "请先启用一级分类" }
+        require(categories.countChildren(id) == 0) { "请先移动或删除下属二级分类" }
+        val count = categories.countTransactions(id)
+        require(count == confirmedRows) { "关联账单已变化，请重新确认删除" }
+        if (count > 0) {
+            require(targetId != null && targetId != id) { "请选择其他目标分类" }
+            val target = categories.getById(targetId) ?: error("目标分类不存在")
+            require(target.kind == category.kind) { "只能迁移至同类型分类" }
+            check(categories.reassign(id, targetId, category.kind) == count) { "账单迁移不完整" }
         }
-        categories.update(category.copy(isActive = active))
-        if (!active && category.parentId == null) {
-            categories.getAll().filter { it.parentId == id && it.isActive }.forEach {
-                categories.update(it.copy(isActive = false))
-            }
-        }
-    }
-
-    suspend fun deleteCategory(id: Long) = database.withTransaction {
-        val category = categories.getById(id) ?: error("分类不存在")
-        require(categories.countTransactions(id) == 0) { "已有账单引用此分类，不能删除" }
-        require(categories.countChildren(id) == 0) { "请先删除或移动子分类" }
-        require(categories.deleteById(id) == 1) { "分类不存在" }
+        check(categories.countTransactions(id) == 0) { "仍有关联账单" }
+        check(categories.deleteById(id) == 1) { "分类删除失败" }
     }
 
     suspend fun saveTransaction(ledgerId: Long, draft: TransactionDraft): Long = database.withTransaction {
@@ -110,12 +113,12 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         val previous = draft.id?.let { transactions.getById(it) ?: error("账单不存在") }
         require(previous == null || previous.ledgerId == ledgerId) { "账单不属于当前账本" }
         val source = accounts.getById(draft.accountId) ?: error("请选择有效账户")
-        require((!source.isArchived || previous?.accountId == source.id) && source.ledgerId == ledgerId) { "所选账户不可用" }
+        require(source.ledgerId == ledgerId) { "所选账户不可用" }
         val destination = if (draft.kind == TransactionKind.TRANSFER) {
             val targetId = draft.toAccountId ?: error("请选择转入账户")
             require(targetId != source.id) { "转出和转入账户不能相同" }
             val target = accounts.getById(targetId) ?: error("转入账户不存在")
-            require((!target.isArchived || previous?.toAccountId == target.id) && target.ledgerId == ledgerId) { "转入账户不可用" }
+            require(target.ledgerId == ledgerId) { "转入账户不可用" }
             require(target.currencyCode == source.currencyCode) { "转账双方币种必须一致" }
             target
         } else {
@@ -124,8 +127,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         val categoryId = if (draft.kind == TransactionKind.INCOME || draft.kind == TransactionKind.EXPENSE) {
             val categoryId = draft.categoryId ?: error("请选择分类")
             val category = categories.getById(categoryId) ?: error("分类不存在")
-            val parentActive = category.parentId?.let { categories.getById(it)?.isActive == true } ?: true
-            require(category.kind == draft.kind && ((category.isActive && parentActive) || previous?.categoryId == category.id)) { "所选分类不可用" }
+            require(category.kind == draft.kind) { "所选分类不可用" }
             category.id
         } else {
             require(draft.kind == TransactionKind.TRANSFER) { "账单类型无效" }

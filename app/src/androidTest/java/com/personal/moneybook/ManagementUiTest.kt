@@ -1,0 +1,126 @@
+package com.personal.moneybook
+
+import android.app.Application
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.personal.moneybook.data.*
+import java.time.LocalDate
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class ManagementUiTest {
+    @get:Rule val rule = createComposeRule()
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val db = Room.inMemoryDatabaseBuilder(app, MoneyBookDatabase::class.java).build()
+    private lateinit var vm: MoneyBookViewModel
+    private fun tag(name: String) = rule.onNodeWithTag(name)
+    private fun waitFor(condition: (DashboardState) -> Boolean) {
+        rule.waitUntil(12000) { condition(vm.state.value) }
+        rule.waitForIdle()
+    }
+
+    @Before fun open() {
+        runBlocking {
+            val repo = LedgerRepository(db)
+            val ledger = repo.initialize()
+            repo.saveAccount(null, "微信", "CNY", 120000)
+            repo.saveAccount(null, "支付宝", "CNY", 0)
+            repo.saveCategory(null, "水果", "expense", 1, "apple", 0xFF2563EB)
+            repo.saveTransaction(ledger, TransactionDraft(kind = "expense", accountId = 1, categoryId = 12,
+                amountMinor = 1000, date = LocalDate.now(), note = "午餐", secondOfDay = 0))
+        }
+        vm = MoneyBookViewModel(app, db)
+        rule.setContent { MoneyBookApp(vm) { LocalDate.now() } }
+        waitFor { !it.loading }
+    }
+
+    @After fun close() {
+        if (::vm.isInitialized) vm.viewModelScope.cancel()
+        db.close()
+    }
+
+    @Test fun saveParentAndMoveChild() {
+        tag("add_entry").performClick()
+        tag("calculator_key_5").performClick()
+        tag("calculator_done").performClick()
+        tag("category_1").performClick()
+        tag("transaction_save").performClick()
+        waitFor { it.transactions.size == 2 }
+        assertEquals(1L, vm.state.value.transactions.first().categoryId)
+        tag("edit_2").assertIsDisplayed()
+        captureWindow("R08")
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("分类管理").performClick()
+        rule.onAllNodesWithText("分类管理").assertCountEquals(1)
+        tag("edit_category_12").performClick()
+        captureWindow("R15")
+        tag("所属一级分类").performClick()
+        tag("option_3").assertIsDisplayed()
+        captureWindow("R16")
+        tag("option_3").performClick()
+        tag("icon_save").performClick()
+        tag("confirm_move").assertIsDisplayed().performClick()
+        waitFor { state -> state.categories.single { it.id == 12L }.parentId == 3L }
+        val child = tag("manage_12").performScrollTo().fetchSemanticsNode()
+        assertTrue(child.boundsInRoot.top >= tag("manage_3").fetchSemanticsNode().boundsInRoot.bottom)
+        captureWindow("R17")
+        rule.onNodeWithText("明细").performClick()
+        tag("edit_1").performScrollTo().performClick()
+        tag("category_path").assertTextEquals("分类：购物 › 水果")
+    }
+
+    @Test fun categoryConfirmationAndMigration() {
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("分类管理").performClick()
+        captureWindow("R09")
+        rule.onNodeWithText("停用").assertDoesNotExist()
+        rule.onNodeWithText("启用").assertDoesNotExist()
+        tag("delete_category_1").performClick()
+        tag("confirm_delete").assertDoesNotExist()
+        tag("cancel_delete").performClick()
+        tag("delete_category_2").performClick()
+        captureWindow("R10")
+        tag("cancel_delete").performClick()
+        tag("delete_category_2").assertIsDisplayed().performClick()
+        tag("confirm_delete").performClick()
+        waitFor { state -> state.categories.none { it.id == 2L } }
+        tag("delete_category_12").performClick()
+        tag("confirm_delete").assertIsNotEnabled()
+        captureWindow("R11")
+        tag("请选择目标分类").performClick()
+        tag("option_12").assertDoesNotExist()
+        tag("option_8").assertDoesNotExist()
+        tag("option_1").performClick()
+        tag("confirm_delete").performClick()
+        waitFor { state -> state.categories.none { it.id == 12L } && state.transactions.single().categoryId == 1L }
+        assertEquals(119000L, vm.state.value.accounts.first().balanceMinor)
+    }
+
+    @Test fun accountConfirmationAndProtection() {
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("账户管理").performClick()
+        captureWindow("R12")
+        rule.onNodeWithText("停用").assertDoesNotExist()
+        tag("delete_account_2").performClick()
+        captureWindow("R13")
+        tag("cancel_delete").performClick()
+        assertEquals(2, vm.state.value.accounts.size)
+        tag("delete_account_1").performClick()
+        tag("confirm_delete").assertDoesNotExist()
+        rule.onNodeWithText("请先处理 1 笔收支账单。").assertIsDisplayed()
+        captureWindow("R14")
+        tag("cancel_delete").performClick()
+        tag("delete_account_2").performClick()
+        tag("confirm_delete").performClick()
+        waitFor { it.accounts.size == 1 }
+        assertEquals(1L, vm.state.value.accounts.single().id)
+    }
+}

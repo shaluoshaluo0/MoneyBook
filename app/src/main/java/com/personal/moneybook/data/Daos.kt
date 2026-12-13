@@ -20,13 +20,10 @@ interface LedgerDao {
 
 @Dao
 interface AccountDao {
-    @Query("SELECT * FROM accounts WHERE ledgerId = :ledgerId AND isArchived = 0 ORDER BY id")
-    fun observeByLedger(ledgerId: Long): Flow<List<AccountEntity>>
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(account: AccountEntity): Long
 
-    @Query("SELECT * FROM accounts WHERE ledgerId = :ledgerId ORDER BY isArchived, id")
+    @Query("SELECT * FROM accounts WHERE ledgerId = :ledgerId ORDER BY id")
     fun observeAllByLedger(ledgerId: Long): Flow<List<AccountEntity>>
 
     @Query("SELECT * FROM accounts WHERE id = :id LIMIT 1")
@@ -35,8 +32,8 @@ interface AccountDao {
     @androidx.room.Update
     suspend fun update(account: AccountEntity)
 
-    @Query("UPDATE accounts SET isArchived = :archived WHERE id = :id")
-    suspend fun setArchived(id: Long, archived: Boolean)
+    @Query("DELETE FROM accounts WHERE id = :id AND openingBalanceMinor = 0")
+    suspend fun deleteEmpty(id: Long): Int
 
     @Query("""SELECT a.id, a.ledgerId, a.name, a.currencyCode, a.openingBalanceMinor,
         a.openingBalanceMinor + COALESCE(SUM(CASE
@@ -44,18 +41,14 @@ interface AccountDao {
             WHEN t.kind = 'expense' AND t.accountId = a.id THEN -t.amountMinor
             WHEN t.kind = 'transfer' AND t.accountId = a.id THEN -t.amountMinor
             WHEN t.kind = 'transfer' AND t.toAccountId = a.id THEN t.amountMinor
-            ELSE 0 END), 0) AS balanceMinor,
-        a.isArchived
+            ELSE 0 END), 0) AS balanceMinor
         FROM accounts a LEFT JOIN `transactions` t ON (t.accountId = a.id OR t.toAccountId = a.id)
-        WHERE a.ledgerId = :ledgerId GROUP BY a.id ORDER BY a.isArchived, a.id""")
+        WHERE a.ledgerId = :ledgerId GROUP BY a.id ORDER BY a.id""")
     fun observeBalances(ledgerId: Long): Flow<List<AccountBalance>>
 }
 
 @Dao
 interface CategoryDao {
-    @Query("SELECT * FROM categories WHERE kind = :kind AND isActive = 1 ORDER BY sortOrder, id")
-    fun observeActiveByKind(kind: String): Flow<List<CategoryEntity>>
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(category: CategoryEntity): Long
 
@@ -73,6 +66,12 @@ interface CategoryDao {
 
     @Query("SELECT COUNT(*) FROM `transactions` WHERE categoryId = :id")
     suspend fun countTransactions(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM categories WHERE kind = :kind AND parentId IS :parent AND name = :name AND id != :exceptId")
+    suspend fun countSiblings(kind: String, parent: Long?, name: String, exceptId: Long): Int
+
+    @Query("UPDATE `transactions` SET categoryId = :target WHERE categoryId = :source AND kind = :kind")
+    suspend fun reassign(source: Long, target: Long, kind: String): Int
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: Long): Int

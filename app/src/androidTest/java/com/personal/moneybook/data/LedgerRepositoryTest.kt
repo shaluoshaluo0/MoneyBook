@@ -81,7 +81,7 @@ class LedgerRepositoryTest {
     }
 
     @Test
-    fun inactiveCategoryKeepsHistoryAndCrossCurrencyTransferIsRejected() = runBlocking {
+    fun referencedCategoryKeepsHistoryAndCrossCurrencyTransferIsRejected() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 1_000)
         repository.saveAccount(null, "外币", "USD", 500)
         val accounts = repository.observeAccounts(ledgerId).first()
@@ -91,9 +91,9 @@ class LedgerRepositoryTest {
             categoryId = category.id, date = LocalDate.of(2026, 5, 1)
         )
         val id = repository.saveTransaction(ledgerId, expense)
-        repository.setCategoryActive(category.id, false)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteCategory(category.id) } }
         repository.saveTransaction(ledgerId, expense.copy(id = id, note = "修改备注"))
-        for (invalid in listOf(expense, expense.copy(
+        for (invalid in listOf(expense.copy(kind = "income"), expense.copy(
             kind = TransactionKind.TRANSFER, categoryId = null, toAccountId = accounts.last().id
         ))) {
             val failure = runCatching { repository.saveTransaction(ledgerId, invalid) }.exceptionOrNull()
@@ -146,13 +146,13 @@ class LedgerRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.saveCategory(parentId, "更深", CategoryKind.EXPENSE, original.id) }
         }
-        repository.setCategoryActive(parentId, false)
-        assertEquals(false, repository.observeCategories().first().first { it.id == childId }.isActive)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteCategory(parentId) } }
+        assertEquals(child, database.categoryDao().getById(childId))
         assertEquals(parentId, repository.observeCategories().first().first { it.id == parentId }.id)
     }
 
     @Test
-    fun referencedCategoryCannotBeDeletedAndInactiveHistoryRemainsEditable() = runBlocking {
+    fun referencedCategoryNeedsMigrationAndHistoryRemainsEditable() = runBlocking {
         repository.saveAccount(null, "现金", "CNY", 1000)
         val account = repository.observeBalances(ledgerId).first().single()
         val parent = repository.observeCategories().first().first { it.kind == CategoryKind.EXPENSE }
@@ -162,7 +162,6 @@ class LedgerRepositoryTest {
             kind = TransactionKind.EXPENSE, amountMinor = 100, accountId = account.id,
             categoryId = id, date = LocalDate.of(2026, 12, 13)
         ))
-        repository.setCategoryActive(id, false)
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.deleteCategory(id) } }
         repository.saveTransaction(ledgerId, TransactionDraft(
             id = transactionId, kind = TransactionKind.EXPENSE, amountMinor = 100,
@@ -197,8 +196,92 @@ class LedgerRepositoryTest {
         assertEquals(listOf(86399, 0), rows.map { it.secondOfDay })
         assertEquals(0, entriesFor(rows, java.time.YearMonth.of(2024, 3)).size)
         assertEquals(800L, repository.observeBalances(ledgerId).first().single().balanceMinor)
-        repository.setCategoryActive(child.id, false)
         repository.saveTransaction(ledgerId, draft)
         assertEquals(3, repository.observeTransactions(ledgerId).first().size)
+    }
+
+    private suspend fun rejected(action: suspend () -> Unit) {
+        val error = runCatching { action() }.exceptionOrNull()
+        org.junit.Assert.assertTrue(error is IllegalArgumentException || error is IllegalStateException)
+    }
+
+    @Test fun rollbackAndMigrateOnlyToSameKind() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 1000)
+        val from = 1L
+        val target = 2L
+        val draft = TransactionDraft(kind = "expense", amountMinor = 200, accountId = 1, categoryId = from,
+            date = LocalDate.now(), secondOfDay = 100, note = "测试")
+        val ids = List(2) { repository.saveTransaction(ledgerId, draft) }
+        val before = ids.map { checkNotNull(database.transactionDao().getById(it)) }
+        val balances = repository.observeBalances(ledgerId).first()
+        for (invalid in listOf(null, from, 8L, 999L)) rejected { repository.deleteCategory(from, invalid, 2) }
+        rejected { repository.deleteCategory(from, target, 1) }
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL("""CREATE TRIGGER stop_delete BEFORE DELETE ON categories
+            WHEN OLD.id=1 AND (SELECT count(*) FROM transactions WHERE categoryId=2)=2
+            BEGIN SELECT RAISE(ABORT, '模拟迁移后的删除失败'); END""")
+        val failure = runCatching { repository.deleteCategory(from, target, 2) }.exceptionOrNull()
+        org.junit.Assert.assertTrue(failure?.message.orEmpty().contains("模拟迁移后的删除失败"))
+        assertEquals(before, ids.map { database.transactionDao().getById(it) })
+        assertEquals(from, database.categoryDao().getById(from)?.id)
+        sql.execSQL("DROP TRIGGER stop_delete")
+        repository.deleteCategory(from, target, 2)
+        assertEquals(null, database.categoryDao().getById(from))
+        assertEquals(before.map { it.copy(categoryId = target) }, ids.map { database.transactionDao().getById(it) })
+        assertEquals(balances, repository.observeBalances(ledgerId).first())
+    }
+
+    @Test fun moveRetainsBillsAndRejectsBadDestinations() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 0)
+        for ((from, to, other) in listOf(Triple(1L, 3L, 8L), Triple(8L, 9L, 1L))) {
+            val kind = checkNotNull(database.categoryDao().getById(from)).kind
+            repository.saveCategory(null, "测试", kind, from, "egg", 0xFF6750A4)
+            repository.saveCategory(null, "测试", kind, to)
+            val all = repository.observeCategories().first()
+            val child = all.single { it.parentId == from }
+            val duplicate = all.single { it.parentId == to }
+            val id = repository.saveTransaction(ledgerId, TransactionDraft(kind = kind, amountMinor = 300,
+                accountId = 1, categoryId = child.id, date = LocalDate.now(), secondOfDay = 120))
+            val before = database.transactionDao().getById(id)
+            val balances = repository.observeBalances(ledgerId).first()
+            for (invalid in listOf(other, duplicate.id, to, child.id, 999L)) {
+                rejected { repository.saveCategory(child.id, "测试", kind, invalid, confirmedRows = 1) }
+            }
+            repository.deleteCategory(duplicate.id)
+            rejected { repository.saveCategory(child.id, "测试", kind, to) }
+            repository.saveCategory(child.id, "测试", kind, to, confirmedRows = 1)
+            assertEquals(child.copy(parentId = to), database.categoryDao().getById(child.id))
+            assertEquals(before, database.transactionDao().getById(id))
+            assertEquals(balances, repository.observeBalances(ledgerId).first())
+            repository.deleteCategory(child.id, to, 1)
+            assertEquals(before?.copy(categoryId = to), database.transactionDao().getById(id))
+        }
+    }
+
+    @Test fun accountDeletionGuardsBothEndsEvenAtZero() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 100)
+        repository.saveAccount(null, "银行卡", "CNY", -100)
+        repository.saveAccount(null, "外币", "USD", 0)
+        rejected { repository.deleteAccount(1) }
+        rejected { repository.deleteAccount(2) }
+        repository.saveAccount(3, "美元", "USD", 0)
+        assertEquals("美元", database.accountDao().getById(3)?.name)
+        repository.deleteAccount(3)
+        val id = repository.saveTransaction(ledgerId, TransactionDraft(kind = "transfer", amountMinor = 100,
+            accountId = 1, toAccountId = 2, date = LocalDate.now()))
+        val before = repository.observeTransactions(ledgerId).first()
+        for (account in listOf(1L, 2L)) {
+            rejected { repository.deleteAccount(account) }
+            rejected { repository.saveAccount(account, "外币", "USD", 0) }
+        }
+        assertEquals(before, repository.observeTransactions(ledgerId).first())
+        assertEquals(listOf(0L, 0L), repository.observeBalances(ledgerId).first().map { it.balanceMinor })
+        repository.deleteTransaction(id)
+        repository.saveTransaction(ledgerId, TransactionDraft(kind = "expense", amountMinor = 100,
+            accountId = 1, categoryId = 1, date = LocalDate.now()))
+        repository.saveTransaction(ledgerId, TransactionDraft(kind = "income", amountMinor = 100,
+            accountId = 2, categoryId = 8, date = LocalDate.now()))
+        for (account in listOf(1L, 2L)) rejected { repository.deleteAccount(account) }
+        assertEquals(listOf(0L, 0L), repository.observeBalances(ledgerId).first().map { it.balanceMinor })
     }
 }

@@ -45,8 +45,7 @@ data class AccountBalance(
     val name: String,
     val currencyCode: String,
     val openingBalanceMinor: Long,
-    val balanceMinor: Long,
-    val isArchived: Boolean
+    val balanceMinor: Long
 )
 
 data class TransactionRow(
