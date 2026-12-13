@@ -267,6 +267,18 @@ class StageTwoUiTest {
 
 internal fun captureWindow(name: String) {
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        if (name == "R16" && android.os.Build.VERSION.SDK_INT >= 29) {
+            // 下拉菜单有独立窗口，Espresso 默认根匹配会等待被遮挡的 Activity 获取焦点。
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val popup = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .last { it.isShown && it.javaClass.simpleName.contains("Popup") }
+                val image = Bitmap.createBitmap(popup.width, popup.height, Bitmap.Config.ARGB_8888)
+                popup.draw(Canvas(image))
+                File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                image.recycle()
+            }
+            return
+        }
         // ATD 没有可读的显示缓冲区，从当前活动窗口的真实视图树直接绘制。
         onView(isRoot()).perform(object : ViewAction {
             override fun getConstraints() = isRoot()
