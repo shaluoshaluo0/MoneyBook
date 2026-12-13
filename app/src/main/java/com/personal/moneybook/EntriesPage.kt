@@ -156,8 +156,9 @@ private fun TransactionListItem(
     val amount = sign + MoneyAmount.format(row.amountMinor, row.currencyCode)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
         val measure = rememberTextMeasurer()
-        val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
-        val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.roundToPx() }
+        val style = LocalTextStyle.current.merge(MaterialTheme.typography.headlineMedium).copy(
+            fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+        val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.roundToPx() }
         fun width(size: Int) = measure.measure(amount, style.copy(fontSize = size.sp), maxLines = 1).size.width
         val stacked = width(28) + measure.measure("餐饮 › 三餐", MaterialTheme.typography.bodyLarge).size.width +
             with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() } > available
@@ -176,7 +177,7 @@ private fun TransactionListItem(
             }
         }
         val actions: @Composable () -> Unit = {
-            Text(amount, Modifier.testTag("amount_${row.id}"), style = style.copy(fontSize = size.sp),
+            Text(amount, Modifier.testTag("amount_${row.id}"), style = style.copy(fontSize = size.sp), maxLines = 1, softWrap = false,
                 color = when (row.kind) {
                     TransactionKind.INCOME -> MaterialTheme.colorScheme.primary
                     TransactionKind.EXPENSE -> MaterialTheme.colorScheme.error
