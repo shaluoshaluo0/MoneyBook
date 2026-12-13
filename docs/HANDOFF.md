@@ -1,5 +1,12 @@
 # MoneyBook 交接（2026-12-13）
 
+## 第二阶段整改 test.9（2026-12-13，待真机验收）
+
+[下载固定签名测试包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49059999417/artifacts/16653890151) · [整改报告、测试结果与三星验收清单](TEST9.md)
+
+计算器固定双行，支持直接选父类。分类可移动或同类迁移后删除，账户删除受余额和双向记录保护。明细按日保留时间顺序和分币种汇总。Room v3 不变。源码 6b1f5ff 的 #48 JVM 11/11、仪器 37/37，Lint 0 错误、39 警告。固定签名 #5 连续覆盖及独立全新安装通过。仅交付 test.9，等待用户确认，不进入第三阶段。
+
+
 ## 第二阶段 test.8（2026-12-13，待真机验收）
 
 已交付 [0.1.0-test.8 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49033380868/artifacts/16642140883)。[CI #38](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49032831992) 源码 3400a6e，JVM 11/11，API 35 KVM 26/26，Lint 0 错误 39 警告。覆盖 #4 实测原包 6→7→8 账务与图标保留。test.7 在补充回归中出现重复提交问题，已修复并由 test.8 取代。仅使用 test.8，不卸载、不清除数据。
