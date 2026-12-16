@@ -212,10 +212,14 @@ test.4、test.3 及公开前整改记录保留在后续章节。
 
 [固定签名覆盖安装 #14](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49811488044) 在隔离模拟器上从 test.6 逐版验证至 test.17，包含 test.16 原包。全新安装与跨安装恢复通过。[交付归档](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49811488044/artifacts/17007601667) SHA-256 为 56ba06df394e749ccd75c70703a7ed5973885530a2a9c23471dbf320fcfc02eb。内含 APK 17,290,335 字节，SHA-256 为 b2f4dcc382189c58a54807157e98553f8e8be21a2aeb39ed6bd307f3a7121739，与本机签名包一致。唯一固定测试证书、v2 和 v3 验签通过。Galaxy S24+ 后台调度、通知与界面仍待体验。第五阶段整体验收未确认。
 
-## 白银龙娘主题 test.18 开发记录
+## 白银龙娘主题 test.18 已签名交付
 
-已调整明细、统计、我的和记账页面的主题配色、角色装饰、导航及保存按钮。角色素材从提供的设定图裁切为独立 WebP。我的页面显示实际账本名，并可直达自动备份设置。保留原有外观模式入口，白银龙娘使用浅色主题。
+明细、统计、我的和记账页面接入银白浅紫配色、独立角色 WebP 和圆角控件。收入绿色、支出红色，统计图使用淡紫、浅蓝和浅粉。我的页面显示实际账本名并直达自动备份设置。白银龙娘使用浅色，保留原外观选择。记账沿用原计算器和保存流程。
 
-未修改 Room 结构、账务计算、导入导出、备份恢复及周期记账逻辑。升级验收脚本已加入 test.17 原包及摘要核对。版本码调整为 18。
+Room v6、账务计算、分类账户、CSV、备份恢复及周期记账逻辑保持不变。升级脚本增加 test.17 原包及摘要校验。首次 CI 发现统计返回入口和颜色重复，已修复并通过复测。
 
-本机首次下载受网络权限限制，获准联网后已下载并校验 Gradle 8.9。构建随后因本机仅有 JRE、缺少 Java 编译器而失败。JVM、仪器测试、Lint、APK 编译和固定签名升级尚未验证。已核对 test.17 本机 APK 与归档摘要。主分支推送被自动审批拦截，需用户明确授权后触发 CI。Galaxy S24+ Android 16 真机布局和交互仍待验证。尚未交付 test.18 APK。
+[Android CI #76](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49875019379) 的 build、instrumentation 均成功。源码 dce6b3b，JVM 31 项、API 35 仪器 54 项通过，Lint 0 错误、41 警告。普通 CI 输入归档 SHA-256 为 758cbc3e674d5a1ea504a81aa9e6c85961ee4a0ac6c169d3e861e2bbe3aaa23b。
+
+[固定签名覆盖安装 #15](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49877464337) 通过 test.6 至 test.18 逐版升级、全新安装和跨安装恢复。已下载[验证归档](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49877464337/artifacts/17037770857)，归档 SHA-256 为 cc1ccaab21f601bf16f6939bb9c5a53737a9f629d63a9f34a666f0e327a2d6fe。APK 为 17,573,302 字节，SHA-256 为 f008e24e2d01e92432984f42a8a014392ff2e2ddc673fa5fb813da4cd4ef40de。单一固定证书 v2、v3 验签通过。
+
+本机签名包位于 deliveries/MoneyBook-0.1.0-test.18.apk。模拟器验证使用 API 35，Galaxy S24+ Android 16 的实际布局、视觉与交互仍待真机验收。正式发布身份五项尚未确认。
