@@ -70,6 +70,9 @@ class MoneyBookViewModel(
     suspend fun saveTransaction(draft: TransactionDraft): Long =
         repository.saveTransaction(activeLedgerId.value ?: error("账本尚未准备好"), draft)
 
+    suspend fun deleteSelected(ids: Set<Long>) =
+        repository.deleteSelected(checkNotNull(activeLedgerId.value), ids)
+
     suspend fun deleteTransaction(id: Long) = repository.deleteTransaction(id)
 
     suspend fun saveAccount(id: Long?, name: String, currency: String, openingBalance: Long) =

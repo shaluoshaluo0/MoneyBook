@@ -139,7 +139,11 @@ internal fun TransactionForm(
             }
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
+    Box(modifier.fillMaxSize().silverWash()) {
+        if (LocalDragonTheme.current) androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.dragon_full), null,
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(.62f).fillMaxHeight(.78f), alpha = .19f)
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
         val compact = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.3f || path.length > 35
         val scrollFooter = maxHeight < 200.dp
         Column(Modifier.fillMaxSize()) {
@@ -150,6 +154,7 @@ internal fun TransactionForm(
             }
             if (!scrollFooter) footer()
         }
+    }
     }
     if (calculator) CalculatorDialog(amount, currency, { calculator = false }) { amount = it; calculator = false }
     if (showDate) {
@@ -251,7 +256,7 @@ private fun CategoryLine(
     line: List<CategoryEntity>, child: Boolean, open: Long?, chosen: Long?, click: (Long) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(color = if (child) colors.surfaceContainerLow else colors.surface) {
+    Surface(color = if (child) colors.surfaceContainerLow else Color.Transparent) {
         Row(Modifier.fillMaxWidth()) {
             line.forEach { category ->
                 val active = chosen == category.id
@@ -263,7 +268,7 @@ private fun CategoryLine(
                         if (expanded) stateDescription = "已展开"
                     },
                     shape = MaterialTheme.shapes.medium,
-                    color = if (active) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                    color = if (active) colors.primaryContainer else colors.surface.copy(alpha = .78f),
                     border = if (expanded || active) BorderStroke(1.dp, colors.primary) else null
                 ) {
                     Column(Modifier.heightIn(min = if (child) 48.dp else 64.dp),

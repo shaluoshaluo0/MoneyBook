@@ -36,7 +36,7 @@ class StageTwoUiTest {
     private val state = DashboardState(1, listOf(cash, cash.copy(id = 2, name = "银行卡")), categories,
         listOf(TransactionRow(1, "expense", 2000, "CNY", 1, 101, today.toEpochDay(), "午餐", "现金", "三餐", 43200)),
         loading = false)
-    private fun tag(s: String) = rule.onNodeWithTag(s)
+    private fun tag(s: String) = rule.onNodeWithTag(s, useUnmergedTree = true)
     private fun shot(name: String) {
         rule.waitForIdle()
         captureWindow(name)
@@ -90,11 +90,11 @@ class StageTwoUiTest {
         tag("currency_1").assertTextEquals("CNY")
         tag("currency_2").assertTextEquals("USD")
         tag("amount_2").assertTextEquals("+20.00")
-        tag("entries").performScrollToNode(hasTestTag("detail_3"))
+        tag("entries").performScrollToNode(hasTestTag("bill_3"))
         tag("currency_3").assertTextEquals("CNY")
         tag("detail_3").assertTextEquals("银行卡")
         shot("R18")
-        tag("entries").performScrollToNode(hasTestTag("edit_4"))
+        tag("entries").performScrollToNode(hasTestTag("bill_4"))
         val amount = tag("amount_4").assertTextEquals("−9999999999999999.99").assertIsDisplayed()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         amount.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -102,7 +102,7 @@ class StageTwoUiTest {
         val result = layouts.single()
         assertFalse("布局 ${result.size} 可用 ${result.layoutInput.constraints} 字号 ${result.layoutInput.style.fontSize} 实宽 ${result.multiParagraph.width} 高 ${result.multiParagraph.height} 超宽 ${result.didOverflowWidth} 超高 ${result.didOverflowHeight}", result.hasVisualOverflow)
         assertEquals(1, layouts.single().lineCount)
-        assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("edit_4").fetchSemanticsNode().boundsInRoot.left)
+        assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("bill_4").fetchSemanticsNode().boundsInRoot.right)
     }
 
     @Test fun monthNavigationAndBalance() {

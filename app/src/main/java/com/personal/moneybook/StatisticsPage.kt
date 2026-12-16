@@ -140,7 +140,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     }
     BackHandler { back() }
     Scaffold(bottomBar = { if (parent == null && leaf == null && !detail) navigation() }, topBar = {
-        if (parent == null && leaf == null && !detail) DragonHeader("统计", "查看收支分布", chibi = true, onBack = { back() }) else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
+        if (parent == null && leaf == null && !detail) Box(Modifier.statusBarsPadding()) { DragonSky(chibi = true) { Text("查看收支分布", Modifier.padding(start = 22.dp), style = MaterialTheme.typography.titleMedium) } } else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
             IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
@@ -172,7 +172,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             val accountName = state.accounts.find { it.id == account }?.name ?: "全部账户"
             val context = "${filter.caption()} · $accountName · $currency · $label"
             val unit = if (mode == PeriodMode.YEAR) "月" else "年"
-            val modifier = Modifier.padding(padding).fillMaxSize().testTag("stats")
+            val modifier = Modifier.padding(padding).fillMaxSize().silverWash().testTag("stats")
             val insets = PaddingValues(16.dp)
             val spacing = Arrangement.spacedBy(12.dp)
             if (detail) {
@@ -195,7 +195,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                             val time = row.secondOfDay?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()).toString() }
                             Text("${LocalDate.ofEpochDay(row.occurredAtEpochDay)}  ${time.orEmpty()}",
                                 style = MaterialTheme.typography.labelMedium)
-                            TransactionListItem(row,category,stats.byId[category?.parentId]?.name,null,null)
+                            TransactionListItem(row,category,stats.byId[category?.parentId]?.name)
                             HorizontalDivider()
                         }
                     }
@@ -263,7 +263,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
         }
         val open: (Long) -> Unit = { parent = it; childList.requestScrollToItem(0) }
         val bars = stats.trend
-        LazyColumn(Modifier.padding(padding).fillMaxSize().testTag("stats"), state = rootList,
+        LazyColumn(Modifier.padding(padding).fillMaxSize().silverWash().testTag("stats"), state = rootList,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -295,8 +295,10 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                 FilledTonalCardContent(stats)
             }
             if (bars.isNotEmpty()) item {
+                Pearl { Column(Modifier.padding(10.dp)) {
                 Text("收支趋势", style = MaterialTheme.typography.titleMedium)
                 AmountBars(bars,currency,if (mode == PeriodMode.MONTH) "日" else "月")
+                } }
             }
             item {
                 Text("分类统计", style = MaterialTheme.typography.titleMedium)
@@ -313,7 +315,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
 
 @Composable
 private fun FilledTonalCardContent(stats: Statistics) {
-    Card {
+    Pearl {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("收入" to stats.income,"支出" to stats.expense,"结余" to stats.balance).forEach { (name,value) ->
                 Column(Modifier.weight(1f)) {

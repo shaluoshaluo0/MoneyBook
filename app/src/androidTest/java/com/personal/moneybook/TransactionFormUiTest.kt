@@ -135,7 +135,7 @@ class TransactionFormUiTest {
         val id = saveAndVerifyDate()
         step("重建界面后加载同一笔明细") {
             compose.activityRule.scenario.recreate()
-            awaitNode(hasTestTag("edit_$id"))
+            awaitNode(hasTestTag("bill_$id"))
         }
         reopen(id)
     }
@@ -260,11 +260,11 @@ class TransactionFormUiTest {
         }
         compose.onNodeWithText("全部").performClick()
         compose.onNodeWithText("账单已保存").assertDoesNotExist()
-        awaitNode(hasTestTag("edit_$id"))
-        compose.onNodeWithTag("edit_$id").performScrollTo()
+        awaitNode(hasTestTag("bill_$id"))
+        compose.onNodeWithTag("bill_$id").performScrollTo()
         captureWindow("entries")
         step("明细流显示同一笔支出及所选日期") {
-            awaitNode(hasTestTag("edit_$id"))
+            awaitNode(hasTestTag("bill_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
                 .assertTextEquals("−1.00").assertIsDisplayed()
             compose.onNodeWithTag("detail_$id", useUnmergedTree = true)
@@ -276,7 +276,8 @@ class TransactionFormUiTest {
 
     private fun reopen(id: Long) {
         step("重新编辑同一笔账单并核对日期") {
-            val edit = compose.onNodeWithTag("edit_$id").performScrollTo().assertContentDescriptionEquals("编辑账单")
+            compose.onNodeWithTag("bill_$id").performScrollTo().performTouchInput { longClick() }
+            val edit = compose.onNodeWithTag("edit_selected").assertContentDescriptionEquals("编辑账单")
             val center = edit.fetchSemanticsNode().boundsInRoot.center
             val covers = compose.onAllNodes(hasTestTag("message_host") or hasTestTag("add_entry"))
                 .fetchSemanticsNodes().any { it.boundsInRoot.contains(center) }

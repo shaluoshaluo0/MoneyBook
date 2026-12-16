@@ -141,6 +141,14 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         require(transactions.deleteById(id) == 1) { "账单不存在或已删除" }
     }
 
+    suspend fun deleteSelected(ledger: Long, ids: Set<Long>) = database.withTransaction {
+        require(ids.isNotEmpty())
+        for (id in ids) {
+            require(transactions.getById(id)?.ledgerId == ledger) { "账单已变化，请重新选择" }
+            require(transactions.deleteById(id) == 1) { "删除失败" }
+        }
+    }
+
     companion object {
         private val defaultCategories = listOf(
             CategoryKind.EXPENSE to "餐饮",

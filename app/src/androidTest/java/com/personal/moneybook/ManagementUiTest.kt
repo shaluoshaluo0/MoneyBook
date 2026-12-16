@@ -56,7 +56,7 @@ class ManagementUiTest {
         tag("transaction_save").performClick()
         waitFor { it.transactions.size == 2 }
         assertEquals(1L, vm.state.value.transactions.first().categoryId)
-        tag("edit_2").assertIsDisplayed()
+        tag("bill_2").assertIsDisplayed()
         captureWindow("R08")
         rule.onNodeWithText("我的").performClick()
         rule.onNodeWithText("分类管理").performClick()
@@ -77,7 +77,8 @@ class ManagementUiTest {
         tag("icon_save").assertDoesNotExist()
         captureWindow("R17")
         rule.onNodeWithText("明细").performClick()
-        tag("edit_1").performScrollTo().performClick()
+        tag("bill_1").performScrollTo().performTouchInput { longClick() }
+        tag("edit_selected").performClick()
         tag("category_path").assertTextEquals("分类：购物 › 水果")
     }
 
@@ -110,16 +111,38 @@ class ManagementUiTest {
         assertEquals(119000L, vm.state.value.accounts.first().balanceMinor)
     }
 
+    @Test fun batchSelectionAndRollback() {
+        runBlocking {
+            val repo = LedgerRepository(db)
+            val ledger = checkNotNull(vm.state.value.ledgerId)
+            assertTrue(runCatching { repo.deleteSelected(ledger, linkedSetOf(1L,999L)) }.isFailure)
+            repo.saveTransaction(ledger, TransactionDraft(kind = "expense", accountId = 1, categoryId = 12,
+                amountMinor = 500, date = LocalDate.now(), note = "测试", secondOfDay = 1))
+        }
+        waitFor { it.transactions.size == 2 }
+        tag("bill_2").performScrollTo().performTouchInput { longClick() }
+        tag("bill_1").performScrollTo().performClick()
+        tag("edit_selected").assertDoesNotExist()
+        tag("bill_1").performClick()
+        tag("edit_selected").assertExists()
+        rule.onNodeWithText("取消选择").performClick()
+        tag("delete_selected").assertDoesNotExist()
+        tag("bill_2").performScrollTo().performTouchInput { longClick() }
+        tag("bill_1").performScrollTo().performClick()
+        tag("delete_selected").performClick()
+        rule.onNodeWithText("删除选中的 2 笔账单？").assertExists()
+        tag("confirm_batch").performClick()
+        waitFor { it.transactions.isEmpty() && it.accounts.first().balanceMinor == 120000L }
+    }
+
     @Test fun deleteLastEntryAfterScrolling() {
-        tag("entries").performScrollToNode(hasTestTag("delete_1"))
-        tag("entries").performTouchInput { swipeUp() }
-        val button = tag("delete_1").assertIsDisplayed()
-        assertTrue(button.fetchSemanticsNode().boundsInRoot.bottom <= tag("add_entry").fetchSemanticsNode().boundsInRoot.top)
-        button.performClick()
+        tag("delete_selected").assertDoesNotExist()
+        tag("bill_1").performScrollTo().performTouchInput { longClick() }
+        tag("delete_selected").performClick()
         rule.onNodeWithText("取消").performClick()
         assertEquals(1, vm.state.value.transactions.size)
-        button.performClick()
-        rule.onNodeWithText("删除").performClick()
+        tag("delete_selected").performClick()
+        tag("confirm_batch").performClick()
         waitFor { it.transactions.isEmpty() }
         assertEquals(120000L, vm.state.value.accounts.first().balanceMinor)
     }
@@ -173,14 +196,15 @@ class ManagementUiTest {
         tag("category_8").performClick()
         tag("transaction_save").performClick()
         waitFor { it.transactions.size == 2 && it.accounts.first().balanceMinor == 119500L }
-        tag("edit_2").assertIsDisplayed()
+        tag("bill_2").assertIsDisplayed()
         captureWindow("B05")
         rule.onNodeWithText("账户实际余额").performClick()
         tag("balance_1").assertTextEquals("CNY 1195.00")
         tag("balance_2").assertTextEquals("CNY 0.00")
         captureWindow("B06")
-        tag("entries").performScrollToNode(hasTestTag("edit_2"))
-        tag("edit_2").performClick()
+        tag("entries").performScrollToNode(hasTestTag("bill_2"))
+        tag("bill_2").performScrollTo().performTouchInput { longClick() }
+        tag("edit_selected").performClick()
         checkKinds()
         tag("kind_income").assertIsSelected()
         captureWindow("B04")
@@ -189,8 +213,9 @@ class ManagementUiTest {
         tag("transaction_save").performClick()
         waitFor { it.transactions.any { row -> row.id == 2L && row.accountId == 2L } &&
             it.accounts.map { account -> account.balanceMinor } == listOf(119000L,500L) }
-        tag("entries").performScrollToNode(hasTestTag("edit_2"))
-        tag("edit_2").performClick()
+        tag("entries").performScrollToNode(hasTestTag("bill_2"))
+        tag("bill_2").performScrollTo().performTouchInput { longClick() }
+        tag("edit_selected").performClick()
         tag("source").performClick()
         rule.onNodeWithText("微信（CNY）").performClick()
         tag("kind_expense").performClick()
@@ -211,7 +236,8 @@ class ManagementUiTest {
         tab("我的").assertIsSelected()
         tab("统计").performClick()
         tab("统计").assertIsSelected()
-        tag("stat_back").performClick()
+        tag("stat_back").assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
         tag("navigation").assertExists()
         tab("我的").assertIsSelected()
         tab("明细").performClick()

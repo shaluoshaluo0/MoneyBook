@@ -24,26 +24,40 @@ import androidx.compose.ui.unit.dp
 internal val LocalDragonTheme = staticCompositionLocalOf { true }
 
 @Composable
-internal fun DragonHeader(title: String, subtitle: String, chibi: Boolean = false, onBack: (() -> Unit)? = null) {
-    if (!LocalDragonTheme.current) {
-        Text(title, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.headlineMedium)
-        return
-    }
-    Box(Modifier.fillMaxWidth().background(
-        Brush.horizontalGradient(listOf(Color(0xFFFAF8FF), Color(0xFFE5DEFA), Color(0xFFF3EDFF)))
-    ).windowInsetsPadding(WindowInsets.statusBars)) {
-      Box(Modifier.fillMaxWidth().height(112.dp)) {
-        Image(painterResource(if (chibi) R.drawable.dragon_chibi else R.drawable.dragon_header),
-            null, Modifier.align(Alignment.CenterEnd).width(if (chibi) 105.dp else 160.dp).fillMaxHeight(),
-            contentScale = if (chibi) ContentScale.Fit else ContentScale.Crop)
-        if (onBack != null) IconButton(onBack, Modifier.align(Alignment.CenterEnd).testTag("stat_back")) {
-            Icon(Icons.Default.ArrowBack, "返回")
+internal fun Modifier.silverWash() = if (!LocalDragonTheme.current) this else background(
+    Brush.verticalGradient(listOf(Color(0xFFECE8FF), Color(0xFFFCFBFF), Color(0xFFF0EEFC))))
+
+@Composable
+internal fun Pearl(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .91f), shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .55f)),
+        content = content)
+}
+
+@Composable
+internal fun DragonSky(chibi: Boolean = false, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = if (chibi) 94.dp else 120.dp)
+        .silverWash(), contentAlignment = Alignment.CenterStart) {
+        if (LocalDragonTheme.current) {
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val x = size.width * .67f
+                val y = size.height * .55f
+                drawCircle(Color.White.copy(alpha = .68f), size.height * .49f, androidx.compose.ui.geometry.Offset(x,y))
+                for (i in 1..18) {
+                    val point = androidx.compose.ui.geometry.Offset(size.width * ((i*37)%100)/100f, size.height * ((i*61)%97)/100f)
+                    val ray = androidx.compose.ui.geometry.Offset(0f, (2+i%5).dp.toPx())
+                    val arm = androidx.compose.ui.geometry.Offset(ray.y*.6f,0f)
+                    drawLine(Color.White, point-ray, point+ray, 1.dp.toPx())
+                    drawLine(Color.White, point-arm, point+arm, 1.dp.toPx())
+                }
+            }
+            Image(painterResource(if (chibi) R.drawable.dragon_chibi else R.drawable.dragon_header),
+                null, Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (chibi) .32f else .42f)
+                    .height(if (chibi) 94.dp else 120.dp),
+                alignment = Alignment.TopCenter, contentScale = if (chibi) ContentScale.Fit else ContentScale.Fit)
         }
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 100.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+        content()
     }
 }
 

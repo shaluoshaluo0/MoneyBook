@@ -1,6 +1,13 @@
 package com.personal.moneybook
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -36,11 +43,12 @@ private val entryQuerySaver = androidx.compose.runtime.saveable.listSaver<EntryQ
     }
 )
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun EntriesPage(
     state: DashboardState, month: YearMonth?, selectMonth: (YearMonth?) -> Unit,
     expanded: Boolean, toggle: () -> Unit, modifier: Modifier,
-    onEdit: (TransactionRow) -> Unit, onDelete: (TransactionRow) -> Unit
+    onEdit: (TransactionRow) -> Unit, onDelete: suspend (Set<Long>) -> Unit, selectionChanged: (Boolean) -> Unit = {}
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -54,8 +62,48 @@ internal fun EntriesPage(
     val groups = remember(rows) { rows.groupBy { it.occurredAtEpochDay } }
     val categories = remember(state.categories) { state.categories.associateBy { it.id } }
     val focus = month ?: YearMonth.now()
-    Column(modifier.fillMaxSize()) {
-        if (searching) {
+    var chosen by remember(month, searching, query) { mutableStateOf(emptySet<Long>()) }
+    val ids = remember(chosen, rows) { chosen.intersect(rows.mapTo(hashSetOf()) { it.id }) }
+    val picking = ids.isNotEmpty()
+    var confirm by remember { mutableStateOf<Set<Long>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(ids) { chosen = ids; selectionChanged(picking) }
+    androidx.activity.compose.BackHandler(picking) { if (!busy) chosen = emptySet() }
+    confirm?.let { batch ->
+        AlertDialog(onDismissRequest = { if (!busy) confirm = null },
+            title = { Text("删除选中的 ${batch.size} 笔账单？") },
+            text = { Text("删除后将重新计算余额，此操作无法撤销。") },
+            dismissButton = { TextButton({ confirm = null }, enabled = !busy) { Text("取消") } },
+            confirmButton = { TextButton({
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        try { onDelete(batch); chosen = emptySet() }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { failure = "未删除账单，请刷新后重试" }
+                        finally { busy = false; confirm = null }
+                    }
+                }
+            }, Modifier.testTag("confirm_batch"), enabled = !busy && ids == batch) { Text("删除") } })
+    }
+    failure?.let { message -> AlertDialog(onDismissRequest = { failure = null },
+        text = { Text(message) }, confirmButton = { TextButton({ failure = null }) { Text("关闭") } }) }
+    Column(modifier.fillMaxSize().silverWash()) {
+        if (picking) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ chosen = emptySet() }) { Text("取消选择") }
+            Text("已选 ${ids.size} 笔")
+            if (ids.size == 1) IconButton({
+                val bill = rows.first { it.id in ids }
+                chosen = emptySet()
+                onEdit(bill)
+            }, Modifier.testTag("edit_selected")) { Icon(Icons.Default.Edit, "编辑账单") }
+            IconButton({ confirm = ids }, Modifier.testTag("delete_selected")) {
+                Icon(Icons.Default.DeleteOutline, "删除所选账单", tint = MaterialTheme.colorScheme.error)
+            }
+        } else if (searching) {
             OutlinedTextField(query.text, { query = query.copy(text = it) },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
                 placeholder = { Text("备注、分类或账户") },
@@ -65,13 +113,15 @@ internal fun EntriesPage(
             Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
             if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
         } else {
+        DragonSky {
+        Column(Modifier.widthIn(max = 224.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
             IconButton({ selectMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
                 Icon(Icons.Default.ChevronLeft, "上个月")
             }
             TextButton({ choosing = true }, Modifier.testTag("month")) {
                 Text(month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
-                    style = MaterialTheme.typography.titleLarge)
+                    style = MaterialTheme.typography.titleMedium)
             }
             IconButton({ selectMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
                 Icon(Icons.Default.ChevronRight, "下个月")
@@ -83,11 +133,13 @@ internal fun EntriesPage(
             FilterChip(month == null, { selectMonth(null) }, { Text("全部") })
             IconButton({ searching = true }) { Icon(Icons.Default.Search,"搜索账单") }
         }
+        }
+        }
             }
         key(month,searching,query) {
             LazyColumn(Modifier.weight(1f).testTag("entries"), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Pearl(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
                         Column(Modifier.padding(16.dp)) {
                             remember(rows) { totals(rows) }.forEach { sum ->
                                 Text(sum.currency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -95,7 +147,7 @@ internal fun EntriesPage(
                                     listOf("收入" to sum.income, "支出" to sum.expense, "结余" to sum.net).forEach { (label, value) ->
                                         Column(Modifier.weight(1f)) {
                                             Text(label, style = MaterialTheme.typography.bodySmall)
-                                            Text(sum.format(value), Modifier.testTag("${sum.currency}_$label"),
+                                            Text(sum.format(value), Modifier.horizontalScroll(rememberScrollState()).testTag("${sum.currency}_$label"),
                                                 color = when(label) {
                                                     "收入" -> IncomeGreen
                                                     "支出" -> MaterialTheme.colorScheme.error
@@ -156,8 +208,20 @@ internal fun EntriesPage(
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
                         val category = categories[row.categoryId]
-                        TransactionListItem(row, category, categories[category?.parentId]?.name, { onEdit(row) }, { onDelete(row) })
-                        HorizontalDivider()
+                        val marked = row.id in ids
+                        fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth()
+                            .background(if (marked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = .88f), MaterialTheme.shapes.large)
+                            .testTag("bill_${row.id}").semantics { selected = marked }
+                            .combinedClickable(onLongClickLabel = "选择账单", onLongClick = {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                toggleRow()
+                            }, onClick = { if (picking) toggleRow() }).padding(end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (picking) Icon(if (marked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                null, Modifier.padding(start = 10.dp), tint = MaterialTheme.colorScheme.primary)
+                            TransactionListItem(row, category, categories[category?.parentId]?.name)
+                        }
                     }
                 }
             }
@@ -189,7 +253,7 @@ internal fun EntriesPage(
 
 @Composable
 internal fun TransactionListItem(
-    row: TransactionRow, category: CategoryEntity?, parent: String?, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?
+    row: TransactionRow, category: CategoryEntity?, parent: String?
 ) {
     val title = listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
     val income = row.kind == TransactionKind.INCOME
@@ -199,11 +263,11 @@ internal fun TransactionListItem(
         val measure = rememberTextMeasurer()
         val style = LocalTextStyle.current.merge(MaterialTheme.typography.headlineMedium).copy(
             fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
-        val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.roundToPx() }
+        val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.roundToPx() }
         fun width(size: Int) = measure.measure(amount, style.copy(fontSize = size.sp), maxLines = 1).size.width
-        val stacked = width(28) + measure.measure("餐饮", MaterialTheme.typography.bodyLarge).size.width +
+        val stacked = width(22) + measure.measure("餐饮", MaterialTheme.typography.bodyLarge).size.width +
             with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() } > available
-        val size = (28 downTo 6).firstOrNull { width(it) <= available } ?: 6
+        val size = (22 downTo 6).firstOrNull { width(it) <= available } ?: 6
         val info: @Composable (Modifier) -> Unit = { modifier ->
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
                 CategoryIcon(category)
@@ -222,8 +286,6 @@ internal fun TransactionListItem(
             Text(amount, Modifier.width(amountWidth).testTag("amount_${row.id}"),
                 style = style.copy(fontSize = size.sp, lineHeight = (size + 8).sp), maxLines = 1,
                 color = if (income) IncomeGreen else ExpenseRed)
-            if (onEdit != null) IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
-            if (onDelete != null) IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
         }
         if (stacked) Column {
             info(Modifier.fillMaxWidth())
