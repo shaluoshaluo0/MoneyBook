@@ -90,14 +90,14 @@ internal fun EntriesPage(
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Column(Modifier.padding(16.dp)) {
                             remember(rows) { totals(rows) }.forEach { sum ->
-                                Text(sum.currency, style = MaterialTheme.typography.labelMedium)
+                                Text(sum.currency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
                                     listOf("收入" to sum.income, "支出" to sum.expense, "结余" to sum.net).forEach { (label, value) ->
                                         Column(Modifier.weight(1f)) {
                                             Text(label, style = MaterialTheme.typography.bodySmall)
                                             Text(sum.format(value), Modifier.testTag("${sum.currency}_$label"),
                                                 color = when(label) {
-                                                    "收入" -> MaterialTheme.colorScheme.primary
+                                                    "收入" -> IncomeGreen
                                                     "支出" -> MaterialTheme.colorScheme.error
                                                     else -> MaterialTheme.colorScheme.onSurface
                                                 },
@@ -137,7 +137,7 @@ internal fun EntriesPage(
                             remember(bills) { totals(bills) }.forEach {
                                 Text(androidx.compose.ui.text.buildAnnotatedString {
                                     append("${it.currency}   收入 ")
-                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary))
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = IncomeGreen))
                                     append(it.format(it.income))
                                     pop()
                                     append("   支出 ")
@@ -221,7 +221,7 @@ internal fun TransactionListItem(
             val amountWidth = with(androidx.compose.ui.platform.LocalDensity.current) { (width(size) + 6).toDp() }
             Text(amount, Modifier.width(amountWidth).testTag("amount_${row.id}"),
                 style = style.copy(fontSize = size.sp, lineHeight = (size + 8).sp), maxLines = 1,
-                color = if (income) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                color = if (income) IncomeGreen else ExpenseRed)
             if (onEdit != null) IconButton(onEdit, Modifier.testTag("edit_${row.id}")) { Icon(Icons.Default.Edit, "编辑账单") }
             if (onDelete != null) IconButton(onDelete, Modifier.testTag("delete_${row.id}")) { Icon(Icons.Default.DeleteOutline, "删除账单") }
         }

@@ -140,7 +140,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     }
     BackHandler { back() }
     Scaffold(bottomBar = { if (parent == null && leaf == null && !detail) navigation() }, topBar = {
-        CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
+        if (parent == null && leaf == null && !detail) DragonHeader("统计", "查看收支分布", chibi = true) else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
             IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
@@ -320,7 +320,7 @@ private fun FilledTonalCardContent(stats: Statistics) {
                     Text(name,style = MaterialTheme.typography.labelMedium)
                     Text(value.display(stats.filter.currency), Modifier.horizontalScroll(rememberScrollState()).testTag("sum_$name"),
                         color = when(name) {
-                            "收入" -> MaterialTheme.colorScheme.primary
+                            "收入" -> IncomeGreen
                             "支出" -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurface
                         }, style = MaterialTheme.typography.titleMedium, maxLines = 1)

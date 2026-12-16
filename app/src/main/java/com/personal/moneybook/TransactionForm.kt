@@ -1,5 +1,9 @@
 package com.personal.moneybook
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -82,7 +86,7 @@ internal fun TransactionForm(
                 Column(Modifier.weight(7f).heightIn(min = 76.dp).testTag("transaction_amount")
                     .clickable { calculator = true }, verticalArrangement = Arrangement.Center) {
                     Text("金额（$currency）", style = MaterialTheme.typography.labelLarge)
-                    Text(amount.ifEmpty { "0.00" }, color = if (kind == TransactionKind.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    Text(amount.ifEmpty { "0.00" }, color = if (kind == TransactionKind.INCOME) IncomeGreen else ExpenseRed,
                         fontSize = when { amount.length > 14 -> 18.sp; amount.length > 9 -> 24.sp; else -> 36.sp },
                         lineHeight = 40.sp)
                 }
@@ -128,7 +132,10 @@ internal fun TransactionForm(
                         error = "金额超出范围或小数位过多"
                     } catch (e: IllegalArgumentException) { error = e.message }
                     catch (e: IllegalStateException) { error = e.message }
-                }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("transaction_save"), enabled = !saving && state.ledgerId != null) { Text("保存") }
+                }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("transaction_save")
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF7056C4), Color(0xFF8B72D7))), RoundedCornerShape(24.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    enabled = !saving && state.ledgerId != null) { Text("保存") }
             }
         }
     }

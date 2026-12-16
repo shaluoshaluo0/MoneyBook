@@ -28,8 +28,8 @@ internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("y
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
-    var page by rememberSaveable { mutableStateOf("数据管理") }
+internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, initialPage: String = "数据管理", close: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(initialPage) }
     var childBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -67,7 +67,7 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
     }
     fun back() {
         if (!busy && !childBusy) {
-            if (page == "数据管理") close() else page = "数据管理"
+            if (page == "数据管理" || initialPage == "自动备份设置" && page == initialPage) close() else page = "数据管理"
         }
     }
     BackHandler { back() }

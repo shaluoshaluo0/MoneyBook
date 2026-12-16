@@ -10,6 +10,9 @@ import java.time.YearMonth
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -99,6 +102,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     val editTransaction = state.transactions.firstOrNull { it.id == editId }
     var month by rememberSaveable { mutableStateOf<YearMonth?>(YearMonth.now()) }
     var balancesOpen by rememberSaveable { mutableStateOf(false) }
+    var backupFromMine by rememberSaveable { mutableStateOf(false) }
     var savingTransaction by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<TransactionRow?>(null) }
     val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
@@ -113,14 +117,14 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         if (screen == AppScreen.Entries) { editId = null; selectedTab = AppTab.Entries }
     }
     val preferences = androidx.compose.ui.platform.LocalContext.current.billSettings()
-    var appearance by remember { mutableStateOf(preferences.getString("appearance","跟随系统") ?: "跟随系统") }
+    var appearance by remember { mutableStateOf(preferences.getString("appearance","白银龙娘") ?: "白银龙娘") }
     val dark = appearance == "深色" || (appearance == "跟随系统" && androidx.compose.foundation.isSystemInDarkTheme())
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window
         window?.let {
-            it.statusBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-            androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark
+            it.statusBarColor = if (dark && appearance != "白银龙娘") android.graphics.Color.BLACK else android.graphics.Color.rgb(247, 245, 253)
+            androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !(dark && appearance != "白银龙娘")
         }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
@@ -129,14 +133,15 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         }
         onPauseOrDispose { task.cancel() }
     }
-    MaterialTheme(colorScheme = bookColors(dark)) {
+    CompositionLocalProvider(LocalDragonTheme provides (appearance == "白银龙娘")) {
+    MaterialTheme(colorScheme = bookColors(dark && appearance != "白银龙娘")) {
         if (screen == AppScreen.Recurring) {
             RecurringPage(state,viewModel) { screen = AppScreen.Mine }
             return@MaterialTheme
         }
         if (screen == AppScreen.Data) {
             Surface(Modifier.fillMaxSize()) {
-                DataPage(state,viewModel.exchange,viewModel::reload) { screen = AppScreen.Mine }
+                DataPage(state,viewModel.exchange,viewModel::reload, initialPage = if (backupFromMine) "自动备份设置" else "数据管理") { backupFromMine = false; screen = AppScreen.Mine }
             }
             return@MaterialTheme
         }
@@ -169,7 +174,9 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
             return@MaterialTheme
         }
         Scaffold(
-            topBar = { CenterAlignedTopAppBar(
+            topBar = { if (screen == AppScreen.Entries || screen == AppScreen.Mine) {
+                DragonHeader(if (screen == AppScreen.Entries) "明细" else "我的", if (screen == AppScreen.Entries) "银白账簿" else "账簿与设置")
+            } else CenterAlignedTopAppBar(
                 title = {
                     if (screen == AppScreen.Entries && snackbar.currentSnackbarData != null) {
                         // 明细页用标题栏反馈操作结果，避免遮挡列表中的编辑和删除按钮。
@@ -181,7 +188,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 navigationIcon = { if (screen in setOf(AppScreen.Accounts, AppScreen.Categories, AppScreen.Transaction)) IconButton(onClick = { screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine }) { Icon(Icons.Filled.ArrowBack, "返回") } }
             ) },
             snackbarHost = {
-                if (screen != AppScreen.Entries) SnackbarHost(snackbar, Modifier.testTag("message_host"))
+                SnackbarHost(snackbar, Modifier.testTag("message_host"))
             },
             floatingActionButton = {
                 if (screen == AppScreen.Entries && !state.loading) FloatingActionButton(modifier = Modifier.testTag("add_entry"), onClick = { editId = null; screen = AppScreen.Transaction }) {
@@ -233,8 +240,8 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Data, AppScreen.Recurring -> Unit
-                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { screen = AppScreen.Data },
-                    recurring = { screen = AppScreen.Recurring }, appearance = appearance) {
+                AppScreen.Mine -> MinePage(Modifier.padding(padding), state.ledgerName, onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { backupFromMine = false; screen = AppScreen.Data },
+                    recurring = { screen = AppScreen.Recurring }, onBackup = { backupFromMine = true; screen = AppScreen.Data }, appearance = appearance) {
                     appearance = it
                     preferences.edit().putString("appearance",it).apply()
                 }
@@ -242,6 +249,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         }
     }
 
+    }
     deleteCandidate?.let { row ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
@@ -389,12 +397,15 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 }
 
 @Composable
-private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
-                     recurring: () -> Unit, appearance: String, change: (String) -> Unit) {
+private fun MinePage(modifier: Modifier, ledgerName: String, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
+                     recurring: () -> Unit, onBackup: () -> Unit, appearance: String, change: (String) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }
+    if (about) AlertDialog(onDismissRequest = { about = false }, title = { Text("关于应用") },
+        text = { Text("随心记账 · 本地账本") }, confirmButton = { TextButton({ about = false }) { Text("关闭") } })
     if (choosing) AlertDialog(onDismissRequest = { choosing = false }, title = { Text("外观模式") },
         text = { Column {
-            listOf("跟随系统","浅色","深色").forEach { label ->
+            listOf("白银龙娘","跟随系统","浅色","深色").forEach { label ->
                 Row(Modifier.fillMaxWidth().clickable { change(label); choosing = false },
                     verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(appearance == label, null, Modifier.padding(12.dp))
@@ -403,38 +414,37 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
             }
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("我的", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmall)
-        ListItem(
-            headlineContent = { Text("账户管理") },
-            supportingContent = { Text("管理账户及期初余额") },
-            leadingContent = { Icon(Icons.Filled.AccountBalanceWallet, null) },
-            trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
-            modifier = Modifier.clickable(onClick = onAccounts)
-        )
-        HorizontalDivider()
-        ListItem(
-            headlineContent = { Text("分类管理") },
-            supportingContent = { Text("管理收入与支出分类") },
-            leadingContent = { Icon(Icons.Filled.Category, null) },
-            trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
-            modifier = Modifier.clickable(onClick = onCategories)
-        )
-        HorizontalDivider()
-        ListItem(
-            headlineContent = { Text("数据管理") },
-            supportingContent = { Text("导入导出账单、备份与恢复") },
-            leadingContent = { Icon(Icons.Filled.ReceiptLong, null) },
-            trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
-            modifier = Modifier.clickable(onClick = onData)
-        )
-        HorizontalDivider()
-        ListItem(headlineContent = { Text("周期账单") }, supportingContent = { Text("每周、每月、每年自动记账") },
-            leadingContent = { Icon(Icons.Filled.ReceiptLong, null) }, modifier = Modifier.clickable(onClick = recurring))
-        HorizontalDivider()
-        ListItem(headlineContent = { Text("外观模式") }, trailingContent = { Text(appearance) },
-            modifier = Modifier.clickable { choosing = true }
-        )
-        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (LocalDragonTheme.current) DragonAvatar()
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(ledgerName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("记录生活里的每一笔", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            val rows = listOf(
+                Triple("账户管理", Icons.Filled.AccountBalanceWallet, onAccounts),
+                Triple("分类管理", Icons.Filled.Category, onCategories),
+                Triple("数据管理", Icons.Filled.ReceiptLong, onData),
+                Triple("自动备份设置", Icons.Filled.AccountBalanceWallet, onBackup),
+                Triple("周期账单", Icons.Filled.ReceiptLong, recurring),
+                Triple("外观模式", Icons.Filled.Edit, { choosing = true }),
+                Triple("关于应用", Icons.Filled.Person, { about = true })
+            )
+            rows.forEach { (label, icon, action) ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(onClick = action),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(icon, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(label, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider()
+            }
+        }
+        if (LocalDragonTheme.current) Image(painterResource(R.drawable.dragon_full), null, Modifier.align(Alignment.CenterHorizontally).height(180.dp).width(120.dp), contentScale = ContentScale.Fit)
     }
 }
 

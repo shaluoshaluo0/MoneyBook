@@ -26,7 +26,8 @@ data class DashboardState(
     val categories: List<CategoryEntity> = emptyList(),
     val transactions: List<TransactionRow> = emptyList(),
     val loading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val ledgerName: String = "我的账本"
 )
 
 class MoneyBookViewModel(
@@ -52,9 +53,10 @@ class MoneyBookViewModel(
                 combine(
                     repository.observeBalances(current),
                     repository.observeCategories(),
-                    repository.observeTransactions(current)
-                ) { accounts, categories, transactions ->
-                    DashboardState(current, accounts, categories, transactions, loading = false)
+                    repository.observeTransactions(current),
+                    database.ledgerDao().observeActive()
+                ) { accounts, categories, transactions, ledgers ->
+                    DashboardState(ledgerId = current, ledgerName = ledgers.find { it.id == current }?.name ?: "我的账本", accounts = accounts, categories = categories, transactions = transactions, loading = false)
                 }.collect { _state.value = it }
                 }
             } catch (exception: Exception) {

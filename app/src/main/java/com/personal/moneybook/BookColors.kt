@@ -1,12 +1,31 @@
 package com.personal.moneybook
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
 
+internal val IncomeGreen = Color(0xFF26724E)
+internal val ExpenseRed = Color(0xFFB53546)
+internal val Lavender = Color(0xFF7056C4)
+internal val Mist = Color(0xFFF4F1FC)
+
 @Composable
-internal fun bookColors(dark: Boolean): ColorScheme {
+internal fun bookColors(dark: Boolean): ColorScheme = if (dark) legacyBookColors(true) else lightColorScheme(
+    primary = Lavender, onPrimary = Color.White,
+    primaryContainer = Color(0xFFE7DFFF), onPrimaryContainer = Color(0xFF39276E),
+    secondary = Color(0xFF665A8C), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE8E3F7), onSecondaryContainer = Color(0xFF39304F),
+    background = Color(0xFFF7F5FD), surface = Color(0xFFFCFAFF),
+    surfaceContainer = Color(0xFFF0ECFA), surfaceContainerHigh = Color(0xFFECE7F8),
+    surfaceContainerHighest = Color(0xFFE8E2F5),
+    onBackground = Color(0xFF231C3B), onSurface = Color(0xFF231C3B),
+    onSurfaceVariant = Color(0xFF625A78), outline = Color(0xFF81768F),
+    outlineVariant = Color(0xFFDCD5EA), error = ExpenseRed
+)
+
+@Composable
+internal fun legacyBookColors(dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme(
         primary = Color(0xFF61EAC3), onPrimary = Color(0xFF002F27),
         primaryContainer = Color(0xFF10483F), onPrimaryContainer = Color(0xFFCBFFF1),
