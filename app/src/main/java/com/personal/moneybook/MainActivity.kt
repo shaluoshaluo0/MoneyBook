@@ -190,7 +190,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 navigationIcon = { if (screen in setOf(AppScreen.Accounts, AppScreen.Categories, AppScreen.Transaction)) IconButton(onClick = { screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine }) { Icon(Icons.Filled.ArrowBack, "返回") } }
             ) },
             snackbarHost = {
-                SnackbarHost(snackbar, Modifier.testTag("message_host"))
+                if (screen != AppScreen.Entries) SnackbarHost(snackbar, Modifier.testTag("message_host"))
             },
             floatingActionButton = {
                 if (screen == AppScreen.Entries && !state.loading && !selecting) FloatingActionButton(shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.testTag("add_entry"), containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary, onClick = { editId = null; screen = AppScreen.Transaction }) {
@@ -206,7 +206,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                     expanded = balancesOpen, toggle = { balancesOpen = !balancesOpen },
                     modifier = Modifier.padding(padding),
                     onEdit = { editId = it.id; screen = AppScreen.Transaction },
-                    onDelete = viewModel::deleteSelected, selectionChanged = { selecting = it }
+                    onDelete = viewModel::deleteSelected, selectionChanged = { selecting = it }, messages = snackbar
                 ) }
                 AppScreen.Statistics -> Unit
                 AppScreen.Transaction -> if (!state.loading && (editId == null || editTransaction != null)) {

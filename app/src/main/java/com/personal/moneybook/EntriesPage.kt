@@ -48,7 +48,7 @@ private val entryQuerySaver = androidx.compose.runtime.saveable.listSaver<EntryQ
 internal fun EntriesPage(
     state: DashboardState, month: YearMonth?, selectMonth: (YearMonth?) -> Unit,
     expanded: Boolean, toggle: () -> Unit, modifier: Modifier,
-    onEdit: (TransactionRow) -> Unit, onDelete: suspend (Set<Long>) -> Unit, selectionChanged: (Boolean) -> Unit = {}
+    onEdit: (TransactionRow) -> Unit, onDelete: suspend (Set<Long>) -> Unit, selectionChanged: (Boolean) -> Unit = {}, messages: SnackbarHostState? = null
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -136,6 +136,9 @@ internal fun EntriesPage(
         }
         }
             }
+        if (messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
+            Text(it.visuals.message, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+        }
         key(month,searching,query) {
             LazyColumn(Modifier.weight(1f).testTag("entries"), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
