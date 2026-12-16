@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -21,7 +24,7 @@ import androidx.compose.ui.unit.dp
 internal val LocalDragonTheme = staticCompositionLocalOf { true }
 
 @Composable
-internal fun DragonHeader(title: String, subtitle: String, chibi: Boolean = false) {
+internal fun DragonHeader(title: String, subtitle: String, chibi: Boolean = false, onBack: (() -> Unit)? = null) {
     if (!LocalDragonTheme.current) {
         Text(title, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.headlineMedium)
         return
@@ -33,6 +36,9 @@ internal fun DragonHeader(title: String, subtitle: String, chibi: Boolean = fals
         Image(painterResource(if (chibi) R.drawable.dragon_chibi else R.drawable.dragon_header),
             null, Modifier.align(Alignment.CenterEnd).width(if (chibi) 105.dp else 160.dp).fillMaxHeight(),
             contentScale = if (chibi) ContentScale.Fit else ContentScale.Crop)
+        if (onBack != null) IconButton(onBack, Modifier.align(Alignment.CenterEnd).testTag("stat_back")) {
+            Icon(Icons.Default.ArrowBack, "返回")
+        }
         Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 100.dp)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

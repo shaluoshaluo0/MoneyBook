@@ -29,13 +29,12 @@ internal fun chartColor(c: CategoryEntity) =
 // 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
 @Composable
 internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
-    if (LocalDragonTheme.current) {
-        val tones = listOf(Color(0xFFAB9AE9), Color(0xFF9CC7EB), Color(0xFFE6B0D3),
-            Color(0xFFBEB1DE), Color(0xFF9CB9D7), Color(0xFFD4A4C3), Color(0xFFB6A6EC))
-        return ranks.mapIndexed { index, rank -> rank.category.id to tones[index % tones.size] }.toMap()
-    }
-    val choices = listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
-    val preferred = ranks.map { chartColor(it.category) }
+    val tones = listOf(Color(0xFFAB9AE9), Color(0xFF9CC7EB), Color(0xFFE6B0D3),
+        Color(0xFFBEB1DE), Color(0xFF9CB9D7), Color(0xFFD4A4C3), Color(0xFFB6A6EC))
+    val dragon = LocalDragonTheme.current
+    val choices = if (dragon) tones else listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
+    val preferred = if (dragon) ranks.mapIndexed { index, _ -> tones[index % tones.size] }
+        else ranks.map { chartColor(it.category) }
     val reserved = preferred.toSet()
     val used = mutableSetOf<Color>()
     var next = 0
@@ -48,7 +47,8 @@ internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
                 do {
                     val hue = ((next * 137.508) % 360).toFloat().coerceAtMost(359.999f)
                     val lightness = .36f + (next++ / 360 % 23) * .012f
-                    extra = readable(Color.hsl(hue,.68f,lightness).toArgb().toLong() and 0xffffffffL)
+                    extra = if (dragon) Color.hsl(hue,.48f,.74f + (next % 8) * .012f)
+                        else readable(Color.hsl(hue,.68f,lightness).toArgb().toLong() and 0xffffffffL)
                 } while (next < 100000 && (extra in used || extra in reserved))
                 extra
             }

@@ -140,7 +140,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     }
     BackHandler { back() }
     Scaffold(bottomBar = { if (parent == null && leaf == null && !detail) navigation() }, topBar = {
-        if (parent == null && leaf == null && !detail) DragonHeader("统计", "查看收支分布", chibi = true) else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
+        if (parent == null && leaf == null && !detail) DragonHeader("统计", "查看收支分布", chibi = true, onBack = { back() }) else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
             IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
