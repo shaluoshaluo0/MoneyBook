@@ -16,4 +16,12 @@ Android 10 及以上新增“从内部存储根目录重新选择”，通过主
 
 ## 验证范围
 
-本地使用独立 Kotlin 编译器、去除 Room 注解的实体及替代断言运行 StatisticsTest 的 5 个用例，全部通过。新增 24 个同色分类、年度柱形点击和根目录换选的自动化检查。完整 Gradle、Lint、模拟器、签名升级及 S24+ 复测待执行。第五阶段待验收。
+本地使用独立 Kotlin 编译器、去除 Room 注解的实体及替代断言运行 StatisticsTest 的 5 个用例，全部通过。新增 24 个同色分类、年度柱形点击和根目录换选的自动化检查。S24+ 复测待执行，第五阶段待验收。
+
+## 固定签名测试版交付
+
+- [Android CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49785569584) 源码 f5ab868ed239a31bb014fc1b4b57b95ebd22cbd1。单元测试 25 项、仪器测试 53 项全部通过。Lint 0 错误、41 警告、1 条信息。输入包 16994855073 已核验。
+- [系统目录实测](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49785569439) 首次写入 A，根目录入口重选后实际写入 B，A 文件摘要不变。取消重选、进程与模拟器重启后仍写入 B。独立 A、B 静置及取消通过。模拟器未复现真机自动返回。
+- [固定签名覆盖安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49787442969) 公开记录 ab665a1，历史版本逐级覆盖至 16、全新安装、跨安装恢复通过。
+- [下载测试包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49787442969/artifacts/16994761222) com.personal.moneybook，0.1.0-test.16，版本码 16，含 arm64-v8a，17,208,415 字节。归档摘要已核验，APK 与本机签名文件逐字节一致，v2、v3 通过，唯一签名者为项目固定测试证书。
+- APK SHA-256 为 3ee0ccd0dc074ed3004cdadf6a5d9c3993930e1849ca55a72a2c28dd93a250fb。
