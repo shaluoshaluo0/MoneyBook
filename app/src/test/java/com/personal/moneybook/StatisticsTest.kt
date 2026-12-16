@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StatisticsTest {
+    @Test fun tinySharesStayVisible() {
+        val total = 100000.toBigDecimal()
+        assertEquals("0.00%", 0.toBigDecimal().share(total))
+        assertEquals("<0.01%", 1.toBigDecimal().share(total))
+        assertEquals("<0.01%", 9.toBigDecimal().share(total))
+        assertEquals("0.01%", 10.toBigDecimal().share(total))
+    }
+
     private val day = LocalDate.of(2024, 2, 29)
     private val cats = listOf(CategoryEntity(1,"餐","expense"), CategoryEntity(2,"早","expense",1,isActive=false),
         CategoryEntity(3,"晚","expense",1), CategoryEntity(4,"薪","income"))

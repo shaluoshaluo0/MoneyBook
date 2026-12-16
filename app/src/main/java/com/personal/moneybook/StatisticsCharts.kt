@@ -65,6 +65,8 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints:
     val colors = active.map { tints.getValue(it.category.id) }
     val empty = MaterialTheme.colorScheme.outlineVariant
     val select by rememberUpdatedState(open)
+    val sweep = remember(active) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(sweep) { sweep.animateTo(1f, androidx.compose.animation.core.tween(450)) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(208.dp).testTag("ring").pointerInput(active) {
             detectTapGestures { point ->
@@ -85,14 +87,14 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints:
                 active.forEachIndexed { i, rank ->
                     val angle = rank.amount.fraction(total) * 360
                     val gap = if (active.size > 1) minOf(.9f,angle * .12f) else 0f
-                    drawArc(colors[i], start + gap/2, angle - gap, false, style = Stroke(stroke))
+                    drawArc(colors[i], start + gap/2, (angle - gap) * sweep.value, false, style = Stroke(stroke))
                     start += angle
                 }
             }
         }
         Column(Modifier.width(132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(total.display(code), Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
+            Text(total.display(code), color = if (label.contains("支出")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
                 style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -114,7 +116,7 @@ internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color
             CategoryIcon(c,tint)
             Text(c.name, Modifier.weight(1f).padding(horizontal = 8.dp))
             Column(Modifier.weight(1.4f), horizontalAlignment = Alignment.End) {
-                Text(rank.amount.display(code))
+                Text(rank.amount.display(code), color = if (c.kind == "expense") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 Text(rank.amount.share(total), color = tint, style = MaterialTheme.typography.labelMedium)
             }
             Text("  ›")
@@ -127,6 +129,8 @@ internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color
 @Composable
 internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Color? = null) {
     if (data.isEmpty()) return
+    val growth = remember(data) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(growth) { growth.animateTo(1f, androidx.compose.animation.core.tween(420)) }
     val first = single ?: readable(0xFF129B78)
     val second = readable(0xFFE86453)
     val max = data.maxOf { maxOf(it.first, it.second ?: BigDecimal.ZERO) }
@@ -164,7 +168,7 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
                                 Offset(0f,h*i/4), Offset(w,h*i/4))
                             if (bar == data.first()) drawLine(axis, Offset.Zero, Offset(0f,h))
                             fun column(amount: BigDecimal, x: Float, color: Color) {
-                                val high = h * amount.fraction(ceiling)
+                                val high = h * amount.fraction(ceiling) * growth.value
                                 drawRect(color, Offset(w*x,h-high), Size(w * (if (single == null) .34f else .56f),high))
                             }
                             column(bar.first, if (single == null) .12f else .22f, first)

@@ -26,7 +26,7 @@ private fun ScopeFilter.caption() = when (mode) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
+internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
     var choosing by remember { mutableStateOf(0) }
     val day = date.start
     val month = date.mode == PeriodMode.MONTH

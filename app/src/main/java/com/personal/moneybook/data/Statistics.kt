@@ -31,8 +31,11 @@ data class ScopeFilter(
 }
 
 fun BigDecimal.display(code: String) = movePointLeft(MoneyAmount.scale(code)).toPlainString()
-fun BigDecimal.share(total: BigDecimal) =
-    (if (total.signum() == 0) "0.00" else movePointRight(2).divide(total, 2, RoundingMode.HALF_UP).toPlainString()) + "%"
+fun BigDecimal.share(total: BigDecimal): String {
+    if (total.signum() == 0) return "0.00%"
+    if (signum() > 0 && movePointRight(4) < total) return "<0.01%"
+    return movePointRight(2).divide(total, 2, RoundingMode.HALF_UP).toPlainString() + "%"
+}
 
 data class Rank(val category: CategoryEntity, val amount: BigDecimal)
 data class Bar(val period: Int, val first: BigDecimal, val second: BigDecimal? = null)

@@ -47,7 +47,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
             accounts.insert(AccountEntity(ledgerId = ledgerId, name = normalizedName, currencyCode = currency, openingBalanceMinor = openingBalanceMinor))
         } else {
             val existing = accounts.getById(id) ?: error("账户不存在")
-            require(existing.currencyCode == currency || transactions.countByAccount(id) == 0) { "已有账单的账户不能修改币种" }
+            require(existing.currencyCode == currency || (transactions.countByAccount(id) == 0 && database.recurringDao().all().none { it.accountId == id })) { "已有账单的账户不能修改币种" }
             accounts.update(existing.copy(name = normalizedName, currencyCode = currency, openingBalanceMinor = openingBalanceMinor))
         }
         Unit
@@ -55,6 +55,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
 
     suspend fun deleteAccount(id: Long) = database.withTransaction {
         val account = accounts.getById(id) ?: error("账户不存在")
+        require(database.recurringDao().all().none { it.accountId == id }) { "请先处理关联的周期账单" }
         require(transactions.countByAccount(id) == 0) { "请先处理该账户的全部收支记录" }
         // 没有任何流入或流出时，实际余额等于期初余额。
         require(account.openingBalanceMinor == 0L) { "请先处理账户余额" }
@@ -93,6 +94,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
 
     suspend fun deleteCategory(id: Long, targetId: Long? = null, confirmedRows: Int = 0) = database.withTransaction {
         val category = categories.getById(id) ?: error("分类不存在")
+        require(database.recurringDao().all().none { it.categoryId == id }) { "请先处理关联的周期账单" }
         require(categories.countChildren(id) == 0) { "请先移动或删除下属二级分类" }
         val count = categories.countTransactions(id)
         require(count == confirmedRows) { "关联账单已变化，请重新确认删除" }

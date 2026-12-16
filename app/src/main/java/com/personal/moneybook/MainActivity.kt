@@ -57,7 +57,7 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
     Entries("明细", Icons.Filled.ReceiptLong), Statistics("统计", Icons.Filled.PieChart), Mine("我的", Icons.Filled.Person)
 }
 
-private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data }
+private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data, Recurring }
 
 class MainActivity : DirectoryHost() {
     // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
@@ -111,7 +111,28 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine
         if (screen == AppScreen.Entries) { editId = null; selectedTab = AppTab.Entries }
     }
-    MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+    val preferences = androidx.compose.ui.platform.LocalContext.current.billSettings()
+    var appearance by remember { mutableStateOf(preferences.getString("appearance","跟随系统") ?: "跟随系统") }
+    val dark = appearance == "深色" || (appearance == "跟随系统" && androidx.compose.foundation.isSystemInDarkTheme())
+    val view = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        val window = (view.context as? android.app.Activity)?.window
+        window?.let {
+            it.statusBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark
+        }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
+        val task = scope.launch {
+            try { viewModel.catchUp() } catch (_: Exception) { showMessage("周期账单检查失败，将在下次运行时重试") }
+        }
+        onPauseOrDispose { task.cancel() }
+    }
+    MaterialTheme(colorScheme = bookColors(dark)) {
+        if (screen == AppScreen.Recurring) {
+            RecurringPage(state,viewModel) { screen = AppScreen.Mine }
+            return@MaterialTheme
+        }
         if (screen == AppScreen.Data) {
             Surface(Modifier.fillMaxSize()) {
                 DataPage(state,viewModel.exchange,viewModel::reload) { screen = AppScreen.Mine }
@@ -210,8 +231,12 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 }
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
-                AppScreen.Data -> Unit
-                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { screen = AppScreen.Data })
+                AppScreen.Data, AppScreen.Recurring -> Unit
+                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { screen = AppScreen.Data },
+                    recurring = { screen = AppScreen.Recurring }, appearance = appearance) {
+                    appearance = it
+                    preferences.edit().putString("appearance",it).apply()
+                }
             }
         }
     }
@@ -363,7 +388,19 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 }
 
 @Composable
-private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit) {
+private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
+                     recurring: () -> Unit, appearance: String, change: (String) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) AlertDialog(onDismissRequest = { choosing = false }, title = { Text("外观模式") },
+        text = { Column {
+            listOf("跟随系统","浅色","深色").forEach { label ->
+                Row(Modifier.fillMaxWidth().clickable { change(label); choosing = false },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(appearance == label, null, Modifier.padding(12.dp))
+                    Text(label)
+                }
+            }
+        } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("我的", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineSmall)
         ListItem(
@@ -388,6 +425,13 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
             leadingContent = { Icon(Icons.Filled.ReceiptLong, null) },
             trailingContent = { Icon(Icons.Filled.ArrowForward, null) },
             modifier = Modifier.clickable(onClick = onData)
+        )
+        HorizontalDivider()
+        ListItem(headlineContent = { Text("周期账单") }, supportingContent = { Text("每周、每月、每年自动记账") },
+            leadingContent = { Icon(Icons.Filled.ReceiptLong, null) }, modifier = Modifier.clickable(onClick = recurring))
+        HorizontalDivider()
+        ListItem(headlineContent = { Text("外观模式") }, trailingContent = { Text(appearance) },
+            modifier = Modifier.clickable { choosing = true }
         )
         HorizontalDivider()
     }

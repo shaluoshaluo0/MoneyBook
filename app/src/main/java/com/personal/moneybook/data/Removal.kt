@@ -17,6 +17,7 @@ fun Snapshot.removal(batch: Long?): Removal {
     val remaining = bills.filterNot { it.id in ids }
     val usedAccounts = remaining.mapTo(hashSetOf()) { it.accountId }
     val usedCats = remaining.mapTo(hashSetOf()) { it.categoryId }
+    recurring.forEach { usedAccounts.add(it.accountId); usedCats.add(it.categoryId) }
     val closed = batches.filter { it.closed }.map { it.id }.toSet()
     val candidates = wallets.filter { it.batchId in target || it.batchId in closed }.map { it.id }.toSet()
     val imported = labels.filter { it.batchId in target || it.batchId in closed }.map { it.id }.toSet()

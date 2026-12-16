@@ -218,7 +218,7 @@ class BackupService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         job = CoroutineScope(Dispatchers.IO).launch {
             val db = Room.databaseBuilder(applicationContext,MoneyBookDatabase::class.java,"moneybook.db")
-                .addMigrations(MoneyBookDatabase.MIGRATION_4_5).build()
+                .addMigrations(MoneyBookDatabase.MIGRATION_4_5, MoneyBookDatabase.MIGRATION_5_6).build()
             try {
                 LocalBackup(applicationContext,Exchange(db)).auto(false)
             } catch (_: Exception) {

@@ -82,7 +82,7 @@ internal fun TransactionForm(
                 Column(Modifier.weight(7f).heightIn(min = 76.dp).testTag("transaction_amount")
                     .clickable { calculator = true }, verticalArrangement = Arrangement.Center) {
                     Text("金额（$currency）", style = MaterialTheme.typography.labelLarge)
-                    Text(amount.ifEmpty { "0.00" }, color = MaterialTheme.colorScheme.primary,
+                    Text(amount.ifEmpty { "0.00" }, color = if (kind == TransactionKind.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         fontSize = when { amount.length > 14 -> 18.sp; amount.length > 9 -> 24.sp; else -> 36.sp },
                         lineHeight = 40.sp)
                 }

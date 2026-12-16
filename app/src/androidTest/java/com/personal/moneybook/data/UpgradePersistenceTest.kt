@@ -111,7 +111,7 @@ class UpgradePersistenceTest {
 
     private fun open(context: Context, name: String) =
         Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
-            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5).build()
+            .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5, MoneyBookDatabase.MIGRATION_5_6).build()
 
     private fun writeFixture(context: Context, name: String) {
         assertFalse("已有数据库，拒绝写入", context.getDatabasePath(name).exists())

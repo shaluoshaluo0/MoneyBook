@@ -32,9 +32,11 @@ data class DashboardState(
 class MoneyBookViewModel(
     application: Application,
     private val database: MoneyBookDatabase = Room.databaseBuilder(application, MoneyBookDatabase::class.java, "moneybook.db")
-        .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5)
-        .build()
+        .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5, MoneyBookDatabase.MIGRATION_5_6)
+        .enableMultiInstanceInvalidation().build()
 ) : AndroidViewModel(application) {
+    internal val recurring = com.personal.moneybook.data.RecurringStore(database)
+    internal suspend fun catchUp() = getApplication<Application>().processBills(recurring)
     internal val exchange = com.personal.moneybook.data.Exchange(database)
     private val repository = LedgerRepository(database)
     private val activeLedgerId = MutableStateFlow<Long?>(null)
@@ -61,7 +63,7 @@ class MoneyBookViewModel(
         }
     }
 
-    internal suspend fun reload() { activeLedgerId.value = repository.initialize() }
+    internal suspend fun reload() { activeLedgerId.value = repository.initialize(); catchUp() }
 
     suspend fun saveTransaction(draft: TransactionDraft): Long =
         repository.saveTransaction(activeLedgerId.value ?: error("账本尚未准备好"), draft)

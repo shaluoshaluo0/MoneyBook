@@ -8,7 +8,7 @@ import java.util.zip.*
 data class Archive(val time: Long, val version: String, val data: Snapshot) {
     fun summary() = java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString()+
         " · "+version+"\n账本 "+data.ledgers.size+"，账户 "+data.accounts.size+"，分类 "+data.categories.size+
-        "，账单 "+data.bills.size+"，活动批次 "+data.batches.count { !it.closed }
+        "，账单 "+data.bills.size+"，周期规则 "+data.recurring.size+"，活动批次 "+data.batches.count { !it.closed }
 }
 
 private const val MAX_BYTES = 48L*1024*1024
@@ -69,9 +69,15 @@ object Backup {
         for (v in s.wallets) { writeLong(v.id); writeLong(v.batchId) }
         writeInt(s.labels.size)
         for (v in s.labels) { writeLong(v.id); writeLong(v.batchId) }
+        writeInt(s.recurring.size)
+        for (v in s.recurring) {
+            writeLong(v.id); writeLong(v.accountId); writeLong(v.categoryId); writeLong(v.amount)
+            string(v.note); writeLong(v.firstDay); writeInt(v.seconds); string(v.frequency)
+            writeLong(v.nextIndex); writeBoolean(v.paused)
+        }
     }
 
-    private fun DataInputStream.decode(): Snapshot {
+    private fun DataInputStream.decode(schema: Int): Snapshot {
         val settings = Preferences(1,string(),string(),readInt())
         return Snapshot(
             rows { LedgerEntity(readLong(),string(),string(),readBoolean()) },
@@ -83,7 +89,11 @@ object Backup {
                 readInt(),readInt(),readInt(),readInt(),readInt(),readInt(),readInt(),readBoolean()) },
             rows { TransactionOrigin(readLong(),readLong()) },
             rows { AccountOrigin(readLong(),readLong()) },
-            rows { CategoryOrigin(readLong(),readLong()) }, settings
+            rows { CategoryOrigin(readLong(),readLong()) }, settings,
+            if (schema == 5) emptyList() else rows {
+                RecurringBill(readLong(),readLong(),readLong(),readLong(),string(),readLong(),readInt(),
+                    string(),readLong(),readBoolean())
+            }
         )
     }
 
@@ -99,7 +109,7 @@ object Backup {
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("manifest"))
             DataOutputStream(zip).apply {
-                writeInt(1); writeInt(5); string(archive.version); writeLong(archive.time)
+                writeInt(1); writeInt(6); string(archive.version); writeLong(archive.time)
                 string("data.bin"); writeInt(stream.size()); string("SHA-256"); write(md.digest()); flush()
             }
             zip.closeEntry()
@@ -114,7 +124,9 @@ object Backup {
             val payload = requireNotNull(zip.getEntry("data.bin"))
             require(manifest.size in 1..1024 && payload.size in 1..MAX_BYTES)
             val input = DataInputStream(zip.getInputStream(manifest))
-            require(input.readInt() == 1 && input.readInt() == 5) { "不支持此备份版本" }
+            require(input.readInt() == 1)
+            val schema = input.readInt()
+            require(schema in 5..6) { "不支持此备份版本" }
             val version = input.string()
             require(version.matches(Regex("""0\.1\.0-test\.\d{1,10}""")))
             val time = input.readLong()
@@ -135,7 +147,7 @@ object Backup {
             }
             require(count == payload.size && MessageDigest.isEqual(expected,md.digest())) { "备份校验失败" }
             val data = DataInputStream(zip.getInputStream(payload).buffered())
-            val result = data.decode()
+            val result = data.decode(schema)
             require(data.read() == -1)
             validate(result)
             return Archive(time,version,result)
@@ -162,6 +174,11 @@ object Backup {
         for (c in s.categories) {
             require(c.kind in listOf("income","expense") && c.name.isNotBlank())
             c.parentId?.let { require(cats.getValue(it).kind == c.kind && cats.getValue(it).parentId == null) }
+        }
+        index(s.recurring) { it.id }
+        for (rule in s.recurring) {
+            rule.validate()
+            require(rule.accountId in accounts && rule.categoryId in cats)
         }
         val sums = mutableMapOf<Long,Long>()
         for (b in s.bills) {
@@ -195,6 +212,7 @@ internal suspend fun Exchange.replace(before: Snapshot, replacement: Snapshot?) 
     require(snapshot() == before) { "当前数据已变化，请重新操作" }
     val dao = db.exchangeDao()
     replacement?.let { Backup.validate(it) }
+    db.recurringDao().clear()
     dao.clearBills()
     dao.clearAccounts()
     dao.clearCategories()
@@ -214,6 +232,7 @@ internal suspend fun Exchange.replace(before: Snapshot, replacement: Snapshot?) 
         replacement.wallets.forEach { dao.wallet(it) }
         replacement.labels.forEach { dao.label(it) }
         dao.settings(replacement.prefs)
+        replacement.recurring.forEach { db.recurringDao().insert(it) }
         check(snapshot() == replacement) { "恢复核对失败" }
     }
     Unit
