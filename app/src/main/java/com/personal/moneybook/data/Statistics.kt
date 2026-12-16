@@ -67,6 +67,12 @@ class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, sour
             (if (leaf != null) it.categoryId == leaf else it.categoryId == parent || byId[it.categoryId]?.parentId == parent) &&
                 (period == null || filter.index(it) == period)
         }
+    fun parentMonths(kind: String, parent: Long): List<Bar> {
+        require(filter.mode == PeriodMode.YEAR)
+        val months = details(kind,parent,null).groupBy(filter::index)
+        return filter.periods.map { Bar(it,months[it].orEmpty().total()) }
+    }
+
     fun bars(leaf: Long? = null): List<Bar> {
         if (leaf == null && filter.mode == PeriodMode.CUSTOM) return emptyList()
         val buckets = (if (leaf == null) rows else rows.filter { it.categoryId == leaf }).groupBy(filter::index)

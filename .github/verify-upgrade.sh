@@ -19,7 +19,7 @@ check_phase() {
   echo "升级检查通过 $phase versionCode=$expected"
 }
 
-test "$code" = 15
+test "$code" = 16
 if [[ ${1:-} == fresh ]]; then
   adb install -t inputs/current.apk
   adb install -t inputs/instrumentation.apk
@@ -49,6 +49,8 @@ adb install -r -t inputs/test13.apk
 check_phase after 13
 adb install -r -t inputs/test14.apk
 check_phase after 14
+adb install -r -t inputs/test15.apk
+check_phase after 15
 adb install -r -t inputs/current.apk
 check_phase after "$code"
 

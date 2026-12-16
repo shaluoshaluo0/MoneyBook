@@ -64,7 +64,7 @@ def idle_picker():
 
 
 def choose(letter):
-    click("选择备份目录" if letter == "A" else "更换备份目录")
+    click("选择备份目录" if letter == "A" else "从内部存储根目录重新选择")
     idle_picker()
     if letter == "A" or find(nodes(), "AAAMB14B") is None:
         click("AAAMB14A", True)
@@ -107,7 +107,7 @@ backup()
 a = archives("A")
 assert len(a) == 1 and not archives("B")
 print("首次授权后实际写入 A", flush=True)
-click("‹ 返回")
+click("返回")
 click("自动备份设置", True)
 choose("B")
 backup()
@@ -138,13 +138,14 @@ for _ in range(90):
     time.sleep(2)
 else:
     raise RuntimeError("模拟器重启超时")
+time.sleep(8)
 shell("wm", "dismiss-keyguard")
 open_settings()
 backup()
 assert len(archives("B")) == 3 and b < archives("B") and a == archives("A")
 print("模拟器重启后持久授权有效，实际写入 B 并保留 A")
 
-click("‹ 返回")
+click("返回")
 click("目录选择对照测试", True)
 for mode in ("A", "B"):
     click("方案 "+mode+" · .*", True)

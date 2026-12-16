@@ -61,11 +61,11 @@ internal fun readable(argb: Long): Color {
 }
 
 @Composable
-internal fun CategoryIcon(category: CategoryEntity?) {
+internal fun CategoryIcon(category: CategoryEntity?, chartTint: Color? = null) {
     val name = category?.name.orEmpty()
     val glyph = resolvedGlyph(category?.icon, name)
     val argb = category?.colorArgb?.takeIf { it in palette } ?: palette[defaults(name).second]
-    Icon(painterResource(glyph.drawable), "分类图标，${glyph.label}", Modifier.size(26.dp), tint = readable(argb))
+    Icon(painterResource(glyph.drawable), "分类图标，${glyph.label}", Modifier.size(26.dp), tint = chartTint ?: readable(argb))
 }
 
 @Composable

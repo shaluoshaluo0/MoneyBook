@@ -131,9 +131,9 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             Text(folder)
             val saved = service.local.getString("tree",null)
             if (saved != tree) Text("新目录尚未保存，自动备份仍使用原设置。")
-            OutlinedButton({
-                host?.chooseDirectory("备份",ActivityResultContracts.StartActivityForResult(),
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),service::trace) { result ->
+            fun pickDirectory(label: String, intent: Intent) {
+                host?.chooseDirectory(label,ActivityResultContracts.StartActivityForResult(),
+                    intent,service::trace) { result ->
                     val uri = result?.data?.data
                     when {
                         result == null -> info = "无法启动选择器或返回结果不匹配，请重试。"
@@ -143,8 +143,18 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
                         else -> pendingDirectory = result
                     }
                 }
-            },enabled = host != null && !host.selecting && pendingDirectory == null) {
+            }
+            val canPick = host != null && !host.selecting && pendingDirectory == null
+            OutlinedButton({ pickDirectory("备份",Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) },enabled = canPick) {
                 Text(if (saved == null) "选择备份目录" else "更换备份目录")
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                TextButton({
+                    val storage = context.getSystemService(android.os.storage.StorageManager::class.java)
+                    val intent = runCatching { storage?.primaryStorageVolume?.createOpenDocumentTreeIntent() }.getOrNull()
+                    if (intent == null) info = "无法打开内部存储，请使用上方的目录选择按钮。"
+                    else pickDirectory("内部存储",intent)
+                },enabled = canPick) { Text("从内部存储根目录重新选择") }
             }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0

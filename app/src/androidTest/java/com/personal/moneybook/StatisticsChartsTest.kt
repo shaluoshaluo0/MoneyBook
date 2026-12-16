@@ -8,6 +8,14 @@ import org.junit.*
 
 class StatisticsChartsTest {
     @get:Rule val rule = createComposeRule()
+    @Test fun duplicateColors() {
+        val ranks = (1L..24L).map { Rank(CategoryEntity(it,"分类"+it,"expense"),it.toBigDecimal()) }
+        rule.setContent {
+            val colors = chartColors(ranks)
+            Assert.assertEquals(24,colors.values.toSet().size)
+        }
+    }
+
     @Test fun sectorsAndBars() {
         var opened = 0L
         val rank = Rank(CategoryEntity(1,"交通","expense"),120.toBigDecimal())

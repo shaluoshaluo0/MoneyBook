@@ -262,7 +262,7 @@ class ManagementUiTest {
                 rule.onNodeWithText("取消").performClick()
                 assertEquals(1,vm.state.value.transactions.size)
             }
-            rule.onNodeWithText("‹ 返回").performClick()
+            rule.onNodeWithContentDescription("返回").performClick()
         }
     }
 }

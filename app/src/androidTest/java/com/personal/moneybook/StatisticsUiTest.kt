@@ -119,6 +119,9 @@ class StatisticsUiTest {
         scroll("ring")
         tag("ring").performTouchInput { click(percentOffset(.93f,.5f)) }
         ready()
+        tag("bar_1").assertExists()
+        click("bar_12")
+        tag("bar_hint").assertTextContains("40.00",substring = true)
         shot("S05")
         scroll("rank_1")
         click("rank_1")
@@ -130,6 +133,7 @@ class StatisticsUiTest {
         rule.waitUntil(10000) { rule.onAllNodesWithText("暂无符合条件的账单").fetchSemanticsNodes().isNotEmpty() }
         click("stat_back")
         click("stat_back")
+        scroll("choose_period")
         tag("choose_period").assertTextEquals("2026年")
         scroll("rank_3")
         click("rank_3")

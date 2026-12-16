@@ -12,6 +12,20 @@ class StatisticsTest {
     private fun row(date: LocalDate, id: Long, amount: Long, kind: String = "expense") =
         TransactionRow(1,kind,amount,"CNY",1,id,date.toEpochDay(),"","",null,86399)
 
+    @Test fun parentMonthsIncludeDirectAndChildrenOnce() {
+        val report = Statistics(ScopeFilter.year(day).copy(account=1),cats,listOf(
+            row(day,1,100),row(day,2,300),row(day.withMonth(12),3,500),
+            row(day,2,7).copy(currencyCode="USD"),row(day,2,8).copy(accountId=2),
+            row(day.minusYears(1),1,99),row(day,4,90,"income")))
+        val bars = report.parentMonths("expense",1)
+        assertEquals((1..12).toList(),bars.map { it.period })
+        assertEquals("4.00",bars[1].first.display("CNY"))
+        assertEquals("5.00",bars.last().first.display("CNY"))
+        assertEquals(10,bars.count { it.first.signum()==0 })
+        assertEquals(report.ranks("expense").single().amount,bars.sumOf { it.first })
+        assertEquals("0.90",report.parentMonths("income",4)[1].first.display("CNY"))
+    }
+
     @Test fun calendar() {
         for (date in listOf(LocalDate.now(),day,day.minusYears(1),day.plusMonths(2),day.minusMonths(1))) {
             val bars = Statistics(ScopeFilter.month(date),cats,emptyList()).bars()

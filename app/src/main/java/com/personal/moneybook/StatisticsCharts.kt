@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -25,15 +26,43 @@ import androidx.compose.ui.graphics.drawscope.inset
 internal fun chartColor(c: CategoryEntity) =
     readable(c.colorArgb.takeIf { it in palette } ?: palette[defaults(c.name).second])
 
+// 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
+@Composable
+internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
+    val choices = listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
+    val preferred = ranks.map { chartColor(it.category) }
+    val reserved = preferred.toSet()
+    val used = mutableSetOf<Color>()
+    var next = 0
+    val result = mutableMapOf<Long,Color>()
+    ranks.forEachIndexed { i, rank ->
+        var color = preferred[i]
+        if (color in used) {
+            color = choices.firstOrNull { it !in used && it !in reserved } ?: run {
+                var extra: Color
+                do {
+                    val hue = ((next * 137.508) % 360).toFloat().coerceAtMost(359.999f)
+                    val lightness = .36f + (next++ / 360 % 23) * .012f
+                    extra = readable(Color.hsl(hue,.68f,lightness).toArgb().toLong() and 0xffffffffL)
+                } while (next < 100000 && (extra in used || extra in reserved))
+                extra
+            }
+        }
+        used.add(color)
+        result[rank.category.id] = color
+    }
+    return result
+}
+
 private fun BigDecimal.fraction(total: BigDecimal) =
     if (total.signum() == 0) 0f else (toDouble() / total.toDouble()).toFloat()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Distribution(ranks: List<Rank>, label: String, code: String, open: (Long) -> Unit) {
+internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints: Map<Long,Color> = chartColors(ranks), open: (Long) -> Unit) {
     val total = ranks.sumOf { it.amount }
     val active = ranks.filter { it.amount.signum() > 0 }
-    val colors = active.map { chartColor(it.category) }
+    val colors = active.map { tints.getValue(it.category.id) }
     val empty = MaterialTheme.colorScheme.outlineVariant
     val select by rememberUpdatedState(open)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -55,7 +84,8 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, open: 
             inset(stroke / 2) {
                 active.forEachIndexed { i, rank ->
                     val angle = rank.amount.fraction(total) * 360
-                    drawArc(colors[i], start, angle, false, style = Stroke(stroke))
+                    val gap = if (active.size > 1) minOf(.9f,angle * .12f) else 0f
+                    drawArc(colors[i], start + gap/2, angle - gap, false, style = Stroke(stroke))
                     start += angle
                 }
             }
@@ -77,12 +107,11 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, open: 
 }
 
 @Composable
-internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, open: (Long) -> Unit) {
+internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color, open: (Long) -> Unit) {
     val c = rank.category
-    val tint = chartColor(c)
     Column(Modifier.fillMaxWidth().testTag("rank_${c.id}").clickable { open(c.id) }.padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CategoryIcon(c)
+            CategoryIcon(c,tint)
             Text(c.name, Modifier.weight(1f).padding(horizontal = 8.dp))
             Column(Modifier.weight(1.4f), horizontalAlignment = Alignment.End) {
                 Text(rank.amount.display(code))

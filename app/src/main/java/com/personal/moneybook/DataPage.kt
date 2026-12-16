@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -24,6 +26,7 @@ import java.time.format.DateTimeFormatter
 
 internal fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss",java.util.Locale.ROOT))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend () -> Unit, close: () -> Unit) {
     var page by rememberSaveable { mutableStateOf("数据管理") }
@@ -68,12 +71,15 @@ internal fun DataPage(state: DashboardState, exchange: Exchange, reload: suspend
         }
     }
     BackHandler { back() }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 18.dp)) {
-        TextButton(onClick = ::back) { Text("‹ 返回") }
-        Text(page,style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        CenterAlignedTopAppBar(
+            title = { Text(page) },
+            navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.Default.ArrowBack,"返回") } },
+            windowInsets = WindowInsets(0,0,0,0)
+        )
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         else key(page) {
-            Column(Modifier.fillMaxSize().testTag("data_scroll").verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().testTag("data_scroll").verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (page) {
                     "数据管理" -> {
                         for (item in listOf("CSV 账单导入","CSV 账单导出","完整数据备份","完整数据恢复","自动备份设置","清除全部数据")) {
