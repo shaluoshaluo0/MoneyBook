@@ -139,11 +139,7 @@ internal fun TransactionForm(
             }
         }
     }
-    Box(modifier.fillMaxSize().silverWash()) {
-        if (LocalDragonTheme.current) androidx.compose.foundation.Image(
-            silverArt(R.drawable.dragon_full), null,
-            Modifier.align(Alignment.CenterStart).fillMaxWidth(.62f).fillMaxHeight(.78f), alpha = .34f)
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
+    BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
         val compact = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.3f || path.length > 35
         val scrollFooter = maxHeight < 200.dp
         Column(Modifier.fillMaxSize()) {
@@ -154,7 +150,6 @@ internal fun TransactionForm(
             }
             if (!scrollFooter) footer()
         }
-    }
     }
     if (calculator) CalculatorDialog(amount, currency, { calculator = false }) { amount = it; calculator = false }
     if (showDate) {
