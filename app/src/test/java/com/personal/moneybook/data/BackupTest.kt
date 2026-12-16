@@ -37,8 +37,43 @@ class BackupTest {
             reject(entries-"manifest")
             reject(entries+("../other" to byteArrayOf()))
             reject(entries+("manifest" to entries.getValue("manifest").clone().apply { this[3]=2 }))
-            reject(entries+("manifest" to entries.getValue("manifest").clone().apply { this[7]=6 }))
+            reject(entries+("manifest" to entries.getValue("manifest").clone().apply { this[7]=7 }))
             reject(entries+("data.bin" to entries.getValue("data.bin").clone().apply { this[lastIndex]=1 }))
+        } finally { file.delete() }
+    }
+
+    @Test fun readLegacyArchiveWithoutRules() {
+        val file = File.createTempFile("legacy",".zip")
+        try {
+            val expected = Archive(123,"0.1.0-test.16",data)
+            Backup.write(file,expected)
+            val payload = ZipFile(file).use { zip ->
+                zip.getInputStream(zip.getEntry("data.bin")).readBytes().dropLast(4).toByteArray()
+            }
+            ZipOutputStream(file.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("data.bin"))
+                zip.write(payload)
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("manifest"))
+                java.io.DataOutputStream(zip).apply {
+                    writeInt(1)
+                    writeInt(5)
+                    fun field(text: String) {
+                        val bytes = text.toByteArray()
+                        writeInt(bytes.size)
+                        write(bytes)
+                    }
+                    field(expected.version)
+                    writeLong(expected.time)
+                    field("data.bin")
+                    writeInt(payload.size)
+                    field("SHA-256")
+                    write(java.security.MessageDigest.getInstance("SHA-256").digest(payload))
+                    flush()
+                }
+                zip.closeEntry()
+            }
+            assertEquals(expected,Backup.read(file))
         } finally { file.delete() }
     }
 

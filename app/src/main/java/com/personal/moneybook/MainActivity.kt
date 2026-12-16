@@ -93,6 +93,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Entries) }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var screen by rememberSaveable { mutableStateOf(AppScreen.Entries) }
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editTransaction = state.transactions.firstOrNull { it.id == editId }
@@ -190,14 +191,14 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
             bottomBar = navigation
         ) { padding ->
             when (screen) {
-                AppScreen.Entries -> EntriesPage(
+                AppScreen.Entries -> pages.SaveableStateProvider("entries") { EntriesPage(
                     state = state,
                     month = month, selectMonth = { snackbar.currentSnackbarData?.dismiss(); month = it },
                     expanded = balancesOpen, toggle = { balancesOpen = !balancesOpen },
                     modifier = Modifier.padding(padding),
                     onEdit = { editId = it.id; screen = AppScreen.Transaction },
                     onDelete = { deleteCandidate = it }
-                )
+                ) }
                 AppScreen.Statistics -> Unit
                 AppScreen.Transaction -> if (!state.loading && (editId == null || editTransaction != null)) {
                     // 同一张表单成功后永不再提交，连点回调即使晚于事务完成也不能重入。

@@ -19,13 +19,13 @@ internal suspend fun Context.processBills(store: RecurringStore) {
         jobs.cancel(513)
         return
     }
+    val count = store.post(LocalDateTime.now())
     if (jobs.getPendingJob(513) == null) {
         check(jobs.schedule(JobInfo.Builder(513, ComponentName(this, RecurringService::class.java))
             .setPeriodic(15 * 60_000L).setPersisted(true).build()) == JobScheduler.RESULT_SUCCESS) {
             "无法安排后台记账"
         }
     }
-    val count = store.post(LocalDateTime.now())
     if (count == 0 || !billSettings().getBoolean("notify", false)) return
     if (Build.VERSION.SDK_INT >= 33 &&
         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

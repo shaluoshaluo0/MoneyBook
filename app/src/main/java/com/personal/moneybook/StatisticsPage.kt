@@ -211,7 +211,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                     item {
                         if (annual) PeriodControl(filter) { leafYear = it.start }
                         Text(context,style = MaterialTheme.typography.bodySmall)
-                        Text("总$label  ${child.amount.display(currency)}",style = MaterialTheme.typography.headlineSmall)
+                        Text("总$label  ${child.amount.display(currency)}",color = if (kind == "expense") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style = MaterialTheme.typography.headlineSmall)
                         Text("${unit}均$label  ${stats.average(child.amount).display(currency)}  ·  占$name ${child.amount.share(parentRank.amount)}")
                         Text(if (annual) "按全年 12 个月计算" else "按涉及的 ${filter.periods.count()} 个年份计算，首尾年只计所选日期",
                             style = MaterialTheme.typography.bodySmall)
@@ -229,7 +229,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                             detail = true
                         }.padding(vertical = 10.dp),Arrangement.SpaceBetween) {
                             Text("${bar.period}$unit")
-                            Text("${bar.first.display(currency)}  ›")
+                            Text("${bar.first.display(currency)}  ›", color = if (kind == "expense") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -319,7 +319,11 @@ private fun FilledTonalCardContent(stats: Statistics) {
                 Column(Modifier.weight(1f)) {
                     Text(name,style = MaterialTheme.typography.labelMedium)
                     Text(value.display(stats.filter.currency), Modifier.horizontalScroll(rememberScrollState()).testTag("sum_$name"),
-                        style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        color = when(name) {
+                            "收入" -> MaterialTheme.colorScheme.primary
+                            "支出" -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 }
             }
         }

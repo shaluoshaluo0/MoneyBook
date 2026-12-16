@@ -28,6 +28,8 @@ interface RecurringDao {
     @Insert suspend fun insert(value: RecurringBill): Long
     @Update suspend fun update(value: RecurringBill)
     @Delete suspend fun delete(value: RecurringBill)
+    @Query("SELECT COALESCE(SUM(CASE WHEN kind='income' THEN amountMinor ELSE -amountMinor END),0) FROM transactions WHERE accountId=:accountId")
+    suspend fun net(accountId: Long): Long
     @Query("DELETE FROM recurring") suspend fun clear()
 }
 
@@ -67,13 +69,17 @@ class RecurringStore(private val db: MoneyBookDatabase) {
                     val through = if (now.toLocalTime().toSecondOfDay() < current.seconds)
                         now.toLocalDate().minusDays(1) else now.toLocalDate()
                     val dates = current.schedule().dueDates(current.nextIndex, through).take(64).toList()
+                    if (dates.isEmpty()) return@withTransaction 0
+                    var net = dao.net(account.id)
                     for (day in dates) {
+                        net = Math.addExact(net, if (category.kind == "income") current.amount else -current.amount)
+                        Math.addExact(account.openingBalanceMinor, net)
                         ledger.saveTransaction(account.ledgerId, TransactionDraft(
                             kind = category.kind, amountMinor = current.amount, accountId = account.id,
                             categoryId = category.id, date = day, note = current.note, secondOfDay = current.seconds
                         ))
                     }
-                    if (dates.isNotEmpty()) dao.update(current.copy(nextIndex = current.nextIndex + dates.size))
+                    dao.update(current.copy(nextIndex = current.nextIndex + dates.size))
                     dates.size
                 }
                 count += added

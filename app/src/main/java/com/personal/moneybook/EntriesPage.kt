@@ -23,6 +23,19 @@ import androidx.compose.ui.unit.sp
 import java.time.YearMonth
 import androidx.compose.foundation.lazy.itemsIndexed
 
+private val entryQuerySaver = androidx.compose.runtime.saveable.listSaver<EntryQuery, Any>(
+    save = { q -> listOf(q.text, q.kind.orEmpty(), q.category ?: 0L, q.account ?: 0L,
+        q.min?.toPlainString().orEmpty(), q.max?.toPlainString().orEmpty(),
+        q.period?.start?.toString().orEmpty(), q.period?.end?.toString().orEmpty()) },
+    restore = { fields ->
+        EntryQuery(fields[0] as String, (fields[1] as String).ifEmpty { null },
+            (fields[2] as Long).takeIf { it != 0L }, (fields[3] as Long).takeIf { it != 0L },
+            (fields[4] as String).toBigDecimalOrNull(), (fields[5] as String).toBigDecimalOrNull(),
+            if (fields[6] == "") null else ScopeFilter(PeriodMode.CUSTOM,
+                LocalDate.parse(fields[6] as String),LocalDate.parse(fields[7] as String)))
+    }
+)
+
 @Composable
 internal fun EntriesPage(
     state: DashboardState, month: YearMonth?, selectMonth: (YearMonth?) -> Unit,
@@ -31,7 +44,7 @@ internal fun EntriesPage(
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
-    var query by remember { mutableStateOf(EntryQuery()) }
+    var query by rememberSaveable(stateSaver = entryQuerySaver) { mutableStateOf(EntryQuery()) }
     var advanced by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(searching) { searching = false }
     val rows = remember(month, state.transactions, state.categories, searching, query) {
@@ -48,7 +61,8 @@ internal fun EntriesPage(
                 placeholder = { Text("备注、分类或账户") },
                 leadingIcon = { IconButton({ searching = false }) { Icon(Icons.Default.ArrowBack,"退出搜索") } },
                 trailingIcon = { IconButton({ advanced = true }) { Icon(Icons.Default.FilterList,"高级筛选") } })
-            Text("共 ${rows.size} 笔 · 全部历史或所选日期范围", Modifier.padding(12.dp))
+            val range = query.period?.let { "${it.start} 至 ${it.end}" } ?: "全部历史"
+            Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
             if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
         } else {
         Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
