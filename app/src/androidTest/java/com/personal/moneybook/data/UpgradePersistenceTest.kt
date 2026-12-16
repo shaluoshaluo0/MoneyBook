@@ -146,6 +146,11 @@ class UpgradePersistenceTest {
         else if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode == 11)
             Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
                 .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3, MoneyBookDatabase.MIGRATION_3_4).build()
+        // test.12 至 test.16 的应用包只提供到 Room v5 的迁移对象。
+        else if (context.packageManager.getPackageInfo(context.packageName, 0).versionCode < 17)
+            Room.databaseBuilder(context, MoneyBookDatabase::class.java, name)
+                .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3,
+                    MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5).build()
         else open(context, name)
         try {
             checkFixture(db)
