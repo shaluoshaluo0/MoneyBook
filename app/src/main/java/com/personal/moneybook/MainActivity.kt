@@ -401,10 +401,10 @@ private fun MinePage(modifier: Modifier, ledgerName: String, onAccounts: () -> U
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         DragonSky {
-        Row(Modifier.fillMaxWidth(.65f).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(.62f).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (LocalDragonTheme.current) DragonAvatar()
             Column(Modifier.padding(start = 14.dp)) {
-                Text(ledgerName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(ledgerName, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("记录生活里的每一笔", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -434,7 +434,7 @@ private fun MinePage(modifier: Modifier, ledgerName: String, onAccounts: () -> U
             }
         }
         }
-        if (LocalDragonTheme.current) Image(painterResource(R.drawable.dragon_full), null, Modifier.align(Alignment.CenterHorizontally).height(180.dp).width(120.dp), contentScale = ContentScale.Fit)
+        if (LocalDragonTheme.current) Image(painterResource(R.drawable.dragon_full), null, Modifier.align(Alignment.CenterHorizontally).height(180.dp).width(120.dp).feather(), contentScale = ContentScale.Fit)
     }
 }
 

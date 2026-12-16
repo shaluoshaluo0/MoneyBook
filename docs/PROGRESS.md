@@ -223,3 +223,9 @@ Room v6、账务计算、分类账户、CSV、备份恢复及周期记账逻辑�
 [固定签名覆盖安装 #15](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49877464337) 通过 test.6 至 test.18 逐版升级、全新安装和跨安装恢复。已下载[验证归档](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49877464337/artifacts/17037770857)，归档 SHA-256 为 cc1ccaab21f601bf16f6939bb9c5a53737a9f629d63a9f34a666f0e327a2d6fe。APK 为 17,573,302 字节，SHA-256 为 f008e24e2d01e92432984f42a8a014392ff2e2ddc673fa5fb813da4cd4ef40de。单一固定证书 v2、v3 验签通过。
 
 本机签名包位于 deliveries/MoneyBook-0.1.0-test.18.apk。模拟器验证使用 API 35，Galaxy S24+ Android 16 的实际布局、视觉与交互仍待真机验收。正式发布身份五项尚未确认。
+
+## test.19 白银龙娘界面与账单多选（验证中）
+
+三个主页取消顶部大标题，统计首页取消右上返回入口，分类下钻保留返回。明细月份与搜索、账本信息分别合入插画区域。记账使用原图背景，趋势保留双色柱状图和点按金额，分类环形图沿用原统计数据。
+
+明细长按选择，单选可编辑，删除需确认数量。仓库在同一 Room 事务内核对账本并逐条删除，任一失败回滚。Room v6、权限、CSV 和备份逻辑未改。新增多选及回滚回归用例，待 CI 和固定签名验收。

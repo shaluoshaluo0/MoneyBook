@@ -142,7 +142,7 @@ internal fun TransactionForm(
     Box(modifier.fillMaxSize().silverWash()) {
         if (LocalDragonTheme.current) androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.dragon_full), null,
-            Modifier.align(Alignment.CenterStart).fillMaxWidth(.62f).fillMaxHeight(.78f), alpha = .19f)
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(.62f).fillMaxHeight(.78f).feather(), alpha = .34f)
     BoxWithConstraints(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
         val compact = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.3f || path.length > 35
         val scrollFooter = maxHeight < 200.dp

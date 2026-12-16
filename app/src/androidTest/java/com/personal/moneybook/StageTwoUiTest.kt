@@ -36,7 +36,7 @@ class StageTwoUiTest {
     private val state = DashboardState(1, listOf(cash, cash.copy(id = 2, name = "银行卡")), categories,
         listOf(TransactionRow(1, "expense", 2000, "CNY", 1, 101, today.toEpochDay(), "午餐", "现金", "三餐", 43200)),
         loading = false)
-    private fun tag(s: String) = rule.onNodeWithTag(s, useUnmergedTree = true)
+    private fun tag(s: String) = rule.onNodeWithTag(s, useUnmergedTree = s.startsWith("title_") || s.startsWith("detail_") || s.startsWith("amount_"))
     private fun shot(name: String) {
         rule.waitForIdle()
         captureWindow(name)
