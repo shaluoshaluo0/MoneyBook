@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -68,9 +71,9 @@ internal fun DragonSky(chibi: Boolean = false, content: @Composable () -> Unit) 
                     drawLine(Color.White, point-arm, point+arm, 1.dp.toPx())
                 }
             }
-            Image(painterResource(if (chibi) R.drawable.dragon_chibi else R.drawable.dragon_header),
+            Image(if (chibi) painterResource(R.drawable.dragon_chibi) else silverArt(R.drawable.dragon_header),
                 null, Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (chibi) .32f else .42f)
-                    .height(if (chibi) 94.dp else 120.dp).then(if (chibi) Modifier else Modifier.feather()),
+                    .height(if (chibi) 94.dp else 120.dp),
                 alignment = Alignment.Center, contentScale = ContentScale.Fit)
         }
         content()
@@ -84,11 +87,34 @@ internal fun DragonAvatar(modifier: Modifier = Modifier) {
         alignment = Alignment.TopCenter)
 }
 
-internal fun Modifier.feather() = graphicsLayer {
-    compositingStrategy = CompositingStrategy.Offscreen
-}.drawWithContent {
-    drawContent()
-    drawRect(Brush.horizontalGradient(0f to Color.Transparent, .24f to Color.Black,
-        .86f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-    drawRect(Brush.verticalGradient(.76f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+// 只移除与边缘连通的白底，保留发丝和礼服内部的高光。
+@Composable
+internal fun silverArt(resource: Int): BitmapPainter {
+    val resources = LocalContext.current.resources
+    return remember(resources, resource) {
+        val source = android.graphics.BitmapFactory.decodeResource(resources, resource)
+        val w = source.width
+        val h = source.height
+        val pixels = IntArray(w*h)
+        source.getPixels(pixels, 0, w, 0, 0, w, h)
+        val queue = IntArray(pixels.size)
+        var count = 0
+        fun visit(i: Int) {
+            val c = pixels[i]
+            if (c == 0 || (c shr 16 and 255) < 247 || (c shr 8 and 255) < 247 || (c and 255) < 247) return
+            pixels[i] = 0
+            queue[count++] = i
+        }
+        for (y in 0 until h) { visit(y*w); visit(y*w+w-1) }
+        for (x in 0 until w) { visit(x); visit((h-1)*w+x) }
+        var next = 0
+        while (next < count) {
+            val i = queue[next++]
+            if (i % w > 0) visit(i-1)
+            if (i % w < w-1) visit(i+1)
+            if (i >= w) visit(i-w)
+            if (i < pixels.size-w) visit(i+w)
+        }
+        BitmapPainter(android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap())
+    }
 }

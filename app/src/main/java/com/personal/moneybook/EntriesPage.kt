@@ -219,7 +219,7 @@ internal fun EntriesPage(
                             .combinedClickable(onLongClickLabel = "选择账单", onLongClick = {
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 toggleRow()
-                            }, onClick = { if (picking) toggleRow() }).padding(end = 10.dp),
+                            }, onClick = { if (picking) toggleRow() }).padding(end = if (picking || messages == null) 10.dp else 68.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             if (picking) Icon(if (marked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                 null, Modifier.padding(start = 10.dp), tint = MaterialTheme.colorScheme.primary)

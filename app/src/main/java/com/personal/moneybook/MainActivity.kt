@@ -434,7 +434,7 @@ private fun MinePage(modifier: Modifier, ledgerName: String, onAccounts: () -> U
             }
         }
         }
-        if (LocalDragonTheme.current) Image(painterResource(R.drawable.dragon_full), null, Modifier.align(Alignment.CenterHorizontally).height(180.dp).width(120.dp).feather(), contentScale = ContentScale.Fit)
+        if (LocalDragonTheme.current) Image(silverArt(R.drawable.dragon_full), null, Modifier.align(Alignment.CenterHorizontally).height(180.dp).width(120.dp), contentScale = ContentScale.Fit)
     }
 }
 
