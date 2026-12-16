@@ -205,3 +205,9 @@ test.4、test.3 及公开前整改记录保留在后续章节。
 ### test.17 开发分支验证（2026-12-16）
 
 首轮 #71 仪器 54 项通过，JVM 旧测试仍将格式 6 视作无效而失败。改用格式 7 验证拒绝未知版本，增加 v5 备份读取、搜索组合测试及周期金额溢出保护。开发分支 codex/phase6-test17 的源码 d068a4a 在 [Android CI #72](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49804554376) 两项任务均成功。JVM 31 项、API 35 模拟器 54 项通过，包含并发补记、恢复防重及旧格式读取。Lint 和 Debug 构建通过，未核对警告数。未合入主分支、未签名交付、未验证固定签名覆盖升级或真机后台执行。界面及动画仍需对照效果图逐项完善。正式发布身份未确认。
+
+### test.17 已交付，待真机验收（2026-12-16）
+
+首次固定签名升级在 test.12 因测试程序引用仅 v6 存在的迁移方法失败。按安装版本选择迁移方法后重新构建与签名。最终源码 3778196，公开签名记录 5746462。[Android CI #74](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49809231541) 两项任务成功，JVM 31 项、API 35 仪器 54 项通过，Lint 0 错误、41 警告、1 条提示。输入归档 17006886591 及三份输入摘要已核对。
+
+[固定签名覆盖安装 #14](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49811488044) 在隔离模拟器上从 test.6 逐版验证至 test.17，包含 test.16 原包。全新安装与跨安装恢复通过。[交付归档](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49811488044/artifacts/17007601667) SHA-256 为 56ba06df394e749ccd75c70703a7ed5973885530a2a9c23471dbf320fcfc02eb。内含 APK 17,290,335 字节，SHA-256 为 b2f4dcc382189c58a54807157e98553f8e8be21a2aeb39ed6bd307f3a7121739，与本机签名包一致。唯一固定测试证书、v2 和 v3 验签通过。Galaxy S24+ 后台调度、通知与界面仍待体验。第五阶段整体验收未确认。
