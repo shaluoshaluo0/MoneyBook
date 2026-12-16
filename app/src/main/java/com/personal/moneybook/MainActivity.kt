@@ -24,7 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PieChart
@@ -185,14 +185,19 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     } else Text(when (screen) { AppScreen.Accounts -> "账户管理"; AppScreen.Categories -> "分类管理"; AppScreen.Transaction -> if (editTransaction == null) "记一笔" else "编辑账单"; else -> "随心记账" }, fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    if (screen == AppScreen.Transaction && LocalDragonTheme.current) {
+                        Image(painterResource(R.drawable.dragon_chibi), null, Modifier.size(48.dp), contentScale = ContentScale.Fit)
+                    }
+                },
                 navigationIcon = { if (screen in setOf(AppScreen.Accounts, AppScreen.Categories, AppScreen.Transaction)) IconButton(onClick = { screen = if (screen == AppScreen.Transaction) AppScreen.Entries else AppScreen.Mine }) { Icon(Icons.Filled.ArrowBack, "返回") } }
             ) },
             snackbarHost = {
                 SnackbarHost(snackbar, Modifier.testTag("message_host"))
             },
             floatingActionButton = {
-                if (screen == AppScreen.Entries && !state.loading) FloatingActionButton(modifier = Modifier.testTag("add_entry"), onClick = { editId = null; screen = AppScreen.Transaction }) {
-                    Icon(Icons.Filled.AddCircle, contentDescription = "记一笔")
+                if (screen == AppScreen.Entries && !state.loading) FloatingActionButton(modifier = Modifier.testTag("add_entry"), containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary, onClick = { editId = null; screen = AppScreen.Transaction }) {
+                    Icon(Icons.Filled.Add, contentDescription = "记一笔", modifier = Modifier.size(30.dp))
                 }
             },
             bottomBar = navigation

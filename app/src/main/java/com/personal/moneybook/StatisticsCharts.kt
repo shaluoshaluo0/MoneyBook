@@ -29,6 +29,11 @@ internal fun chartColor(c: CategoryEntity) =
 // 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
 @Composable
 internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
+    if (LocalDragonTheme.current) {
+        val tones = listOf(Color(0xFFAB9AE9), Color(0xFF9CC7EB), Color(0xFFE6B0D3),
+            Color(0xFFBEB1DE), Color(0xFF9CB9D7), Color(0xFFD4A4C3), Color(0xFFB6A6EC))
+        return ranks.mapIndexed { index, rank -> rank.category.id to tones[index % tones.size] }.toMap()
+    }
     val choices = listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
     val preferred = ranks.map { chartColor(it.category) }
     val reserved = preferred.toSet()
