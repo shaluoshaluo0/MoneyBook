@@ -192,6 +192,6 @@ R1 [#39](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49045707874) JV
 
 [主分支 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49887107100) 源码 e707239，JVM 31 项、API 35 仪器 55 项通过，Lint 0 错误、41 警告，Room v6 导出结构一致。公开签名 237d40e，[隔离升级](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49889424706) 通过 test.6 至 test.19 逐版覆盖、全新安装和跨安装恢复。已核对下载归档和 APK 摘要、单一固定证书及 v2/v3 签名。APK 共 17,589,686 字节，SHA-256 为 c033198a6e07c8464c652066b3d3bc39705f36096e38978cd1518c4ce205f6d7。已复核模拟器截图，Galaxy S24+ Android 16 待真机验收。
 
-## test.20 记账单栏布局（待验证）
+## test.20 记账单栏布局（待用户验收）
 
-移除记账表单左侧人物背景，保留银白淡紫底色、全宽单栏及四列分类。补充记账全页、分类选中及备注输入后的窗口截图，沿用 B01 支出和 B03 收入。未改数据库和账务逻辑。本机缺少 Java，编译、完整测试及截图等待 Android CI。
+移除记账表单左侧人物背景，保留银白淡紫底色、全宽单栏及四列分类。补充记账全页、分类选中及备注输入后的窗口截图，沿用 B01 支出和 B03 收入。未改数据库和账务逻辑。本机缺少 Java。[远程提交 a5f6f76 的 Android CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49901939239) 已通过 Debug APK 编译、单元测试、Lint 和 API 35 仪器测试。已核对截图归档摘要和五张 320×640 模拟器窗口原图，右上角小人物仍保留，未验证三星真机，未签名交付。
