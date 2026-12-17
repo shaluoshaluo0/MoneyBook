@@ -48,14 +48,14 @@ class TransactionFormUiTest {
         compose.onNodeWithTag("calculator_clear").assertIsDisplayed()
         listOf("5", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("50.00")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("¥50.00")
 
         compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_expression").assertTextContains("50.00")
         compose.onNodeWithTag("calculator_clear").performClick()
         listOf("1", "0", "÷", "2").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("5.00")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("¥5.00")
 
         compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_clear").performClick()
@@ -63,13 +63,13 @@ class TransactionFormUiTest {
         compose.onNodeWithTag("calculator_equals").performClick()
         compose.onNodeWithTag("calculator_expression").assertTextContains("20.00")
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("20.00")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("¥20.00")
 
         compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_clear").performClick()
         listOf("0", ".", "1").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
         compose.onNodeWithTag("calculator_cancel").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("20.00")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("¥20.00")
 
         compose.onNodeWithTag("transaction_amount").performClick()
         compose.onNodeWithTag("calculator_key_÷").performClick()
@@ -79,7 +79,7 @@ class TransactionFormUiTest {
         compose.onNodeWithTag("calculator_backspace").performClick()
         compose.onNodeWithTag("calculator_key_2").performClick()
         compose.onNodeWithText("完成").performClick()
-        compose.onNodeWithTag("transaction_amount").assertTextContains("10.00")
+        compose.onNodeWithTag("transaction_amount").assertTextContains("¥10.00")
     }
 
     // 固定测试时钟的日历起点，目标日按当月长度推算，不依赖运行时的月份或语言。
@@ -209,7 +209,7 @@ class TransactionFormUiTest {
             compose.onNodeWithTag("calculator_clear").performClick()
             listOf("1", ".", "0", "0").forEach { compose.onNodeWithTag("calculator_key_$it").performClick() }
             compose.onNodeWithText("完成").performClick()
-            compose.onNodeWithTag("transaction_amount").assertTextContains("1.00")
+            compose.onNodeWithTag("transaction_amount").assertTextContains("¥1.00")
         }
         openPicker(arrow = false)
         captureWindow("date")
@@ -243,7 +243,7 @@ class TransactionFormUiTest {
                     .filter { compose.onAllNodes(hasTestTag(it)).fetchSemanticsNodes().isNotEmpty() }
                 throw AssertionError("保存后新增 $added 行，可见节点 $tags", e)
             }
-            compose.onNodeWithTag("entries_title").assertTextContains("账单明细").assertIsDisplayed()
+            compose.onNodeWithTag("entries_title").assertIsDisplayed()
         }
         step("显示账单保存成功提示") {
             awaitNode(hasText("账单已保存"))
@@ -258,7 +258,8 @@ class TransactionFormUiTest {
             assertEquals(4 * 3600 + 40 * 60 + 25, row.secondOfDay)
             row.id
         }
-        compose.onNodeWithText("全部").performClick()
+        compose.onNodeWithTag("month").performClick()
+        compose.onNodeWithTag("range_2").performClick()
         compose.onNodeWithText("账单已保存").assertDoesNotExist()
         awaitNode(hasTestTag("bill_$id"))
         compose.onNodeWithTag("bill_$id").performScrollTo()
@@ -266,7 +267,7 @@ class TransactionFormUiTest {
         step("明细流显示同一笔支出及所选日期") {
             awaitNode(hasTestTag("bill_$id"))
             compose.onNodeWithTag("amount_$id", useUnmergedTree = true)
-                .assertTextEquals("−1.00").assertIsDisplayed()
+                .assertTextEquals("-¥1.00").assertIsDisplayed()
             compose.onNodeWithTag("detail_$id", useUnmergedTree = true)
                 .assert(hasText(chosen.toString(), substring = true).not()).assertIsDisplayed()
             compose.onNodeWithTag("day_${chosen.toEpochDay()}").assertTextEquals(chosen.toString())

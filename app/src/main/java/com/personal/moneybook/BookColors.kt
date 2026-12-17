@@ -5,22 +5,22 @@ import androidx.compose.runtime.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
 
-internal val IncomeGreen = Color(0xFF26724E)
-internal val ExpenseRed = Color(0xFFB53546)
-internal val Lavender = Color(0xFF7056C4)
+internal val IncomeGreen = Color(0xFF16834A)
+internal val ExpenseRed = Color(0xFFD92F3E)
+internal val Lavender = Color(0xFF7754C5)
 internal val Mist = Color(0xFFF4F1FC)
 
 @Composable
 internal fun bookColors(dark: Boolean): ColorScheme = if (dark) legacyBookColors(true) else lightColorScheme(
     primary = Lavender, onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7DFFF), onPrimaryContainer = Color(0xFF39276E),
+    primaryContainer = Color(0xFFE4D9FC), onPrimaryContainer = Color(0xFF39276E),
     secondary = Color(0xFF665A8C), onSecondary = Color.White,
     secondaryContainer = Color(0xFFE8E3F7), onSecondaryContainer = Color(0xFF39304F),
-    background = Color(0xFFF7F5FD), surface = Color(0xFFFCFAFF),
+    background = Color(0xFFF5F3FF), surface = Color(0xFFFCFBFF),
     surfaceContainer = Color(0xFFF0ECFA), surfaceContainerHigh = Color(0xFFECE7F8),
     surfaceContainerHighest = Color(0xFFE8E2F5),
-    onBackground = Color(0xFF231C3B), onSurface = Color(0xFF231C3B),
-    onSurfaceVariant = Color(0xFF625A78), outline = Color(0xFF81768F),
+    onBackground = Color(0xFF211D40), onSurface = Color(0xFF211D40),
+    onSurfaceVariant = Color(0xFF696382), outline = Color(0xFF81768F),
     outlineVariant = Color(0xFFDCD5EA), error = ExpenseRed
 )
 

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,9 +40,13 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
             TextButton({ choosing = 2 }, Modifier.weight(1f).testTag("end")) { Text("结束  ${date.end}") }
         } else {
             fun shift(n: Long) = if (month) day.plusMonths(n) else day.plusYears(n)
-            TextButton({ set(shift(-1)) }, enabled = shift(-1).year >= 1) { Text("＜") }
-            TextButton({ choosing = 3 }, Modifier.weight(1f).testTag("choose_period")) { Text(date.caption()) }
-            TextButton({ set(shift(1)) }, enabled = shift(1).year <= 9999) { Text("＞") }
+            IconButton({ set(shift(-1)) }, enabled = shift(-1).year >= 1) { Text("＜") }
+            TextButton({ choosing = 3 }, Modifier.weight(1f).testTag("choose_period"),
+                contentPadding = PaddingValues(0.dp)) {
+                Text(date.caption(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.ExpandMore, null)
+            }
+            IconButton({ set(shift(1)) }, enabled = shift(1).year <= 9999) { Text("＞") }
         }
     }
     if (choosing == 3) {
@@ -82,7 +89,7 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
 private fun Options(titles: List<String>, selected: Int, choose: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         titles.forEachIndexed { i, title ->
-            FilterChip(i == selected, { choose(i) }, { Text(title) }, Modifier.weight(1f).testTag("select_$title"))
+            Choice(title, i == selected, Modifier.weight(1f).testTag("select_$title")) { choose(i) }
         }
     }
 }
@@ -140,7 +147,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     }
     BackHandler { back() }
     Scaffold(bottomBar = { if (parent == null && leaf == null && !detail) navigation() }, topBar = {
-        if (parent == null && leaf == null && !detail) Box(Modifier.statusBarsPadding()) { DragonSky(chibi = true) { Text("查看收支分布", Modifier.padding(start = 22.dp), style = MaterialTheme.typography.titleMedium) } } else CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
+        if (parent != null || leaf != null || detail) CenterAlignedTopAppBar(title = { Text(pageTitle, Modifier.horizontalScroll(rememberScrollState()), maxLines = 1) }, navigationIcon = {
             IconButton({ back() }, Modifier.testTag("stat_back")) { Icon(Icons.Default.ArrowBack,"返回") }
         })
     }) { padding ->
@@ -267,12 +274,18 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Options(PeriodMode.entries.map { it.title },mode.ordinal) { mode = PeriodMode.entries[it] }
-                PeriodControl(date) {
-                    when (mode) {
-                        PeriodMode.MONTH -> month = it.start
-                        PeriodMode.YEAR -> year = it.start
-                        PeriodMode.CUSTOM -> { start = it.start; end = it.end }
+                DragonSky(chibi = true) {
+                    Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current && mode != PeriodMode.CUSTOM) .75f else 1f)) {
+                        if (mode == PeriodMode.CUSTOM && LocalDragonTheme.current) Spacer(Modifier.height(110.dp))
+                        PeriodControl(date) {
+                            when (mode) {
+                                PeriodMode.MONTH -> month = it.start
+                                PeriodMode.YEAR -> year = it.start
+                                PeriodMode.CUSTOM -> { start = it.start; end = it.end }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Options(PeriodMode.entries.map { it.title },mode.ordinal) { mode = PeriodMode.entries[it] }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,12 +309,12 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             }
             if (bars.isNotEmpty()) item {
                 Pearl { Column(Modifier.padding(10.dp)) {
-                Text("收支趋势", style = MaterialTheme.typography.titleMedium)
+                Text("收支趋势", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 AmountBars(bars,currency,if (mode == PeriodMode.MONTH) "日" else "月")
                 } }
             }
             item {
-                Text("分类统计", style = MaterialTheme.typography.titleMedium)
+                Text("分类统计", Modifier.padding(bottom = 8.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Options(listOf("支出","收入"),if (kind == TransactionKind.EXPENSE) 0 else 1) {
                     kind = if (it == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
                 }
@@ -318,14 +331,14 @@ private fun FilledTonalCardContent(stats: Statistics) {
     Pearl {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("收入" to stats.income,"支出" to stats.expense,"结余" to stats.balance).forEach { (name,value) ->
-                Column(Modifier.weight(1f)) {
-                    Text(name,style = MaterialTheme.typography.labelMedium)
-                    Text(value.display(stats.filter.currency), Modifier.horizontalScroll(rememberScrollState()).testTag("sum_$name"),
-                        color = when(name) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(name, fontWeight = FontWeight.SemiBold)
+                    FittedAmount(value.display(stats.filter.currency), Modifier.testTag("sum_$name"), 21,
+                        when(name) {
                             "收入" -> IncomeGreen
                             "支出" -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurface
-                        }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        })
                 }
             }
         }

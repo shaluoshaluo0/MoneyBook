@@ -104,11 +104,12 @@ jobs:
       - name: Room 迁移和账务仪器测试
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 35
-          target: google_atd
+          api-level: 36
+          profile: pixel_7
+          target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
-          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/connected-tests.sh
       - name: 核对仪器测试结果
         run: python3 .github/check-tests.py room

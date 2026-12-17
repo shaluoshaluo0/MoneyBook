@@ -136,15 +136,15 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
     if (data.isEmpty()) return
     val growth = remember(data) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(growth) { growth.animateTo(1f, androidx.compose.animation.core.tween(420)) }
-    val first = single ?: readable(0xFF129B78)
-    val second = readable(0xFFE86453)
+    val first = single ?: readable(0xFF16834A)
+    val second = readable(0xFFD92F3E)
     val max = data.maxOf { maxOf(it.first, it.second ?: BigDecimal.ZERO) }
     val step = if (max.signum() == 0) BigDecimal.TEN.pow(MoneyAmount.scale(code))
         else max.divide(4.toBigDecimal(), 0, RoundingMode.CEILING)
     val ceiling = step * 4.toBigDecimal()
     var selected by remember(data) { mutableStateOf<Bar?>(null) }
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val height = 152.dp * scale
+    val height = 158.dp * scale
     val axis = MaterialTheme.colorScheme.outline
     if (single == null) Row {
         Text("■ 收入    ", color = first)

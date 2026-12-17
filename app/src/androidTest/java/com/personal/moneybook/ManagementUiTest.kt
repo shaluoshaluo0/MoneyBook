@@ -16,6 +16,9 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.test.platform.app.InstrumentationRegistry
+import android.graphics.Bitmap
+import java.io.File
 
 class ManagementUiTest {
     @get:Rule val rule = createComposeRule()
@@ -46,6 +49,132 @@ class ManagementUiTest {
     @After fun close() {
         if (::vm.isInitialized) vm.viewModelScope.cancel()
         db.close()
+    }
+
+    @Test fun rangesAndSearchShareRowsAndTotals() {
+        val today = LocalDate.now()
+        val ledger = checkNotNull(vm.state.value.ledgerId)
+        runBlocking {
+            val repo = LedgerRepository(db)
+            for ((date, amount) in listOf(today.withDayOfMonth(1).withMonth(if (today.monthValue == 1) 2 else 1) to 2000L,
+                today.minusYears(1) to 3000L)) {
+                repo.saveTransaction(ledger, TransactionDraft(kind = "expense", accountId = 1, categoryId = 1,
+                    amountMinor = amount, date = date, note = "早餐"))
+            }
+        }
+        waitFor { it.transactions.size == 3 }
+        tag("CNY_支出").assertTextEquals("¥10.00")
+        tag("month").performClick()
+        tag("range_1").performClick()
+        tag("CNY_支出").assertTextEquals("¥30.00")
+        tag("bill_3").assertDoesNotExist()
+        tag("month").performClick()
+        rule.onNodeWithText("取消").performClick()
+        tag("month").assertTextEquals("${today.year}年")
+        tag("month").performClick()
+        tag("range_2").performClick()
+        tag("CNY_支出").assertTextEquals("¥60.00")
+        tag("bill_3").assertExists()
+        tag("month").performClick()
+        tag("range_0").performClick()
+        tag("CNY_支出").assertTextEquals("¥10.00")
+        rule.onNodeWithContentDescription("搜索账单").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("早餐")
+        tag("CNY_支出").assertTextEquals("¥50.00")
+        rule.onNodeWithContentDescription("高级筛选").performClick()
+        rule.onNodeWithText("最低金额").performTextInput("25")
+        rule.onNodeWithText("确定").performClick()
+        tag("CNY_支出").assertTextEquals("¥30.00")
+        tag("bill_3").assertIsDisplayed()
+        tag("bill_2").assertDoesNotExist()
+        rule.onAllNodesWithText("CNY", substring = true).assertCountEquals(0)
+    }
+
+    // 设备原生截屏，包含底部弹窗、输入法和系统栏。只在隔离模拟器上切换测试键盘。
+    @Test fun silverScreens() {
+        val device = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val out = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        fun capture(name: String) {
+            rule.waitForIdle()
+            if (out == null) return
+            android.os.SystemClock.sleep(550)
+            val bitmap = checkNotNull(device.takeScreenshot())
+            try {
+                File(out, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { bitmap.recycle() }
+        }
+        val ledger = checkNotNull(vm.state.value.ledgerId)
+        val day = LocalDate.now().withDayOfMonth(16)
+        val repo = LedgerRepository(db)
+        runBlocking {
+            repo.saveTransaction(ledger, TransactionDraft(1, "expense", 4800, 1, 1, day, "午餐", 46000))
+            repo.saveTransaction(ledger, TransactionDraft(null, "income", 850000, 2, 8, day, "工资收入", 35000))
+            repo.saveTransaction(ledger, TransactionDraft(null, "expense", 3200, 1, 3, day.minusDays(1), "日用品", 36000))
+        }
+        waitFor { it.transactions.size == 3 && it.transactions.any { row -> row.amountMinor == 4800L } }
+        tag("CNY_收入").assertTextEquals("¥8,500.00")
+        rule.onAllNodesWithText("CNY", substring = true).assertCountEquals(0)
+        fun amount(id: Int) = rule.onNodeWithTag("amount_$id", useUnmergedTree = true)
+        assertEquals(amount(1).fetchSemanticsNode().boundsInRoot.right, amount(2).fetchSemanticsNode().boundsInRoot.right, 1f)
+        capture("01_明细页面")
+        rule.onNodeWithText("统计").performClick()
+        rule.waitUntil(12000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
+        capture("02_统计页面")
+        rule.onNodeWithText("我的").performClick()
+        capture("03_我的页面")
+        rule.onNodeWithText("明细").performClick()
+        tag("month").performClick()
+        tag("range_0").assertIsSelected()
+        capture("04_账单范围选择")
+        rule.onNodeWithText("取消").performClick()
+        tag("bill_1").performTouchInput { longClick() }
+        tag("bill_2").performClick()
+        tag("bill_3").performClick()
+        tag("edit_selected").assertIsNotEnabled()
+        capture("05_账单多选状态")
+        rule.onNodeWithText("取消").performClick()
+        tag("add_entry").performClick()
+        tag("calculator_cancel").performClick()
+        tag("transaction_amount").assertTextContains("¥0.00")
+        capture("06_记账页面")
+        tag("kind_income").performClick()
+        tag("category_8").performClick()
+        capture("07_收入记账")
+        tag("kind_expense").performClick()
+        tag("category_1").performClick()
+        tag("category_12").performClick().assertIsSelected()
+        capture("08_二级分类选择")
+        tag("transaction_cancel").performClick()
+        runBlocking {
+            repo.saveTransaction(ledger, TransactionDraft(1, "expense", 9996799, 1, 1, day, "测试金额", 46000))
+        }
+        waitFor { it.transactions.any { row -> row.amountMinor == 9996799L } }
+        tag("CNY_支出").assertTextEquals("¥99,999.99")
+        tag("CNY_结余").assertTextEquals("-¥91,499.99")
+        listOf(tag("CNY_支出"), tag("CNY_结余"), amount(1)).forEach { node ->
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
+            assertFalse(results.single().hasVisualOverflow)
+        }
+        capture("09_五位数金额显示")
+        tag("add_entry").performClick()
+        tag("calculator_cancel").performClick()
+        if (out != null && android.os.Build.MODEL.contains("sdk", ignoreCase = true)) {
+            fun keyboard(enabled: Int) {
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    device.executeShellCommand("settings put secure show_ime_with_hard_keyboard $enabled")).use { it.readBytes() }
+            }
+            try {
+                keyboard(1)
+                tag("note").performClick().performTextInput("午餐")
+                tag("note").assertIsFocused()
+                capture("10_键盘弹出状态")
+                tag("transaction_save").assertIsDisplayed()
+            } finally {
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                keyboard(0)
+            }
+        }
     }
 
     @Test fun saveParentAndMoveChild() {
@@ -131,11 +260,13 @@ class ManagementUiTest {
         waitFor { it.transactions.size == 2 }
         tag("bill_2").performScrollTo().performTouchInput { longClick() }
         tag("bill_1").performScrollTo().performClick()
-        tag("edit_selected").assertDoesNotExist()
+        tag("edit_selected").assertIsNotEnabled()
+        tag("navigation").assertDoesNotExist()
+        tag("add_entry").assertDoesNotExist()
         captureWindow("多选")
         tag("bill_1").performClick()
         tag("edit_selected").assertExists()
-        rule.onNodeWithText("取消选择").performClick()
+        rule.onNodeWithContentDescription("取消选择").performClick()
         tag("delete_selected").assertDoesNotExist()
         tag("bill_2").performScrollTo().performTouchInput { longClick() }
         tag("bill_1").performScrollTo().performClick()
@@ -208,9 +339,12 @@ class ManagementUiTest {
         waitFor { it.transactions.size == 2 && it.accounts.first().balanceMinor == 119500L }
         tag("bill_2").assertIsDisplayed()
         captureWindow("B05")
-        rule.onNodeWithText("账户实际余额").performClick()
-        tag("balance_1").assertTextEquals("CNY 1195.00")
-        tag("balance_2").assertTextEquals("CNY 0.00")
+        rule.onNodeWithText("账户实际余额").assertDoesNotExist()
+        rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("账户管理").performClick()
+        rule.onNodeWithText("余额  CNY 1195.00").assertIsDisplayed()
+        rule.onNodeWithText("余额  CNY 0.00").assertIsDisplayed()
+        rule.onNodeWithText("明细").performClick()
         captureWindow("B06")
         tag("entries").performScrollToNode(hasTestTag("bill_2"))
         tag("bill_2").performScrollTo().performTouchInput { longClick() }

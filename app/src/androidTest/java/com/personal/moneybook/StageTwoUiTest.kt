@@ -65,7 +65,7 @@ class StageTwoUiTest {
         tag("calculator_equals").performClick()
         verify("5.00", "R05")
         tag("calculator_done").performClick()
-        tag("transaction_amount").assertTextContains("5.00").performClick()
+        tag("transaction_amount").assertTextContains("¥5.00").performClick()
         tag("calculator_backspace").performClick()
         verify("5.0")
         tag("calculator_clear").performClick()
@@ -84,18 +84,17 @@ class StageTwoUiTest {
             transactions = listOf(bill, bill.copy(id = 2, kind = "income", currencyCode = "USD", categoryId = 201),
                 bill.copy(id = 3, accountId = 2, accountName = "银行卡"),
                 bill.copy(id = 4, categoryId = 300, amountMinor = 999999999999999999L)))
-        rule.setContent { MaterialTheme { EntriesPage(data, null, {}, false, {}, Modifier, {}, {}) } }
+        rule.setContent { MaterialTheme { EntriesPage(data, null, {}, Modifier, {}, {}) } }
         tag("title_1").assertTextEquals("餐饮 › 三餐")
         tag("detail_1").assertTextEquals("现金")
-        tag("currency_1").assertTextEquals("CNY")
-        tag("currency_2").assertTextEquals("USD")
-        tag("amount_2").assertTextEquals("+20.00")
+        rule.onAllNodesWithText("CNY", substring = true).assertCountEquals(0)
+        tag("amount_2").assertTextEquals("+USD 20.00")
         tag("entries").performScrollToNode(hasTestTag("bill_3"))
-        tag("currency_3").assertTextEquals("CNY")
+        tag("amount_3").assertTextEquals("-¥20.00")
         tag("detail_3").assertTextEquals("银行卡")
         shot("R18")
         tag("entries").performScrollToNode(hasTestTag("bill_4"))
-        val amount = tag("amount_4").assertTextEquals("−9999999999999999.99").assertIsDisplayed()
+        val amount = tag("amount_4").assertTextEquals("-¥9,999,999,999,999,999.99").assertIsDisplayed()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         amount.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         shot("R19")
@@ -105,31 +104,30 @@ class StageTwoUiTest {
         assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("bill_4").fetchSemanticsNode().boundsInRoot.right)
     }
 
-    @Test fun monthNavigationAndBalance() {
+    @Test fun monthNavigationAndRangeTotals() {
         rule.setContent {
             var month by remember { mutableStateOf<YearMonth?>(YearMonth.now()) }
-            var open by remember { mutableStateOf(false) }
-            MaterialTheme { EntriesPage(state, month, { month = it }, open, { open = !open }, Modifier, {}, {}) }
+            MaterialTheme { EntriesPage(state, month, { month = it }, Modifier, {}, {}) }
         }
-        tag("CNY_结余").assertTextContains("-20.00")
+        tag("CNY_结余").assertTextContains("-¥20.00")
         shot("01")
         tag("month").performClick()
         shot("02")
+        rule.onNodeWithText("指定年月").performClick()
         rule.onNodeWithContentDescription("上一年").performClick()
         rule.onNodeWithText("12月").performClick()
-        tag("CNY_收入").assertTextContains("0.00")
+        tag("CNY_收入").assertTextContains("¥0.00")
         rule.onNodeWithContentDescription("下个月").performClick()
         tag("month").assertTextContains("${today.year}年1月")
         rule.onNodeWithContentDescription("上个月").performClick()
-        rule.onNodeWithText("账户实际余额").performClick()
-        tag("balance_1").assertTextContains("CNY 80.00").assertIsDisplayed()
-        tag("balance_2").assertTextContains("CNY 80.00").assertIsDisplayed()
-        rule.onNodeWithText("全部").performClick()
-        tag("CNY_支出").assertTextContains("20.00")
-        rule.onNodeWithText("本月").performClick()
+        rule.onNodeWithText("账户实际余额").assertDoesNotExist()
+        tag("month").performClick()
+        tag("range_2").performClick()
+        tag("CNY_支出").assertTextContains("¥20.00")
+        tag("month").performClick()
+        tag("range_0").performClick()
         tag("month").assertTextContains("${today.year}年${today.monthValue}月")
-        tag("balance_1").assertTextContains("CNY 80.00").assertIsDisplayed()
-        tag("balance_2").assertTextContains("CNY 80.00").assertIsDisplayed()
+        assertTrue(state.accounts.all { it.balanceMinor == 8000L })
     }
 
     @Test fun gridExpansionScrollingAndType() {
@@ -140,7 +138,8 @@ class StageTwoUiTest {
         rule.onNodeWithText("完成").performClick()
         shot("04")
         val top = tag("transaction_amount").fetchSemanticsNode().boundsInRoot
-        assertEquals(top.center.y, tag("source").fetchSemanticsNode().boundsInRoot.center.y, 2f)
+        assertTrue(top.bottom <= tag("source").fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(top.top >= tag("category_1").fetchSemanticsNode().boundsInRoot.bottom)
         tag("category_1").performClick()
         assertTrue(tag("category_101").fetchSemanticsNode().boundsInRoot.top >= tag("category_4").fetchSemanticsNode().boundsInRoot.bottom)
         tag("category_101").performClick()

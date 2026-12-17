@@ -78,7 +78,7 @@ internal fun RecurringPage(state: DashboardState, vm: MoneyBookViewModel, exit: 
                 }
                 Text("日期为首次记账日。短月取月末，过期自动补记。", Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall)
-                TransactionForm(state, { LocalDate.now() }, original, Modifier.weight(1f), saving, { back() }) { draft ->
+                TransactionForm(state, { LocalDate.now() }, original, Modifier.weight(1f), saving, onCancel = null) { draft ->
                     val day = draft.date.toEpochDay()
                     val unchanged = old != null && old.firstDay == day && old.frequency == period.name
                     require(unchanged || !draft.date.isBefore(LocalDate.now())) { "首次记账日不能早于今天" }

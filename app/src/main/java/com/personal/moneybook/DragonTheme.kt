@@ -3,10 +3,18 @@ package com.personal.moneybook
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.runtime.remember
@@ -15,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -38,60 +45,127 @@ internal fun Pearl(modifier: Modifier = Modifier, content: @Composable () -> Uni
 }
 
 @Composable
-internal fun DragonSky(chibi: Boolean = false, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = if (chibi) 94.dp else 120.dp)
-        .silverWash(), contentAlignment = Alignment.CenterStart) {
-        if (LocalDragonTheme.current) {
-            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                val ink = Color(0x206E63BE)
-                for (i in 0..10) {
-                    val left = size.width * (i * .09f)
-                    val w = size.width * .046f
-                    val foot = size.height
-                    val roof = foot * (.70f - (i * 17 % 5) * .07f)
-                    drawPath(Path().apply {
-                        moveTo(left, foot)
-                        lineTo(left, roof)
-                        lineTo(left + w*.5f, roof - w*1.9f)
-                        lineTo(left + w, roof)
-                        lineTo(left + w, foot)
-                        close()
-                    }, ink.copy(alpha = if (i < 5) .034f else .085f))
-                    drawLine(Color.White, androidx.compose.ui.geometry.Offset(left+w*.5f,roof+3.dp.toPx()),
-                        androidx.compose.ui.geometry.Offset(left+w*.5f,roof+10.dp.toPx()), 2.dp.toPx())
-                }
-                val x = size.width * .67f
-                val y = size.height * .55f
-                drawCircle(Color.White.copy(alpha = .68f), size.height * .49f, androidx.compose.ui.geometry.Offset(x,y))
-                for (i in 1..18) {
-                    val point = androidx.compose.ui.geometry.Offset(size.width * ((i*37)%100)/100f, size.height * ((i*61)%97)/100f)
-                    val ray = androidx.compose.ui.geometry.Offset(0f, (2+i%5).dp.toPx())
-                    val arm = androidx.compose.ui.geometry.Offset(ray.y*.6f,0f)
-                    drawLine(Color.White, point-ray, point+ray, 1.dp.toPx())
-                    drawLine(Color.White, point-arm, point+arm, 1.dp.toPx())
+internal fun Castle(modifier: Modifier) {
+    if (!LocalDragonTheme.current) return
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val ice = Color(0xFF9685D6)
+        // 两层尖塔按容器尺寸绘制，不需要常驻动画或独立大图。
+        for (layer in 0..1) {
+            val count = if (layer == 0) 22 else 15
+            val step = w / count
+            val ink = ice.copy(alpha = if (layer == 0) .065f else .12f)
+            for (i in 0..count) {
+                val x = i * step
+                val half = step * .45f
+                val top = h * (.11f + ((i * 13 + layer * 7) % 17) * .031f + layer * .17f)
+                val roof = top + (h - top) * .44f
+                drawPath(Path().apply {
+                    moveTo(x - half, h); lineTo(x - half, roof)
+                    lineTo(x - half * 1.18f, roof); lineTo(x, top)
+                    lineTo(x + half * 1.18f, roof); lineTo(x + half, roof)
+                    lineTo(x + half, h); close()
+                }, ink)
+                drawRect(ink, Offset(x, roof), Size(half, h - roof))
+                drawLine(ink, Offset(x, top - h * .06f), Offset(x, top), 1.dp.toPx())
+                for (j in -1..1) {
+                    val a = Offset(x + j * half * .54f, roof + h * .04f)
+                    drawLine(Color.White.copy(alpha = .7f), a, a + Offset(0f,h * .07f), half * .19f, StrokeCap.Round)
                 }
             }
-            Image(if (chibi) painterResource(R.drawable.dragon_chibi) else silverArt(R.drawable.dragon_header),
-                null, Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (chibi) .32f else .42f)
-                    .height(if (chibi) 94.dp else 120.dp),
-                alignment = Alignment.Center, contentScale = ContentScale.Fit)
         }
-        content()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xA8F5F3FF))))
+        for (i in 1..18) {
+            val point = Offset(w * ((i*37)%100)/100f, h * ((i*61)%97)/100f)
+            val ray = Offset(0f, (2+i%5).dp.toPx())
+            val arm = Offset(ray.y*.6f,0f)
+            drawLine(Color.White, point-ray, point+ray, 1.dp.toPx())
+            drawLine(Color.White, point-arm, point+arm, 1.dp.toPx())
+        }
     }
 }
 
 @Composable
-internal fun DragonAvatar(modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.dragon_portrait), "白银龙娘头像",
-        modifier.size(64.dp).clip(CircleShape), contentScale = ContentScale.Crop,
-        alignment = Alignment.TopCenter)
+internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val silver = LocalDragonTheme.current
+        val height = when {
+            chibi -> 116.dp
+            !silver -> 48.dp
+            else -> (maxWidth * .39f).coerceIn(100.dp, 186.dp)
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = height).clipToBounds()) {
+            if (silver) {
+                Castle(Modifier.matchParentSize())
+                if (chibi) {
+                    Image(painterResource(R.drawable.dragon_chibi), null,
+                        Modifier.align(Alignment.TopEnd).height(height).fillMaxWidth(.28f),
+                        contentScale = ContentScale.Fit)
+                } else {
+                    Image(silverArt(R.drawable.dragon_header), null,
+                        Modifier.align(Alignment.Center).widthIn(max = 360.dp).fillMaxWidth(.72f).height(height),
+                        alignment = BiasAlignment(0f, .32f), contentScale = ContentScale.Crop)
+                }
+            }
+            content()
+        }
+    }
 }
+
+@Composable
+internal fun Choice(title: String, active: Boolean, modifier: Modifier, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(selected = active, onClick = click, modifier = modifier,
+        color = if (active) colors.primary else colors.surface.copy(alpha = .75f),
+        contentColor = if (active) colors.onPrimary else colors.onSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = if (active) null else BorderStroke(1.dp, colors.outlineVariant)) {
+        Box(Modifier.heightIn(min = 38.dp).padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        }
+    }
+}
+
+internal val violetGradient = Brush.horizontalGradient(listOf(Color(0xFF7957C9), Color(0xFF9D80E6)))
+
+@Composable
+internal fun FittedAmount(value: String, modifier: Modifier, size: Int, color: Color,
+                         align: TextAlign = TextAlign.Center) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.titleLarge.copy(fontSize = size.sp, letterSpacing = 0.sp,
+        fontWeight = FontWeight.Bold, textAlign = align)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // 以实际字体和像素宽度适配，不改变金额精度。
+        val fitted = remember(value, constraints.maxWidth, style, density, measurer) {
+            val width = measurer.measure(value, style, softWrap = false).size.width.coerceAtLeast(1)
+            val target = (constraints.maxWidth - 2).coerceAtLeast(1)
+            var font = size * minOf(1f, target.toFloat() / width)
+            while (font > 1f && measurer.measure(value, style.copy(fontSize = font.sp), softWrap = false).size.width > target) {
+                font -= .25f
+            }
+            font.coerceAtLeast(1f)
+        }
+        Text(value, modifier.fillMaxWidth(), style = style.copy(fontSize = fitted.sp, lineHeight = (fitted + 5).sp),
+            maxLines = 1, softWrap = false, color = color)
+    }
+}
+
+private val silverCache = android.util.LruCache<Int, ImageBitmap>(2)
 
 // 只移除与边缘连通的白底，保留发丝和礼服内部的高光。
 @Composable
 internal fun silverArt(resource: Int): BitmapPainter {
     val resources = LocalContext.current.resources
     return remember(resources, resource) {
+        BitmapPainter(silverCache.get(resource) ?: transparentArt(resources, resource).also {
+            silverCache.put(resource, it)
+        })
+    }
+}
+
+private fun transparentArt(resources: android.content.res.Resources, resource: Int): ImageBitmap {
         val source = android.graphics.BitmapFactory.decodeResource(resources, resource)
         val w = source.width
         val h = source.height
@@ -115,6 +189,5 @@ internal fun silverArt(resource: Int): BitmapPainter {
             if (i >= w) visit(i-w)
             if (i < pixels.size-w) visit(i+w)
         }
-        BitmapPainter(android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap())
-    }
+        return android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }

@@ -6,7 +6,7 @@ from pathlib import Path
 directory, required = {
     "jvm": ("test-results/testDebugUnitTest", {"BackupTest": 2, "BillCsvTest": 5, "CsvExportTest": 2, "MoneyBookFoundationTest": 6, "EntryPeriodTest": 5, "StatisticsTest": 5}),
     "room": ("outputs/androidTest-results/connected", {
-        "ExchangeTest": 6, "ManagementUiTest": 8, "StatisticsUiTest": 3, "LedgerRepositoryTest": 9, "MigrationTest": 5, "UpgradePersistenceTest": 1,
+        "ExchangeTest": 6, "ManagementUiTest": 10, "StatisticsUiTest": 3, "LedgerRepositoryTest": 9, "MigrationTest": 5, "UpgradePersistenceTest": 1,
         "TransactionFormUiTest": 11, "StageTwoUiTest": 8, "StatisticsChartsTest": 2,
     }),
 }[sys.argv[1]]

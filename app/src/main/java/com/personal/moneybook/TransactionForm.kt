@@ -1,7 +1,11 @@
 package com.personal.moneybook
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
@@ -36,7 +40,7 @@ private val clockFormat = DateTimeFormatter.ofPattern("HH:mm:ss", java.util.Loca
 @Composable
 internal fun TransactionForm(
     state: DashboardState, currentDate: () -> LocalDate, editing: TransactionRow?,
-    modifier: Modifier, saving: Boolean, onCancel: () -> Unit, onSave: (TransactionDraft) -> Unit
+    modifier: Modifier, saving: Boolean, onCancel: (() -> Unit)?, onSave: (TransactionDraft) -> Unit
 ) {
     val accounts = state.accounts
     fun recent(type: String): Long? {
@@ -67,88 +71,113 @@ internal fun TransactionForm(
     val parent = categories.find { it.id == selected?.parentId }
     val path = listOfNotNull(parent?.name, selected?.name).joinToString(" › ").ifEmpty { "请选择" }
 
-    val header: @Composable () -> Unit = {
-        Column {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
-                    FilterChip(kind == type, {
-                        if (kind != type) {
-                            kind = type
-                            category = editing?.takeIf { it.kind == type }?.categoryId
-                            if (editing == null) source = recent(type)
-                            error = null
-                        }
-                    }, { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(title) } },
-                        Modifier.weight(1f).testTag("kind_$type"))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(7f).heightIn(min = 76.dp).testTag("transaction_amount")
-                    .clickable { calculator = true }, verticalArrangement = Arrangement.Center) {
-                    Text("金额（$currency）", style = MaterialTheme.typography.labelLarge)
-                    Text(amount.ifEmpty { "0.00" }, color = if (kind == TransactionKind.INCOME) IncomeGreen else ExpenseRed,
-                        fontSize = when { amount.length > 14 -> 18.sp; amount.length > 9 -> 24.sp; else -> 36.sp },
-                        lineHeight = 40.sp)
-                }
-                AccountChoice("账户", "source", accounts, source, Modifier.weight(3f)) { source = it }
-            }
-            val large = LocalDensity.current.fontScale > 1.3f
-            val datePart: @Composable (Modifier) -> Unit = { width ->
-                Row(width, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).heightIn(min = 52.dp).testTag("transaction_date").clickable { showDate = true },
-                        contentAlignment = Alignment.CenterStart) { Text(date.toString(), fontSize = 18.sp) }
-                    IconButton({ showDate = true }, Modifier.testTag("date_picker_button")) { Icon(Icons.Default.ExpandMore, "选择日期") }
-                }
-            }
-            val timePart: @Composable (Modifier) -> Unit = { width ->
-                Box(width.heightIn(min = 52.dp).testTag("transaction_time").clickable { showTime = true },
-                    contentAlignment = Alignment.Center) {
-                    Text(seconds?.let { LocalTime.ofSecondOfDay(it.toLong()).format(clockFormat) } ?: "未记录时间", fontSize = 18.sp)
-                }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (large || maxWidth < 282.dp) Column { datePart(Modifier.fillMaxWidth()); timePart(Modifier.fillMaxWidth()) }
-                else Row { datePart(Modifier.weight(3f)); timePart(Modifier.weight(2f)) }
-            }
-            HorizontalDivider()
-            Text("分类：$path", Modifier.padding(vertical = 8.dp).testTag("category_path"),
-                style = MaterialTheme.typography.titleSmall)
-        }
-    }
+    val colors = MaterialTheme.colorScheme
+    val large = LocalDensity.current.fontScale > 1.3f
     val footer: @Composable () -> Unit = {
-        Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("note"),
-                placeholder = { Text("备注（选填）") }, singleLine = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 52.dp).testTag("transaction_cancel"), enabled = !saving) { Text("取消") }
-                Button({
-                    try {
-                        val id = account?.id ?: error("请先在账户管理添加账户")
-                        require(selected != null) { "请选择分类" }
-                        onSave(TransactionDraft(editing?.id, kind, MoneyAmount.parseMinor(amount, currency), id,
-                            category, date, note, seconds))
-                    } catch (_: ArithmeticException) {
-                        error = "金额超出范围或小数位过多"
-                    } catch (e: IllegalArgumentException) { error = e.message }
-                    catch (e: IllegalStateException) { error = e.message }
-                }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("transaction_save")
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF7056C4), Color(0xFF8B72D7))), RoundedCornerShape(24.dp)),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    enabled = !saving && state.ledgerId != null) { Text("保存") }
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            error?.let { Text(it, color = colors.error) }
+            HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                FieldTitle(Icons.Default.EditNote, "备注")
+                BasicTextField(note, { note = it }, Modifier.weight(1f).testTag("note"),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End, color = colors.onSurface),
+                    singleLine = true, cursorBrush = SolidColor(colors.primary),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 6.dp),
+                            contentAlignment = Alignment.CenterEnd) {
+                            if (note.isEmpty()) Text("请输入备注…", color = colors.onSurfaceVariant)
+                            inner()
+                        }
+                    })
+            }
+            Button({
+                try {
+                    val id = account?.id ?: error("请先在账户管理添加账户")
+                    require(selected != null) { "请选择分类" }
+                    onSave(TransactionDraft(editing?.id, kind, MoneyAmount.parseMinor(amount, currency), id,
+                        category, date, note, seconds))
+                } catch (_: ArithmeticException) {
+                    error = "金额超出范围或小数位过多"
+                } catch (e: IllegalArgumentException) { error = e.message }
+                catch (e: IllegalStateException) { error = e.message }
+            }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 54.dp).testTag("transaction_save")
+                .background(violetGradient, RoundedCornerShape(28.dp)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                enabled = !saving && state.ledgerId != null) {
+                Text("保存", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
-        val compact = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.3f || path.length > 35
-        val scrollFooter = maxHeight < 200.dp
+        val compact = maxHeight < 535.dp || large
+        val tiny = maxHeight < 220.dp
+        val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize()) {
-            if (!compact) header()
-            key(kind) {
-                CategoryGrid(categories, selected, Modifier.weight(1f), if (compact) header else null,
-                    if (scrollFooter) footer else null) { category = it; error = null }
+            Column(if (compact) Modifier.weight(1f).verticalScroll(scroll) else Modifier.weight(1f)) {
+                if (onCancel != null) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                        IconButton(onCancel, Modifier.align(Alignment.CenterStart).testTag("transaction_cancel"), enabled = !saving) {
+                            Icon(Icons.Default.ArrowBack, "返回")
+                        }
+                        Text(if (editing == null) "记一笔" else "编辑账单", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        IconButton({ showDate = true }, Modifier.align(Alignment.CenterEnd).testTag("date_picker_button")) {
+                            Icon(Icons.Default.CalendarMonth, "选择日期")
+                        }
+                    }
+                }
+                Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 268.dp).fillMaxWidth().padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
+                        Choice(title, kind == type, Modifier.weight(1f).testTag("kind_$type")) {
+                            if (kind != type) {
+                                kind = type
+                                category = editing?.takeIf { it.kind == type }?.categoryId
+                                if (editing == null) source = recent(type)
+                                error = null
+                            }
+                        }
+                    }
+                }
+                key(kind) {
+                    CategoryGrid(categories, selected, if (compact) Modifier.height(186.dp) else Modifier.weight(1f)) {
+                        category = it
+                        error = null
+                    }
+                }
+                Text("分类：$path", Modifier.padding(vertical = 5.dp).testTag("category_path"),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+                Box(Modifier.fillMaxWidth().heightIn(min = 66.dp).background(colors.surface.copy(alpha = .78f), RoundedCornerShape(16.dp))
+                    .testTag("transaction_amount").clickable { calculator = true }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterEnd) {
+                    FittedAmount(moneyLabel(amount.ifEmpty { MoneyAmount.format(0, currency) }, currency),
+                        Modifier, 34, colors.onSurface, TextAlign.End)
+                }
+                val dateTime: @Composable () -> Unit = {
+                    Text(date.toString(), Modifier.testTag("transaction_date").clickable { showDate = true }
+                        .padding(vertical = 13.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(seconds?.let { LocalTime.ofSecondOfDay(it.toLong()).format(clockFormat) } ?: "未记录时间",
+                        Modifier.testTag("transaction_time").clickable { showTime = true }.padding(start = 7.dp, top = 13.dp, bottom = 13.dp),
+                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Default.ChevronRight, null, Modifier.size(20.dp))
+                }
+                if (large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f) {
+                    Column(Modifier.fillMaxWidth().clickable { showDate = true }) {
+                        FieldTitle(Icons.Default.Event, "日期时间")
+                        if (large) Column(Modifier.align(Alignment.End)) { dateTime() }
+                        else Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { dateTime() }
+                    }
+                } else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { showDate = true },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    FieldTitle(Icons.Default.Event, "日期时间")
+                    Spacer(Modifier.weight(1f))
+                    dateTime()
+                }
+                HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
+                AccountChoice("账户", "source", accounts, source, Modifier.fillMaxWidth()) { source = it }
+                if (tiny) footer()
             }
-            if (!scrollFooter) footer()
+            if (!tiny) footer()
         }
     }
     if (calculator) CalculatorDialog(amount, currency, { calculator = false }) { amount = it; calculator = false }
@@ -167,16 +196,23 @@ internal fun TransactionForm(
 }
 
 @Composable
+private fun FieldTitle(icon: ImageVector, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(label, Modifier.padding(start = 7.dp, end = 6.dp), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    }
+}
+
+@Composable
 private fun AccountChoice(label: String, tag: String, accounts: List<AccountBalance>, id: Long?, modifier: Modifier, select: (Long) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clickable { expanded = true }) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(accounts.find { it.id == id }?.name ?: "请选择", Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Default.ExpandMore, null)
-            }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag).clickable { expanded = true },
+            verticalAlignment = Alignment.CenterVertically) {
+            FieldTitle(Icons.Default.AccountBalanceWallet, label)
+            Text(accounts.find { it.id == id }?.name ?: "请选择", Modifier.weight(1f),
+                textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ChevronRight, null, Modifier.size(20.dp))
         }
         DropdownMenu(expanded, { expanded = false }) {
             if (accounts.isEmpty()) DropdownMenuItem({ Text("暂无可选账户") }, {}, enabled = false)
@@ -210,7 +246,7 @@ private fun TimeDialog(seconds: Int?, dismiss: () -> Unit, confirm: (Int) -> Uni
 @Composable
 private fun CategoryGrid(
     categories: List<CategoryEntity>, current: CategoryEntity?, modifier: Modifier,
-    header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?, choose: (Long) -> Unit
+    choose: (Long) -> Unit
 ) {
     val groups = remember(categories) { categories.groupBy { it.parentId } }
     val rows = remember(groups) { groups[null].orEmpty().chunked(4) }
@@ -219,14 +255,13 @@ private fun CategoryGrid(
     var reveal by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(reveal) {
         val row = reveal ?: return@LaunchedEffect
-        val index = row + if (header == null) 0 else 1
+        val index = row
         val layout = scroll.layoutInfo
         if ((layout.visibleItemsInfo.find { it.index == index }?.let { it.offset + it.size } ?: Int.MAX_VALUE)
             > layout.viewportEndOffset - 100) scroll.animateScrollToItem(index)
         reveal = null
     }
     LazyColumn(modifier.fillMaxWidth().testTag("category_grid"), state = scroll) {
-        if (header != null) item { header() }
         rows.forEachIndexed { index, line ->
             item(key = "row_${line.first().id}") {
                 CategoryLine(line, false, expanded, current?.id) { id ->
@@ -242,7 +277,6 @@ private fun CategoryGrid(
                 }
             }
         }
-        if (footer != null) item { footer() }
     }
 }
 
@@ -266,11 +300,11 @@ private fun CategoryLine(
                     color = if (active) colors.primaryContainer else colors.surface.copy(alpha = .78f),
                     border = if (expanded || active) BorderStroke(1.dp, colors.primary) else null
                 ) {
-                    Column(Modifier.heightIn(min = if (child) 48.dp else 64.dp),
+                    Column(Modifier.heightIn(min = if (child) 50.dp else 76.dp),
                         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         if (!child) CategoryIcon(category)
                         Text((if (active) "✓ " else if (expanded) "⌄ " else "") + category.name,
-                            style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
