@@ -248,8 +248,14 @@ Room v6、账务计算、分类账户、CSV、备份恢复及周期记账逻辑�
 - [固定签名覆盖安装 #17](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50073468766) 公开签名记录 3f35127，使用项目固定测试证书，在两个独立 API 35 模拟器通过逐版覆盖、全新安装和跨安装恢复。test.6 至 test.19 为原交付包，版本码 20 是同一源码重编的过渡包，test.20 未曾签名交付。未在真实账本上执行删除或恢复。
 - [已验签测试版](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50073468766/artifacts/17126486035) 0.1.0-test.21，17,622,454 字节，SHA-256 为 04c5c6c3fa682ea0604c5ba1d0135b6bda514da9f780267e8a25111addad79a0。已核对构建输入、归档及 APK 摘要，v2、v3 均通过且仅一个签名者。按未签名输入同口径比较，test.20 的 17,585,590 字节至 test.21 的 17,618,358 字节增加 32,768 字节。仅测试版，未正式发布。
 
-## test.22 六项真机反馈调整（验证中）
+## 2026-12-18 test.22 六项反馈调整（已验签，待真机及视觉验收）
 
-基于 test.21。更换目录与根目录重选共用系统主存储卷请求，保留确认、持久授权校验和保存设置。移除目录诊断、对照测试页及专用宿主。明细列表延伸至底栏，统计自定义日期分两行，记账分类五列并复用图标。我的使用两张参考图生成独立星空横幅，原头图裁圆，菜单下只保留城堡。
+基于 test.21，源码 [a40a66a](https://github.com/shaluoshaluo0/MoneyBook/commit/a40a66acb79e7910c0c5ebb13d79e2a16e91ad68)。测试分支 [Android CI #86](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50089819137) 和 [目录实测 #6](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50089819156) 成功后快进到 main。未改账务、数据库、CSV、备份格式、应用身份、权限或依赖。
 
-本机已核对公开测试证书指纹。构建、单元测试、Lint、仪器、系统选择器和固定签名升级待验证。三星 S24+ 真机及用户视觉验收待进行。
+- 明细移除底部城堡，加号悬浮，列表末尾预留可滚动空间。统计自定义起止日期单独点击，与年份左侧对齐，切换栏保持原位。
+- 我的使用两张参考图重新生成独立星空横幅，右手按确认稿修正，头像从已有微笑头图裁圆，七项菜单下保留城堡。插画与参考图有细节差异，待用户验收。记账每行五项，按四行分配常规视口，子类复用分类图标，文字允许换行，数据少时不补位。
+- Android 10 及以上两个目录入口共用主存储卷选择请求，旧系统保留标准目录选择。用户确认后校验持久读写授权和文件创建能力，点击“保存设置”才切换目录。移除诊断与对照页面、路由及旧请求宿主。拒绝无效结果及授权，不变更旧设置。
+- [main Android CI #87](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50097811774) 构建和仪器任务均通过。JVM 31 项、Android 16 仪器 59 项通过，含无授权返回、授权失效、日期对齐、末笔位置、分类展开滚动、小屏大字和键盘保存。Lint 0 错误、41 条警告、1 条提示。导出 Room 3 至 6 的 JSON 与仓库一致。
+- [main 目录实测 #7](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50097812029) 在空白 API 36 模拟器通过。根目录重选取消保留 A，主按钮更换到 B，主动触发到期的系统任务与立即备份分别写入 B。进程重启、取消重选及设备重启后继续写入 B，换回 A 后 B 内四份 ZIP 摘要不变。检查了 ZIP 完整性。未等待自然调度周期，未在三星 S24+ 上复现闪退或测试 One UI 选择器、三星键盘。
+- [截图来源 #86](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50089819137/artifacts/17133253572) 与 main 源码一致。Pixel 7 配置、Android 16、1080×2340、420 dpi、手势导航，隔离测试数据。选取 15 张设备原图与两张多分类组件测试窗口，后者为模拟分类。本机整理后的截图 ZIP 摘要 6de79b12135217ca0dbb661a64e18072026da96c3be3ce0107e369224b6bdd32。
+- 公开签名记录 088d09b。[固定签名覆盖安装 #18](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50101095135) 在隔离 API 35 模拟器验证 test.6 至 test.19、test.21 原包至 test.22 的覆盖及数据保持，另测全新安装与跨安装恢复。test.20 未签名交付，跳过该版本。构建输入、公开签名块还原结果和下载产物均已核对。仅交付 [0.1.0-test.22](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50101095135/artifacts/17137033846)，18,093,491 字节，单一固定测试签名，v2 和 v3 通过。APK SHA-256 为 `1d5ce296451f287773587da7d13fb16a5e7f920d5d3e3c3bf617939da0284927`。未正式发布。
