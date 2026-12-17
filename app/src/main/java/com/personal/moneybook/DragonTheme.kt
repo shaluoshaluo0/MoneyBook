@@ -166,28 +166,28 @@ internal fun silverArt(resource: Int): BitmapPainter {
 }
 
 private fun transparentArt(resources: android.content.res.Resources, resource: Int): ImageBitmap {
-        val source = android.graphics.BitmapFactory.decodeResource(resources, resource)
-        val w = source.width
-        val h = source.height
-        val pixels = IntArray(w*h)
-        source.getPixels(pixels, 0, w, 0, 0, w, h)
-        val queue = IntArray(pixels.size)
-        var count = 0
-        fun visit(i: Int) {
-            val c = pixels[i]
-            if (c == 0 || (c shr 16 and 255) < 247 || (c shr 8 and 255) < 247 || (c and 255) < 247) return
-            pixels[i] = 0
-            queue[count++] = i
-        }
-        for (y in 0 until h) { visit(y*w); visit(y*w+w-1) }
-        for (x in 0 until w) { visit(x); visit((h-1)*w+x) }
-        var next = 0
-        while (next < count) {
-            val i = queue[next++]
-            if (i % w > 0) visit(i-1)
-            if (i % w < w-1) visit(i+1)
-            if (i >= w) visit(i-w)
-            if (i < pixels.size-w) visit(i+w)
-        }
-        return android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    val source = android.graphics.BitmapFactory.decodeResource(resources, resource)
+    val w = source.width
+    val h = source.height
+    val pixels = IntArray(w*h)
+    source.getPixels(pixels, 0, w, 0, 0, w, h)
+    val queue = IntArray(pixels.size)
+    var count = 0
+    fun visit(i: Int) {
+        val c = pixels[i]
+        if (c == 0 || (c shr 16 and 255) < 247 || (c shr 8 and 255) < 247 || (c and 255) < 247) return
+        pixels[i] = 0
+        queue[count++] = i
+    }
+    for (y in 0 until h) { visit(y*w); visit(y*w+w-1) }
+    for (x in 0 until w) { visit(x); visit((h-1)*w+x) }
+    var next = 0
+    while (next < count) {
+        val i = queue[next++]
+        if (i % w > 0) visit(i-1)
+        if (i % w < w-1) visit(i+1)
+        if (i >= w) visit(i-w)
+        if (i < pixels.size-w) visit(i+w)
+    }
+    return android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }

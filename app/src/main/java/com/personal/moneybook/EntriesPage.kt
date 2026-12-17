@@ -106,125 +106,125 @@ internal fun EntriesPage(
     Box(modifier.fillMaxSize().silverWash()) {
         Castle(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(118.dp))
         Column(Modifier.fillMaxSize()) {
-        if (picking) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
-                IconButton({ chosen = emptySet() }, Modifier.align(Alignment.CenterStart), enabled = !busy) {
-                    Icon(Icons.Default.Close, "取消选择")
+            if (picking) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                    IconButton({ chosen = emptySet() }, Modifier.align(Alignment.CenterStart), enabled = !busy) {
+                        Icon(Icons.Default.Close, "取消选择")
+                    }
+                    Text("已选择 ${ids.size} 项", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
-                Text("已选择 ${ids.size} 项", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            }
-        } else if (searching) {
-            OutlinedTextField(query.text, { query = query.copy(text = it) },
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
-                placeholder = { Text("备注、分类或账户") },
-                leadingIcon = { IconButton({ searching = false }) { Icon(Icons.Default.ArrowBack,"退出搜索") } },
-                trailingIcon = { IconButton({ advanced = true }) { Icon(Icons.Default.FilterList,"高级筛选") } })
-            val range = query.period?.let { "${it.start} 至 ${it.end}" } ?: "全部历史"
-            Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
-            if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
-        } else {
-            DragonSky {
-                FilledIconButton({ searching = true }, Modifier.align(Alignment.TopEnd).padding(8.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Icon(Icons.Default.Search, "搜索账单")
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.Center, Alignment.CenterVertically) {
-                IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
-                    Icon(Icons.Default.ChevronLeft, "上个月")
-                }
-                Surface(onClick = { choosing = true }, modifier = Modifier.widthIn(max = 208.dp).testTag("month"),
-                    shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .85f)) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
-                            fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                        Icon(Icons.Default.ExpandMore, null)
+            } else if (searching) {
+                OutlinedTextField(query.text, { query = query.copy(text = it) },
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
+                    placeholder = { Text("备注、分类或账户") },
+                    leadingIcon = { IconButton({ searching = false }) { Icon(Icons.Default.ArrowBack,"退出搜索") } },
+                    trailingIcon = { IconButton({ advanced = true }) { Icon(Icons.Default.FilterList,"高级筛选") } })
+                val range = query.period?.let { "${it.start} 至 ${it.end}" } ?: "全部历史"
+                Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
+                if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
+            } else {
+                DragonSky {
+                    FilledIconButton({ searching = true }, Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface)) {
+                        Icon(Icons.Default.Search, "搜索账单")
                     }
                 }
-                IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
-                    Icon(Icons.Default.ChevronRight, "下个月")
-                }
-            }
-        }
-        if (!picking && messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
-            Text(it.visuals.message, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
-        }
-        key(month, yearOnly, searching, query) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                if (!picking) item {
-                    Column(Modifier.testTag("entries_title")) {
-                        remember(rows) { totals(rows) }.forEach { EntryTotals(it) }
-                        if (state.loading) CircularProgressIndicator()
-                        else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
-                            Text(if (searching) "没有匹配的账单" else "还没有账单", style = MaterialTheme.typography.titleLarge)
-                            if (!searching) Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.Center, Alignment.CenterVertically) {
+                    IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
+                        Icon(Icons.Default.ChevronLeft, "上个月")
+                    }
+                    Surface(onClick = { choosing = true }, modifier = Modifier.widthIn(max = 208.dp).testTag("month"),
+                        shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .85f)) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
+                                fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                            Icon(Icons.Default.ExpandMore, null)
                         }
                     }
-                }
-                groups.forEach { (day, bills) ->
-                    item(key = "day$day") {
-                        DayTotals(day, remember(bills) { totals(bills) })
+                    IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
+                        Icon(Icons.Default.ChevronRight, "下个月")
                     }
-                    itemsIndexed(bills, key = { _, row -> row.id }) { index, row ->
-                        val category = categories[row.categoryId]
-                        val marked = row.id in ids
-                        fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
-                        val radius = if (index == bills.lastIndex) 16.dp else 0.dp
-                        Column(Modifier.fillMaxWidth().background(
-                            if (marked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = .79f),
-                            RoundedCornerShape(bottomStart = radius, bottomEnd = radius))) {
-                            Row(Modifier.fillMaxWidth().testTag("bill_${row.id}").semantics { selected = marked }
-                                .combinedClickable(enabled = !busy, onLongClickLabel = "选择账单", onLongClick = {
-                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    toggleRow()
-                                }, onClick = { if (picking) toggleRow() }),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                if (picking) Icon(if (marked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                    null, Modifier.padding(start = 6.dp), tint = MaterialTheme.colorScheme.primary)
-                                TransactionListItem(row, category, categories[category?.parentId]?.name)
+                }
+            }
+            if (!picking && messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
+                Text(it.visuals.message, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
+            }
+            key(month, yearOnly, searching, query) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                    if (!picking) item {
+                        Column(Modifier.testTag("entries_title")) {
+                            remember(rows) { totals(rows) }.forEach { EntryTotals(it) }
+                            if (state.loading) CircularProgressIndicator()
+                            else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
+                                Text(if (searching) "没有匹配的账单" else "还没有账单", style = MaterialTheme.typography.titleLarge)
+                                if (!searching) Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
                             }
-                            if (index != bills.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .42f))
+                        }
+                    }
+                    groups.forEach { (day, bills) ->
+                        item(key = "day$day") {
+                            DayTotals(day, remember(bills) { totals(bills) })
+                        }
+                        itemsIndexed(bills, key = { _, row -> row.id }) { index, row ->
+                            val category = categories[row.categoryId]
+                            val marked = row.id in ids
+                            fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
+                            val radius = if (index == bills.lastIndex) 16.dp else 0.dp
+                            Column(Modifier.fillMaxWidth().background(
+                                if (marked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = .79f),
+                                RoundedCornerShape(bottomStart = radius, bottomEnd = radius))) {
+                                Row(Modifier.fillMaxWidth().testTag("bill_${row.id}").semantics { selected = marked }
+                                    .combinedClickable(enabled = !busy, onLongClickLabel = "选择账单", onLongClick = {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        toggleRow()
+                                    }, onClick = { if (picking) toggleRow() }),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    if (picking) Icon(if (marked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                        null, Modifier.padding(start = 6.dp), tint = MaterialTheme.colorScheme.primary)
+                                    TransactionListItem(row, category, categories[category?.parentId]?.name)
+                                }
+                                if (index != bills.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .42f))
+                            }
                         }
                     }
                 }
             }
-        }
-        if (picking) {
-            Pearl(Modifier.padding(10.dp)) {
-                Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton({
-                        val bill = rows.first { it.id in ids }
-                        chosen = emptySet()
-                        onEdit(bill)
-                    }, Modifier.weight(1f).testTag("edit_selected"), enabled = !busy && ids.size == 1) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.Edit, "编辑账单")
-                            Text("编辑")
+            if (picking) {
+                Pearl(Modifier.padding(10.dp)) {
+                    Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({
+                            val bill = rows.first { it.id in ids }
+                            chosen = emptySet()
+                            onEdit(bill)
+                        }, Modifier.weight(1f).testTag("edit_selected"), enabled = !busy && ids.size == 1) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.Edit, "编辑账单")
+                                Text("编辑")
+                            }
                         }
-                    }
-                    Button({ chosen = emptySet() }, Modifier.weight(1.25f).heightIn(min = 50.dp), enabled = !busy) {
-                        Text("取消", fontWeight = FontWeight.Bold)
-                    }
-                    TextButton({ confirm = ids }, Modifier.weight(1f).testTag("delete_selected"), enabled = !busy,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.DeleteOutline, "删除所选账单")
-                            Text("删除（${ids.size}）", fontSize = 13.sp)
+                        Button({ chosen = emptySet() }, Modifier.weight(1.25f).heightIn(min = 50.dp), enabled = !busy) {
+                            Text("取消", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton({ confirm = ids }, Modifier.weight(1f).testTag("delete_selected"), enabled = !busy,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.DeleteOutline, "删除所选账单")
+                                Text("删除（${ids.size}）", fontSize = 13.sp)
+                            }
                         }
                     }
                 }
-            }
-        } else if (onAdd != null && !state.loading) {
-            FloatingActionButton(onAdd, Modifier.align(Alignment.End).padding(end = 16.dp, top = 4.dp, bottom = 10.dp)
-                .testTag("add_entry"), shape = CircleShape, containerColor = Color.Transparent) {
-                Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
+            } else if (onAdd != null && !state.loading) {
+                FloatingActionButton(onAdd, Modifier.align(Alignment.End).padding(end = 16.dp, top = 4.dp, bottom = 10.dp)
+                    .testTag("add_entry"), shape = CircleShape, containerColor = Color.Transparent) {
+                    Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
+                    }
                 }
             }
-        }
         }
     }
     if (choosing) {
@@ -357,7 +357,8 @@ private fun DayTotals(day: Long, sums: List<Totals>) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val width = measure.measure(text, style, softWrap = false).size.width
                 val dateWidth = measure.measure("0000-00-00  ", style.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)).size.width
-                if (width + dateWidth <= constraints.maxWidth) {
+                val available = constraints.maxWidth
+                if (width + dateWidth <= available) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         date()
                         Spacer(Modifier.weight(1f))
@@ -365,7 +366,7 @@ private fun DayTotals(day: Long, sums: List<Totals>) {
                     }
                 } else Column(Modifier.fillMaxWidth()) {
                     date()
-                    if (width <= constraints.maxWidth) Text(text, Modifier.align(Alignment.End), style = style)
+                    if (width <= available) Text(text, Modifier.align(Alignment.End), style = style)
                     else {
                         FittedAmount("收入 $plus", Modifier, 14, IncomeGreen, TextAlign.End)
                         FittedAmount("支出 $minus", Modifier, 14, colors.error, TextAlign.End)

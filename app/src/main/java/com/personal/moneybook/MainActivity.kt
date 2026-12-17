@@ -392,6 +392,8 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
         val available = maxHeight
+        val bannerHeight = (maxWidth * .39f).coerceIn(100.dp, 186.dp)
+        val artHeight = (available - bannerHeight - 366.dp).coerceIn(162.dp, 336.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = available)) {
             if (LocalDragonTheme.current) DragonSky {}
             Pearl(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -420,7 +422,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                 }
             }
             if (LocalDragonTheme.current) {
-                Box(Modifier.fillMaxWidth().height((available - (maxWidth * .39f).coerceIn(100.dp, 186.dp) - 366.dp).coerceIn(162.dp, 336.dp))) {
+                Box(Modifier.fillMaxWidth().height(artHeight)) {
                     Castle(Modifier.matchParentSize())
                     Image(silverArt(R.drawable.dragon_full), null,
                         Modifier.align(Alignment.BottomCenter).fillMaxHeight().heightIn(max = 336.dp)

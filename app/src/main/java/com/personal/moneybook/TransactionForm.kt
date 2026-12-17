@@ -109,6 +109,7 @@ internal fun TransactionForm(
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
+        val separateDate = large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f
         val compact = maxHeight < 535.dp || large
         val tiny = maxHeight < 220.dp
         val scroll = rememberScrollState()
@@ -161,7 +162,7 @@ internal fun TransactionForm(
                         fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Icon(Icons.Default.ChevronRight, null, Modifier.size(20.dp))
                 }
-                if (large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f) {
+                if (separateDate) {
                     Column(Modifier.fillMaxWidth().clickable { showDate = true }) {
                         FieldTitle(Icons.Default.Event, "日期时间")
                         if (large) Column(Modifier.align(Alignment.End)) { dateTime() }
