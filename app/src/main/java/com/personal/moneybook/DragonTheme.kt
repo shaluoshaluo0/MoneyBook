@@ -39,7 +39,7 @@ internal fun Modifier.silverWash() = if (!LocalDragonTheme.current) this else ba
 @Composable
 internal fun Pearl(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = .91f), shadowElevation = 2.dp,
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .55f)),
         content = content)
 }

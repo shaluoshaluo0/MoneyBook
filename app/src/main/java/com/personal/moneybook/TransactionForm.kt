@@ -73,9 +73,8 @@ internal fun TransactionForm(
 
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale > 1.3f
-    val footer: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            error?.let { Text(it, color = colors.error) }
+    val noteField: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
             HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
                 FieldTitle(Icons.Default.EditNote, "备注")
@@ -90,6 +89,11 @@ internal fun TransactionForm(
                         }
                     })
             }
+        }
+    }
+    val footer: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            error?.let { Text(it, color = colors.error) }
             Button({
                 try {
                     val id = account?.id ?: error("请先在账户管理添加账户")
@@ -110,7 +114,9 @@ internal fun TransactionForm(
     }
     BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
         val separateDate = large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f
-        val compact = maxHeight < 535.dp || large
+        val compact = maxHeight < 565.dp || large
+        val roomy = maxHeight >= 720.dp
+        val gap = if (roomy) 16.dp else 6.dp
         val tiny = maxHeight < 220.dp
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize()) {
@@ -126,7 +132,7 @@ internal fun TransactionForm(
                         }
                     }
                 }
-                Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 268.dp).fillMaxWidth().padding(vertical = 6.dp),
+                Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 268.dp).fillMaxWidth().padding(vertical = gap),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
                         Choice(title, kind == type, Modifier.weight(1f).testTag("kind_$type")) {
@@ -140,20 +146,21 @@ internal fun TransactionForm(
                     }
                 }
                 key(kind) {
-                    CategoryGrid(categories, selected, if (compact) Modifier.height(186.dp) else Modifier.weight(1f)) {
+                    CategoryGrid(categories, selected, if (compact) Modifier.height(186.dp) else Modifier.weight(1f), roomy) {
                         category = it
                         error = null
                     }
                 }
-                Text("分类：$path", Modifier.padding(vertical = 5.dp).testTag("category_path"),
+                Text("分类：$path", Modifier.padding(vertical = gap).testTag("category_path"),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
-                Box(Modifier.fillMaxWidth().heightIn(min = 66.dp).background(colors.surface.copy(alpha = .78f), RoundedCornerShape(16.dp))
+                Box(Modifier.fillMaxWidth().heightIn(min = if (roomy) 80.dp else 66.dp).background(colors.surface.copy(alpha = .78f), RoundedCornerShape(16.dp))
                     .testTag("transaction_amount").clickable { calculator = true }.padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterEnd) {
                     FittedAmount(moneyLabel(amount.ifEmpty { MoneyAmount.format(0, currency) }, currency),
                         Modifier, 34, colors.onSurface, TextAlign.End)
                 }
+                if (roomy) Spacer(Modifier.height(14.dp))
                 val dateTime: @Composable () -> Unit = {
                     Text(date.toString(), Modifier.testTag("transaction_date").clickable { showDate = true }
                         .padding(vertical = 13.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -168,16 +175,18 @@ internal fun TransactionForm(
                         if (large) Column(Modifier.align(Alignment.End)) { dateTime() }
                         else Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { dateTime() }
                     }
-                } else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { showDate = true },
+                } else Row(Modifier.fillMaxWidth().heightIn(min = if (roomy) 64.dp else 52.dp).clickable { showDate = true },
                     verticalAlignment = Alignment.CenterVertically) {
                     FieldTitle(Icons.Default.Event, "日期时间")
                     Spacer(Modifier.weight(1f))
                     dateTime()
                 }
                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
-                AccountChoice("账户", "source", accounts, source, Modifier.fillMaxWidth()) { source = it }
+                AccountChoice("账户", "source", accounts, source, Modifier.fillMaxWidth().heightIn(min = if (roomy) 64.dp else 52.dp)) { source = it }
+                if (tiny) noteField()
                 if (tiny) footer()
             }
+            if (!tiny) noteField()
             if (!tiny) footer()
         }
     }
@@ -247,7 +256,7 @@ private fun TimeDialog(seconds: Int?, dismiss: () -> Unit, confirm: (Int) -> Uni
 @Composable
 private fun CategoryGrid(
     categories: List<CategoryEntity>, current: CategoryEntity?, modifier: Modifier,
-    choose: (Long) -> Unit
+    roomy: Boolean, choose: (Long) -> Unit
 ) {
     val groups = remember(categories) { categories.groupBy { it.parentId } }
     val rows = remember(groups) { groups[null].orEmpty().chunked(4) }
@@ -265,7 +274,7 @@ private fun CategoryGrid(
     LazyColumn(modifier.fillMaxWidth().testTag("category_grid"), state = scroll) {
         rows.forEachIndexed { index, line ->
             item(key = "row_${line.first().id}") {
-                CategoryLine(line, false, expanded, current?.id) { id ->
+                CategoryLine(line, false, expanded, current?.id, roomy) { id ->
                     val collapse = expanded == id && current?.id == id
                     expanded = id.takeUnless { collapse || groups[it].isNullOrEmpty() }
                     reveal = if (expanded != null) index else null
@@ -274,7 +283,7 @@ private fun CategoryGrid(
             }
             if (line.any { it.id == expanded }) {
                 items(groups[expanded].orEmpty().chunked(4), key = { "sub_${it.first().id}" }) {
-                    CategoryLine(it, true, null, current?.id, choose)
+                    CategoryLine(it, true, null, current?.id, roomy, choose)
                 }
             }
         }
@@ -283,7 +292,7 @@ private fun CategoryGrid(
 
 @Composable
 private fun CategoryLine(
-    line: List<CategoryEntity>, child: Boolean, open: Long?, chosen: Long?, click: (Long) -> Unit
+    line: List<CategoryEntity>, child: Boolean, open: Long?, chosen: Long?, roomy: Boolean, click: (Long) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(color = if (child) colors.surfaceContainerLow else Color.Transparent) {
@@ -301,7 +310,7 @@ private fun CategoryLine(
                     color = if (active) colors.primaryContainer else colors.surface.copy(alpha = .78f),
                     border = if (expanded || active) BorderStroke(1.dp, colors.primary) else null
                 ) {
-                    Column(Modifier.heightIn(min = if (child) 50.dp else 76.dp),
+                    Column(Modifier.heightIn(min = if (child) 50.dp else if (roomy) 94.dp else 76.dp),
                         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         if (!child) CategoryIcon(category)
                         Text((if (active) "✓ " else if (expanded) "⌄ " else "") + category.name,

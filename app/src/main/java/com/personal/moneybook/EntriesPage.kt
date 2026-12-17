@@ -103,7 +103,8 @@ internal fun EntriesPage(
     }
     failure?.let { message -> AlertDialog(onDismissRequest = { failure = null },
         text = { Text(message) }, confirmButton = { TextButton({ failure = null }) { Text("关闭") } }) }
-    Box(modifier.fillMaxSize().silverWash()) {
+    BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
+        val narrowHeight = maxHeight < 440.dp
         Castle(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(118.dp))
         Column(Modifier.fillMaxSize()) {
             if (picking) {
@@ -123,7 +124,7 @@ internal fun EntriesPage(
                 Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
                 if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
             } else {
-                DragonSky {
+                if (!narrowHeight) DragonSky {
                     FilledIconButton({ searching = true }, Modifier.align(Alignment.TopEnd).padding(8.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface)) {
@@ -134,7 +135,7 @@ internal fun EntriesPage(
                     IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
                         Icon(Icons.Default.ChevronLeft, "上个月")
                     }
-                    Surface(onClick = { choosing = true }, modifier = Modifier.widthIn(max = 208.dp).testTag("month"),
+                    Surface(onClick = { choosing = true }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 208.dp).testTag("month"),
                         shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .85f)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
@@ -145,6 +146,7 @@ internal fun EntriesPage(
                     IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
                         Icon(Icons.Default.ChevronRight, "下个月")
                     }
+                    if (narrowHeight) IconButton({ searching = true }) { Icon(Icons.Default.Search, "搜索账单") }
                 }
             }
             if (!picking && messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
@@ -429,7 +431,9 @@ private fun SearchOptions(state: DashboardState, initial: EntryQuery, close: () 
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 listOf(null to "全部","expense" to "支出","income" to "收入").forEach { (kind,label) ->
-                    FilterChip(filter.kind == kind, { filter = filter.copy(kind = kind,category = null) }, { Text(label) })
+                    Choice(label, filter.kind == kind, Modifier.weight(1f).padding(2.dp)) {
+                        filter = filter.copy(kind = kind, category = null)
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

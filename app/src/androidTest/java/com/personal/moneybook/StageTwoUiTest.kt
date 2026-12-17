@@ -285,6 +285,22 @@ class StageTwoUiTest {
         }
     }
 
+    @Test fun compactFiveDigitAmounts() {
+        val data = state.copy(transactions = listOf(state.transactions.single().copy(amountMinor = 9999999L)))
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, 1.2f)) {
+                MaterialTheme { EntriesPage(data, null, {}, Modifier.size(320.dp, 640.dp), {}, {}) }
+            }
+        }
+        for (node in listOf(tag("CNY_结余"), tag("amount_1"))) {
+            node.assertTextEquals("-¥99,999.99")
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertFalse(layouts.single().hasVisualOverflow)
+            assertEquals(1, layouts.single().lineCount)
+        }
+    }
+
     @Test fun allResourcesLoadOffline() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         glyphs.forEach { assertNotNull(it.key, context.getDrawable(it.drawable)) }
