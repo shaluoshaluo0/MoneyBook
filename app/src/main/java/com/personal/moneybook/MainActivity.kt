@@ -319,6 +319,8 @@ internal fun DropdownChoice(label: String, options: List<Pair<Long, String>>, se
             onValueChange = {},
             modifier = Modifier.fillMaxWidth().testTag(label).menuAnchor(MenuAnchorType.PrimaryNotEditable),
             readOnly = true,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Filled.ExpandMore, null) }
         )
@@ -392,6 +394,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
         val available = maxHeight
+        val overlap = if (maxWidth >= 370.dp && LocalDensity.current.fontScale <= 1.1f) 65.dp else 0.dp
         val bannerHeight = (maxWidth * .39f).coerceIn(100.dp, 186.dp)
         val artHeight = (available - bannerHeight - 366.dp).coerceIn(162.dp, 336.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = available)) {
@@ -425,8 +428,9 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                 Box(Modifier.fillMaxWidth().height(artHeight)) {
                     Castle(Modifier.matchParentSize())
                     Image(silverArt(R.drawable.dragon_full), null,
-                        Modifier.align(Alignment.BottomCenter).fillMaxHeight().heightIn(max = 336.dp)
-                            .fillMaxWidth(.78f).padding(start = 42.dp), contentScale = ContentScale.Fit)
+                        Modifier.align(Alignment.BottomCenter).wrapContentHeight(Alignment.Bottom, unbounded = true)
+                            .height(artHeight + overlap)
+                            .fillMaxWidth(.78f).padding(start = 82.dp), contentScale = ContentScale.Fit)
                 }
             }
         }

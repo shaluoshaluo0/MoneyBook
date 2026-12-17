@@ -308,10 +308,12 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                 FilledTonalCardContent(stats)
             }
             if (bars.isNotEmpty()) item {
-                Pearl { Column(Modifier.padding(10.dp)) {
-                Text("收支趋势", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                AmountBars(bars,currency,if (mode == PeriodMode.MONTH) "日" else "月")
-                } }
+                Pearl {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("收支趋势", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        AmountBars(bars,currency,if (mode == PeriodMode.MONTH) "日" else "月")
+                    }
+                }
             }
             item {
                 Text("分类统计", Modifier.padding(bottom = 8.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)

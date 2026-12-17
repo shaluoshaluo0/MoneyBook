@@ -117,6 +117,12 @@ class ManagementUiTest {
         fun amount(id: Int) = rule.onNodeWithTag("amount_$id", useUnmergedTree = true)
         assertEquals(amount(1).fetchSemanticsNode().boundsInRoot.right, amount(2).fetchSemanticsNode().boundsInRoot.right, 1f)
         capture("01_明细页面")
+        // 多日模拟账单让趋势图同时出现可核对的收入、支出柱。
+        runBlocking {
+            repo.saveTransaction(ledger, TransactionDraft(null, "expense", 350000, 1, 4, day.minusDays(12), "房租", 32000))
+            repo.saveTransaction(ledger, TransactionDraft(null, "expense", 150000, 2, 2, day.minusDays(7), "车票", 33000))
+        }
+        waitFor { it.transactions.size == 5 }
         rule.onNodeWithText("统计").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
         capture("02_统计页面")
@@ -146,9 +152,9 @@ class ManagementUiTest {
         capture("08_二级分类选择")
         tag("transaction_cancel").performClick()
         runBlocking {
-            repo.saveTransaction(ledger, TransactionDraft(1, "expense", 9996799, 1, 1, day, "测试金额", 46000))
+            repo.saveTransaction(ledger, TransactionDraft(1, "expense", 9496799, 1, 1, day, "测试金额", 46000))
         }
-        waitFor { it.transactions.any { row -> row.amountMinor == 9996799L } }
+        waitFor { it.transactions.any { row -> row.amountMinor == 9496799L } }
         tag("CNY_支出").assertTextEquals("¥99,999.99")
         tag("CNY_结余").assertTextEquals("-¥91,499.99")
         listOf(tag("CNY_支出"), tag("CNY_结余"), amount(1)).forEach { node ->
@@ -159,17 +165,31 @@ class ManagementUiTest {
         capture("09_五位数金额显示")
         tag("add_entry").performClick()
         tag("calculator_cancel").performClick()
-        if (out != null && android.os.Build.MODEL.contains("sdk", ignoreCase = true)) {
+        if (out != null && android.os.Build.VERSION.SDK_INT >= 30 && android.os.Build.MODEL.contains("sdk", ignoreCase = true)) {
             fun keyboard(enabled: Int) {
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(
                     device.executeShellCommand("settings put secure show_ime_with_hard_keyboard $enabled")).use { it.readBytes() }
             }
             try {
                 keyboard(1)
-                tag("note").performClick().performTextInput("午餐")
+                android.os.SystemClock.sleep(600)
+                tag("note").performTouchInput { click() }
                 tag("note").assertIsFocused()
+                val window = rule.runOnIdle {
+                    android.view.inspector.WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
+                }
+                val ime = android.view.WindowInsets.Type.ime()
+                rule.runOnIdle { window.windowInsetsController?.show(ime) }
+                rule.waitUntil(15000) {
+                    rule.runOnIdle { window.rootWindowInsets?.isVisible(ime) == true }
+                }
+                tag("note").performTextInput("午餐")
                 capture("10_键盘弹出状态")
-                tag("transaction_save").assertIsDisplayed()
+                val keyboardTop = rule.runOnIdle {
+                    window.height - checkNotNull(window.rootWindowInsets).getInsets(ime).bottom
+                }
+                val save = tag("transaction_save").assertIsDisplayed().fetchSemanticsNode()
+                assertTrue("键盘挡住保存按钮", save.boundsInWindow.bottom <= keyboardTop + 1)
             } finally {
                 androidx.test.espresso.Espresso.closeSoftKeyboard()
                 keyboard(0)
@@ -280,7 +300,7 @@ class ManagementUiTest {
         tag("delete_selected").assertDoesNotExist()
         tag("bill_1").performScrollTo().performTouchInput { longClick() }
         tag("delete_selected").performClick()
-        rule.onNodeWithText("取消").performClick()
+        rule.onNode(hasText("取消") and hasAnyAncestor(isDialog())).performClick()
         assertEquals(1, vm.state.value.transactions.size)
         tag("delete_selected").performClick()
         tag("confirm_batch").performClick()
