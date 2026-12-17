@@ -115,7 +115,7 @@ internal fun TransactionForm(
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
         val separateDate = large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f
-        val compact = maxHeight < 565.dp || large
+        val compact = maxHeight < 680.dp || large || keyboardOpen
         val roomy = maxHeight >= 720.dp
         val gap = if (roomy) 16.dp else 6.dp
         val tiny = maxHeight < 220.dp
@@ -151,13 +151,13 @@ internal fun TransactionForm(
                     }
                 }
                 key(kind) {
-                    CategoryGrid(categories, selected, if (compact) Modifier.height(if (keyboardOpen) 176.dp else 186.dp) else Modifier.weight(1f), roomy) {
+                    CategoryGrid(categories, selected, if (compact) Modifier.height(if (keyboardOpen) 176.dp else 272.dp) else Modifier.weight(1f)) {
                         category = it
                         error = null
                     }
                 }
                 Text("分类：$path", Modifier.padding(vertical = gap).testTag("category_path"),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
                 Box(Modifier.fillMaxWidth().heightIn(min = if (roomy) 80.dp else 66.dp).background(colors.surface.copy(alpha = .78f), RoundedCornerShape(16.dp))
                     .testTag("transaction_amount").clickable { calculator = true }.padding(horizontal = 12.dp),
@@ -258,37 +258,44 @@ private fun TimeDialog(seconds: Int?, dismiss: () -> Unit, confirm: (Int) -> Uni
     }, dismissButton = { TextButton(dismiss, Modifier.testTag("time_cancel")) { Text("取消") } })
 }
 
+private const val categoryColumns = 5
+
 @Composable
 private fun CategoryGrid(
     categories: List<CategoryEntity>, current: CategoryEntity?, modifier: Modifier,
-    roomy: Boolean, choose: (Long) -> Unit
+    choose: (Long) -> Unit
 ) {
     val groups = remember(categories) { categories.groupBy { it.parentId } }
-    val rows = remember(groups) { groups[null].orEmpty().chunked(4) }
+    val rows = remember(groups) { groups[null].orEmpty().chunked(categoryColumns) }
     var expanded by rememberSaveable { mutableStateOf(current?.parentId ?: current?.id?.takeIf { !groups[it].isNullOrEmpty() }) }
     val scroll = rememberLazyListState()
     var reveal by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(reveal) {
         val row = reveal ?: return@LaunchedEffect
-        val index = row
+        // 确保展开后首行子分类完整可见；尺寸使用实测像素。
         val layout = scroll.layoutInfo
-        if ((layout.visibleItemsInfo.find { it.index == index }?.let { it.offset + it.size } ?: Int.MAX_VALUE)
-            > layout.viewportEndOffset - 100) scroll.animateScrollToItem(index)
+        val child = layout.visibleItemsInfo.find { it.index == row + 1 }
+        if (child == null || child.offset + child.size > layout.viewportEndOffset) {
+            scroll.animateScrollToItem(row)
+        }
         reveal = null
     }
-    LazyColumn(modifier.fillMaxWidth().testTag("category_grid"), state = scroll) {
-        rows.forEachIndexed { index, line ->
-            item(key = "row_${line.first().id}") {
-                CategoryLine(line, false, expanded, current?.id, roomy) { id ->
-                    val collapse = expanded == id && current?.id == id
-                    expanded = id.takeUnless { collapse || groups[it].isNullOrEmpty() }
-                    reveal = if (expanded != null) index else null
-                    choose(id)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val rowHeight = with(LocalDensity.current) { (constraints.maxHeight / 4).toDp() }.coerceAtLeast(52.dp)
+        LazyColumn(Modifier.fillMaxSize().testTag("category_grid"), state = scroll) {
+            rows.forEachIndexed { index, line ->
+                item(key = "row_${line.first().id}") {
+                    CategoryLine(line, false, expanded, current?.id, rowHeight) { id ->
+                        val collapse = expanded == id && current?.id == id
+                        expanded = id.takeUnless { collapse || groups[it].isNullOrEmpty() }
+                        reveal = if (expanded != null) index else null
+                        choose(id)
+                    }
                 }
-            }
-            if (line.any { it.id == expanded }) {
-                items(groups[expanded].orEmpty().chunked(4), key = { "sub_${it.first().id}" }) {
-                    CategoryLine(it, true, null, current?.id, roomy, choose)
+                if (line.any { it.id == expanded }) {
+                    items(groups[expanded].orEmpty().chunked(categoryColumns), key = { "sub_${it.first().id}" }) {
+                        CategoryLine(it, true, null, current?.id, rowHeight, choose)
+                    }
                 }
             }
         }
@@ -297,7 +304,7 @@ private fun CategoryGrid(
 
 @Composable
 private fun CategoryLine(
-    line: List<CategoryEntity>, child: Boolean, open: Long?, chosen: Long?, roomy: Boolean, click: (Long) -> Unit
+    line: List<CategoryEntity>, child: Boolean, open: Long?, chosen: Long?, rowHeight: androidx.compose.ui.unit.Dp, click: (Long) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(color = if (child) colors.surfaceContainerLow else Color.Transparent) {
@@ -315,15 +322,15 @@ private fun CategoryLine(
                     color = if (active) colors.primaryContainer else colors.surface.copy(alpha = .78f),
                     border = if (expanded || active) BorderStroke(1.dp, colors.primary) else null
                 ) {
-                    Column(Modifier.heightIn(min = if (child) 50.dp else if (roomy) 94.dp else 76.dp),
+                    Column(Modifier.fillMaxWidth().heightIn(min = rowHeight - 4.dp).padding(vertical = 2.dp),
                         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (!child) CategoryIcon(category)
-                        Text((if (active) "✓ " else if (expanded) "⌄ " else "") + category.name,
-                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        CategoryIcon(category)
+                        Text(category.name, textAlign = TextAlign.Center, fontSize = 13.sp, lineHeight = 16.sp,
+                            fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-            if (line.size < 4) Spacer(Modifier.weight((4 - line.size).toFloat()))
+            if (line.size < categoryColumns) Spacer(Modifier.weight((categoryColumns - line.size).toFloat()))
         }
     }
 }

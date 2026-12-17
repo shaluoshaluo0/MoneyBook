@@ -1,7 +1,7 @@
 name: 自动备份目录实测
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/test-22']
     paths: ['.github/saf-check.py', '.github/workflows/saf.yml', '**/BackupForm.kt', '**/LocalBackup.kt']
   workflow_dispatch:
 permissions:
@@ -39,9 +39,10 @@ jobs:
       - name: 使用系统选择器验证自动备份换目录
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 35
+          api-level: 36
+          profile: pixel_7
           target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
-          emulator-options: -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: python3 .github/saf-check.py

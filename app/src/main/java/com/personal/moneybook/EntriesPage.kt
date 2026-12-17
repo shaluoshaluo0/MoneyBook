@@ -105,7 +105,7 @@ internal fun EntriesPage(
         text = { Text(message) }, confirmButton = { TextButton({ failure = null }) { Text("关闭") } }) }
     BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
         val narrowHeight = maxHeight < 440.dp
-        Castle(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(118.dp))
+        val showAdd = !picking && onAdd != null && !state.loading
         Column(Modifier.fillMaxSize()) {
             if (picking) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
@@ -154,7 +154,7 @@ internal fun EntriesPage(
             }
             key(month, yearOnly, searching, query) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                    contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, if (showAdd) 76.dp else 6.dp)) {
                     // 多选时保留汇总项的列表位置，避免恢复时第一组日期把汇总卡挤出视口。
                     item(key = "summary") {
                         if (!picking) Column(Modifier.testTag("entries_title")) {
@@ -220,12 +220,13 @@ internal fun EntriesPage(
                         }
                     }
                 }
-            } else if (onAdd != null && !state.loading) {
-                FloatingActionButton(onAdd, Modifier.align(Alignment.End).padding(end = 16.dp, top = 4.dp, bottom = 10.dp)
-                    .testTag("add_entry"), shape = CircleShape, containerColor = Color.Transparent) {
-                    Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
-                    }
+            }
+        }
+        if (showAdd && onAdd != null) {
+            FloatingActionButton(onAdd, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 10.dp)
+                .testTag("add_entry"), shape = CircleShape, containerColor = Color.Transparent) {
+                Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
                 }
             }
         }

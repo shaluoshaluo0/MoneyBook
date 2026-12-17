@@ -19,7 +19,7 @@ check_phase() {
   echo "升级检查通过 $phase versionCode=$expected"
 }
 
-test "$code" = 21
+test "$code" = 22
 if [[ ${1:-} == fresh ]]; then
   adb install -t inputs/current.apk
   adb install -t inputs/instrumentation.apk
@@ -59,9 +59,9 @@ adb install -r -t inputs/test18.apk
 check_phase after 18
 adb install -r -t inputs/test19.apk
 check_phase after 19
-# test.20 未签名交付。使用同一提交按版本码 20 构建的已验签过渡包。
-adb install -r -t inputs/previous.apk
-check_phase after 20
+# test.20 没有签名交付，直接升级至用户实际安装的 test.21。
+adb install -r -t inputs/test21.apk
+check_phase after 21
 adb install -r -t inputs/current.apk
 check_phase after "$code"
 

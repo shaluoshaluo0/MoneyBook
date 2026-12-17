@@ -136,12 +136,21 @@ class StageTwoUiTest {
         tag("calculator_key_5").performClick()
         tag("calculator_key_0").performClick()
         rule.onNodeWithText("完成").performClick()
+        val grid = tag("category_grid").fetchSemanticsNode().boundsInRoot
+        val cells = (1..20).map { tag("category_$it").assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertEquals(4, cells.map { it.top }.distinct().size)
+        assertEquals(5, cells.map { it.left }.distinct().size)
+        assertTrue(cells.last().bottom <= grid.bottom)
         shot("04")
         val top = tag("transaction_amount").fetchSemanticsNode().boundsInRoot
         assertTrue(top.bottom <= tag("source").fetchSemanticsNode().boundsInRoot.top)
         assertTrue(top.top >= tag("category_1").fetchSemanticsNode().boundsInRoot.bottom)
         tag("category_1").performClick()
         assertTrue(tag("category_101").fetchSemanticsNode().boundsInRoot.top >= tag("category_4").fetchSemanticsNode().boundsInRoot.bottom)
+        val icon = rule.onNode(hasContentDescription("分类图标，", substring = true) and
+            hasAnyAncestor(hasTestTag("category_101")), useUnmergedTree = true)
+        val label = rule.onNodeWithText("三餐", useUnmergedTree = true)
+        assertTrue(icon.fetchSemanticsNode().boundsInRoot.bottom <= label.fetchSemanticsNode().boundsInRoot.top)
         tag("category_101").performClick()
         tag("category_path").assertTextContains("分类：餐饮 › 三餐")
         shot("05")

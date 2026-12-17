@@ -4,6 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -87,6 +90,23 @@ internal fun Castle(modifier: Modifier) {
 }
 
 @Composable
+internal fun MineBanner() {
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1792f / 878f)) {
+        Image(painterResource(R.drawable.mine_sky), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        // 复用明细头图原始 620 × 536 像素中的面部区域，头像独立裁圆。
+        val face = rememberSilverBitmap(R.drawable.dragon_header)
+        Surface(
+            modifier = Modifier.align(Alignment.CenterStart).offset(x = maxWidth * .054f, y = maxHeight * .025f)
+                .size(maxWidth * .24f),
+            shape = CircleShape, color = Color.White, border = BorderStroke(2.dp, Color.White)
+        ) {
+            Image(remember(face) { BitmapPainter(face, IntOffset(103, 86), IntSize(430, 430)) }, null,
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+@Composable
 internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val silver = LocalDragonTheme.current
@@ -131,7 +151,10 @@ internal val violetGradient = Brush.horizontalGradient(listOf(Color(0xFF7957C9),
 
 @Composable
 internal fun FittedAmount(value: String, modifier: Modifier, size: Int, color: Color,
-                         align: TextAlign = TextAlign.Center) {
+                         align: TextAlign = TextAlign.Center) = FittedText(value, modifier, size, color, align)
+
+@Composable
+internal fun FittedText(value: String, modifier: Modifier, size: Int, color: Color, align: TextAlign) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.titleLarge.copy(fontSize = size.sp, letterSpacing = 0.sp,
@@ -156,12 +179,15 @@ private val silverCache = android.util.LruCache<Int, ImageBitmap>(2)
 
 // 只移除与边缘连通的白底，保留发丝和礼服内部的高光。
 @Composable
-internal fun silverArt(resource: Int): BitmapPainter {
+internal fun silverArt(resource: Int) = BitmapPainter(rememberSilverBitmap(resource))
+
+@Composable
+private fun rememberSilverBitmap(resource: Int): ImageBitmap {
     val resources = LocalContext.current.resources
     return remember(resources, resource) {
-        BitmapPainter(silverCache.get(resource) ?: transparentArt(resources, resource).also {
+        silverCache.get(resource) ?: transparentArt(resources, resource).also {
             silverCache.put(resource, it)
-        })
+        }
     }
 }
 

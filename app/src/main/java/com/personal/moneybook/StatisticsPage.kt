@@ -34,15 +34,22 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
     val day = date.start
     val month = date.mode == PeriodMode.MONTH
     fun set(value: LocalDate) = change(if (month) ScopeFilter.month(value) else ScopeFilter.year(value))
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        if (date.mode == PeriodMode.CUSTOM) {
-            TextButton({ choosing = 1 }, Modifier.weight(1f).testTag("start")) { Text("开始  $day") }
-            TextButton({ choosing = 2 }, Modifier.weight(1f).testTag("end")) { Text("结束  ${date.end}") }
-        } else {
+    if (date.mode == PeriodMode.CUSTOM) {
+        Column(Modifier.fillMaxWidth().padding(start = 48.dp)) {
+            listOf("开始  $day", "结束  ${date.end}").forEachIndexed { index, label ->
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag(if (index == 0) "start" else "end")
+                    .clickable { choosing = index + 1 }, contentAlignment = Alignment.CenterStart) {
+                    FittedText(label, Modifier, 17, MaterialTheme.colorScheme.onSurface, androidx.compose.ui.text.style.TextAlign.Start)
+                }
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             fun shift(n: Long) = if (month) day.plusMonths(n) else day.plusYears(n)
             IconButton({ set(shift(-1)) }, enabled = shift(-1).year >= 1) { Text("＜") }
-            TextButton({ choosing = 3 }, Modifier.weight(1f).testTag("choose_period"),
-                contentPadding = PaddingValues(0.dp)) {
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).testTag("choose_period").clickable { choosing = 3 },
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(date.caption(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Icon(Icons.Default.ExpandMore, null)
             }
@@ -275,13 +282,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 DragonSky(chibi = true) {
-                    Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current && mode != PeriodMode.CUSTOM) .75f else 1f)) {
-                        if (mode == PeriodMode.CUSTOM && LocalDragonTheme.current) Spacer(Modifier.height(110.dp))
-                        PeriodControl(date) {
-                            when (mode) {
-                                PeriodMode.MONTH -> month = it.start
-                                PeriodMode.YEAR -> year = it.start
-                                PeriodMode.CUSTOM -> { start = it.start; end = it.end }
+                    Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current) .72f else 1f)) {
+                        Box(Modifier.heightIn(min = 96.dp), contentAlignment = Alignment.CenterStart) {
+                            PeriodControl(date) {
+                                when (mode) {
+                                    PeriodMode.MONTH -> month = it.start
+                                    PeriodMode.YEAR -> year = it.start
+                                    PeriodMode.CUSTOM -> { start = it.start; end = it.end }
+                                }
                             }
                         }
                         Spacer(Modifier.height(8.dp))

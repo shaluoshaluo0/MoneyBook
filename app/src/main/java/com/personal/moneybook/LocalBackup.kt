@@ -4,6 +4,7 @@ import android.app.job.*
 import android.content.*
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.activity.result.ActivityResult
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.personal.moneybook.data.*
@@ -14,6 +15,14 @@ import java.io.File
 import java.time.*
 
 internal class DirectoryFailure(message: String) : Exception(message)
+
+internal fun ActivityResult.directoryUri(): Uri? = runCatching {
+    data?.data?.takeIf {
+        resultCode == android.app.Activity.RESULT_OK && it.scheme == ContentResolver.SCHEME_CONTENT &&
+            !it.authority.isNullOrBlank() && DocumentsContract.isTreeUri(it) &&
+            DocumentsContract.getTreeDocumentId(it).isNotBlank()
+    }
+}.getOrNull()
 
 internal class LocalBackup(val context: Context, val exchange: Exchange) {
     val local = context.getSharedPreferences("local_backup",Context.MODE_PRIVATE)
@@ -72,33 +81,15 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
 
     suspend fun manual(uri: Uri) = lock.withLock { write(uri,exchange.snapshot()) }
 
-    // 只保留目录指纹，不记录路径、账单或提供程序的异常正文。
-    fun trace(event: String, uri: Uri? = null) {
-        val id = uri?.let {
-            val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(it.toString().toByteArray())
-            " "+it.authority+"#"+bytes.take(6).joinToString("") { byte -> "%02x".format(byte) }
-        }.orEmpty()
-        val line = LocalDateTime.now().withNano(0).toString()+" "+event+id
-        synchronized(local) {
-            val lines = local.getString("directory_trace","").orEmpty().lines().filter { it.isNotEmpty() }.takeLast(39)
-            local.edit().putString("directory_trace",(lines+line).joinToString("\n")).apply()
-        }
-    }
-
-    fun receiveDirectory(result: androidx.activity.result.ActivityResult): String? {
-        val uri = result.data?.data
-        val flags = result.data?.flags ?: 0
-        trace("系统返回 "+result.resultCode+" 授权标志 $flags",uri)
+    fun receiveDirectory(result: ActivityResult): String? {
         if (result.resultCode == android.app.Activity.RESULT_CANCELED) return null
-        if (result.resultCode != android.app.Activity.RESULT_OK || uri == null || !DocumentsContract.isTreeUri(uri))
-            throw DirectoryFailure("系统未返回有效目录，请重新选择文件夹。")
+        val uri = result.directoryUri() ?: throw DirectoryFailure("系统未返回有效目录，请重新选择文件夹。")
+        val flags = result.data?.flags ?: 0
         val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         try {
             if (flags and access != access) throw SecurityException()
             resolver.takePersistableUriPermission(uri,access)
-            trace("持久授权成功",uri)
         } catch (e: Exception) {
-            trace("持久授权失败 "+e.javaClass.simpleName,uri)
             throw DirectoryFailure("系统未授予持久读写权限，请允许访问该文件夹。原设置未更改。")
         }
         validateTree(uri)
@@ -118,17 +109,13 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree)),
                 arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),null,null,null)?.use { it.moveToFirst() }
                 ?: throw DirectoryFailure("无法读取目录内容，请重新授权。")
-            trace("持久读写权限、目录读取及创建能力检查通过",tree)
         } catch (e: Exception) {
-            trace("目录验证失败 "+e.javaClass.simpleName,tree)
             throw (e as? DirectoryFailure ?: DirectoryFailure("无法访问目录，请检查存储设备和授权。"))
         }
     }
 
     suspend fun saveSettings(tree: String?, frequency: String, count: Int) = lock.withLock {
         val previous = local.getString("tree",null)
-        trace("保存前",previous?.let(Uri::parse))
-        trace("待保存",tree?.let(Uri::parse))
         val scheduled = scheduler.getPendingJob(512) != null
         require(frequency == "关闭" || tree != null)
         if (tree != null && (tree != previous || frequency != "关闭")) validateTree(Uri.parse(tree))
@@ -145,10 +132,8 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         } catch (e: Exception) {
             val reverted = local.edit().putString("tree",previous).commit()
             val restored = runCatching { schedule(scheduled) }.isSuccess
-            trace("保存失败 $step "+e.javaClass.simpleName,local.getString("tree",null)?.let(Uri::parse))
             throw DirectoryFailure(step+"失败。"+if (reverted && restored) "已保留原设置。" else "请检查存储空间及系统任务，并重新确认设置。")
         }
-        trace("保存后",local.getString("tree",null)?.let(Uri::parse))
     }
 
     suspend fun replace(archive: Archive?, safety: Uri?, saved: (String) -> Unit = {}) = lock.withLock {
@@ -175,15 +160,13 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             if (ZonedDateTime.now() < due) return@withLock ""
         }
         val target = local.getString("tree",null)?.let(Uri::parse)
-        trace(if (force) "立即备份目标" else "定时备份目标",target)
         try {
-            val tree = requireNotNull(target)
-            require(resolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission && it.isReadPermission })
-            val root = DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
+            val tree = target ?: throw DirectoryFailure("请选择备份目录并保存设置。")
+            validateTree(tree)
+            val root = treeRoot(tree)
             val name = context.outputName("自动备份")
             val file = checkNotNull(DocumentsContract.createDocument(resolver,root,"application/zip",name))
             val digest = write(file,exchange.snapshot())
-            trace("写入并回读 ZIP 成功",tree)
             val history = local.getString("history","").orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
             val actual = context.savedFile(file)
             history.add(0,"${actual.name ?: name}|$digest|$file")
@@ -204,9 +187,9 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
             actual.description()
         } catch (e: Exception) {
-            trace("备份失败 "+e.javaClass.simpleName,target)
-            local.edit().putString("error","自动备份失败，请重新授权目录并检查可用空间").apply()
-            throw e
+            val failure = e as? DirectoryFailure ?: DirectoryFailure("自动备份失败，请重新授权目录并检查可用空间。")
+            local.edit().putString("error",failure.message).apply()
+            throw failure
         }
     }
 

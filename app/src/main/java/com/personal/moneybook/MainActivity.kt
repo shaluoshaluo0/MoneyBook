@@ -7,11 +7,10 @@ import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.YearMonth
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +60,7 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
 
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data, Recurring }
 
-class MainActivity : DirectoryHost() {
+class MainActivity : ComponentActivity() {
     // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
     override fun attachBaseContext(newBase: Context) {
         val config = Configuration(newBase.resources.configuration)
@@ -394,11 +393,8 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
         val available = maxHeight
-        val overlap = if (maxWidth >= 370.dp && LocalDensity.current.fontScale <= 1.1f) 65.dp else 0.dp
-        val bannerHeight = (maxWidth * .39f).coerceIn(100.dp, 186.dp)
-        val artHeight = (available - bannerHeight - 366.dp).coerceIn(162.dp, 336.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = available)) {
-            if (LocalDragonTheme.current) DragonSky {}
+            if (LocalDragonTheme.current) MineBanner()
             Pearl(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                     val rows = listOf(
@@ -425,13 +421,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                 }
             }
             if (LocalDragonTheme.current) {
-                Box(Modifier.fillMaxWidth().height(artHeight)) {
-                    Castle(Modifier.matchParentSize())
-                    Image(silverArt(R.drawable.dragon_full), null,
-                        Modifier.align(Alignment.BottomCenter).wrapContentHeight(Alignment.Bottom, unbounded = true)
-                            .height(artHeight + overlap)
-                            .fillMaxWidth(.78f).padding(start = 82.dp), contentScale = ContentScale.Fit)
-                }
+                Castle(Modifier.fillMaxWidth().weight(1f).heightIn(min = 92.dp))
             }
         }
     }

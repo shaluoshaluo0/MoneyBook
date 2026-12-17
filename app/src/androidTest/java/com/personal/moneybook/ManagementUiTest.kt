@@ -126,8 +126,31 @@ class ManagementUiTest {
         rule.onNodeWithText("统计").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
         capture("02_统计页面")
+        tag("select_年度").performClick()
+        rule.waitUntil(12000) { rule.onAllNodesWithTag("choose_period").fetchSemanticsNodes().isNotEmpty() }
+        val yearLeft = tag("choose_period").fetchSemanticsNode().boundsInRoot.left
+        val switchTop = tag("select_年度").fetchSemanticsNode().boundsInRoot.top
+        capture("11_年度")
+        tag("select_自定义").performClick()
+        rule.waitUntil(12000) { rule.onAllNodesWithTag("start").fetchSemanticsNodes().isNotEmpty() }
+        val start = tag("start").assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        val end = tag("end").assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(yearLeft, start.left, 1f)
+        assertEquals(yearLeft, end.left, 1f)
+        assertTrue(start.bottom <= end.top)
+        assertEquals(switchTop, tag("select_年度").fetchSemanticsNode().boundsInRoot.top, 1f)
+        capture("12_自定义")
         rule.onNodeWithText("我的").performClick()
         capture("03_我的页面")
+        rule.onNodeWithText("数据管理").performClick()
+        rule.onNodeWithText("目录选择对照测试").assertDoesNotExist()
+        capture("13_数据管理")
+        rule.onNodeWithText("自动备份设置").performClick()
+        rule.onNodeWithText("查看目录诊断").assertDoesNotExist()
+        rule.onNodeWithText("选择备份目录").assertIsEnabled()
+        capture("14_自动备份设置")
+        rule.onNodeWithContentDescription("返回").performClick()
+        rule.onNodeWithContentDescription("返回").performClick()
         rule.onNodeWithText("明细").performClick()
         tag("month").performClick()
         tag("range_0").assertIsSelected()
@@ -164,6 +187,11 @@ class ManagementUiTest {
             assertFalse(results.single().hasVisualOverflow)
         }
         capture("09_五位数金额显示")
+        tag("entries").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        assertTrue(tag("bill_4").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom <=
+            tag("add_entry").fetchSemanticsNode().boundsInRoot.top)
+        capture("15_明细底部")
         tag("add_entry").performClick()
         tag("calculator_cancel").performClick()
         if (out != null && android.os.Build.VERSION.SDK_INT >= 30 && android.os.Build.MODEL.contains("sdk", ignoreCase = true)) {
@@ -415,6 +443,25 @@ class ManagementUiTest {
         rule.onNodeWithText("统计").performClick()
         androidx.test.espresso.Espresso.pressBack()
         tag("navigation").assertExists()
+    }
+
+    @Test fun invalidDirectoryDoesNotReplaceSavedSettings() {
+        val backup = LocalBackup(app, Exchange(db))
+        val before = backup.local.all
+        val grants = app.contentResolver.persistedUriPermissions.map { it.uri }
+        val uri = android.net.Uri.parse("content://invalid.moneybook.test/tree/denied")
+        val intent = android.content.Intent().setData(uri)
+        fun result(code: Int) = androidx.activity.result.ActivityResult(code, intent)
+        assertNull(backup.receiveDirectory(result(android.app.Activity.RESULT_CANCELED)))
+        val ok = result(android.app.Activity.RESULT_OK)
+        assertTrue(runCatching { backup.receiveDirectory(ok) }.exceptionOrNull() is DirectoryFailure)
+        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        assertTrue(runCatching { backup.receiveDirectory(ok) }.exceptionOrNull() is DirectoryFailure)
+        assertTrue(runCatching { runBlocking { backup.saveSettings(uri.toString(), "每天", 5) } }
+            .exceptionOrNull() is DirectoryFailure)
+        assertEquals(before, backup.local.all)
+        assertEquals(grants, app.contentResolver.persistedUriPermissions.map { it.uri })
     }
 
     @Test fun dataScrollAcrossWidth() {
