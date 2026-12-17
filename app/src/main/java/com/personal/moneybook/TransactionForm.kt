@@ -112,6 +112,7 @@ internal fun TransactionForm(
             }
         }
     }
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
         val separateDate = large || maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f
         val compact = maxHeight < 565.dp || large
@@ -119,6 +120,10 @@ internal fun TransactionForm(
         val gap = if (roomy) 16.dp else 6.dp
         val tiny = maxHeight < 220.dp
         val scroll = rememberScrollState()
+        // 键盘挤压表单时，把金额、日期和账户滚到固定备注栏上方。
+        LaunchedEffect(compact, keyboardOpen, scroll.maxValue) {
+            if (compact && keyboardOpen && scroll.maxValue != Int.MAX_VALUE) scroll.scrollTo(scroll.maxValue)
+        }
         Column(Modifier.fillMaxSize()) {
             Column(if (compact) Modifier.weight(1f).verticalScroll(scroll) else Modifier.weight(1f)) {
                 if (onCancel != null) {
@@ -146,7 +151,7 @@ internal fun TransactionForm(
                     }
                 }
                 key(kind) {
-                    CategoryGrid(categories, selected, if (compact) Modifier.height(186.dp) else Modifier.weight(1f), roomy) {
+                    CategoryGrid(categories, selected, if (compact) Modifier.height(if (keyboardOpen) 176.dp else 186.dp) else Modifier.weight(1f), roomy) {
                         category = it
                         error = null
                     }

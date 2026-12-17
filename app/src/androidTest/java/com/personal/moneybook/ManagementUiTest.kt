@@ -155,7 +155,8 @@ class ManagementUiTest {
             repo.saveTransaction(ledger, TransactionDraft(1, "expense", 9496799, 1, 1, day, "测试金额", 46000))
         }
         waitFor { it.transactions.any { row -> row.amountMinor == 9496799L } }
-        tag("CNY_支出").assertTextEquals("¥99,999.99")
+        tag("entries").performScrollToIndex(0)
+        tag("CNY_支出").assertTextEquals("¥99,999.99").assertIsDisplayed()
         tag("CNY_结余").assertTextEquals("-¥91,499.99")
         listOf(tag("CNY_支出"), tag("CNY_结余"), amount(1)).forEach { node ->
             val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -184,6 +185,9 @@ class ManagementUiTest {
                     rule.runOnIdle { window.rootWindowInsets?.isVisible(ime) == true }
                 }
                 tag("note").performTextInput("午餐")
+                tag("transaction_amount").assertIsDisplayed()
+                tag("transaction_date").assertIsDisplayed()
+                tag("source").assertIsDisplayed()
                 capture("10_键盘弹出状态")
                 val keyboardTop = rule.runOnIdle {
                     window.height - checkNotNull(window.rootWindowInsets).getInsets(ime).bottom

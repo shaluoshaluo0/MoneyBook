@@ -155,8 +155,9 @@ internal fun EntriesPage(
             key(month, yearOnly, searching, query) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                    if (!picking) item {
-                        Column(Modifier.testTag("entries_title")) {
+                    // 多选时保留汇总项的列表位置，避免恢复时第一组日期把汇总卡挤出视口。
+                    item(key = "summary") {
+                        if (!picking) Column(Modifier.testTag("entries_title")) {
                             remember(rows) { totals(rows) }.forEach { EntryTotals(it) }
                             if (state.loading) CircularProgressIndicator()
                             else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
