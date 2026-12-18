@@ -64,7 +64,7 @@ def idle_picker():
 
 
 def choose(letter):
-    click("选择备份目录" if letter == "A" else "更换备份目录")
+    click("选择备份目录" if letter == "A" else "从内部存储根目录重新选择")
     idle_picker()
     click("AAAMB14" + letter, True)
     click("Use this folder|使用此文件夹|.*:id/action_menu_select|.*:id/button_select")
@@ -120,7 +120,7 @@ for _ in range(30):
 time.sleep(2)
 b = archives("B")
 assert len(b) == 1 and not archives("A")
-print("主按钮换至 B 后触发到期系统任务，实际写入 B", flush=True)
+print("根目录入口换至 B 后触发到期系统任务，实际写入 B", flush=True)
 backup()
 b = archives("B")
 assert len(b) == 2 and not archives("A")
@@ -129,12 +129,12 @@ a = archives("A")
 shell("am", "force-stop", PACKAGE)
 open_settings()
 assert any("MB14B" in n.get("text","") for n in nodes())
-click("更换备份目录")
+click("从内部存储根目录重新选择")
 for _ in range(6):
     items = nodes()
     if find(items, "确定") is not None:
         break
-    assert find(items,"更换备份目录") is None
+    assert find(items,"从内部存储根目录重新选择") is None
     shell("input", "keyevent", "BACK")
 click("确定")
 backup()
@@ -159,7 +159,7 @@ print("模拟器重启后持久授权有效，实际写入 B 并保留 A")
 
 click("返回")
 click("自动备份设置", True)
-click("更换备份目录")
+click("从内部存储根目录重新选择")
 idle_picker()
 click("AAAMB14A", True)
 click("Use this folder|使用此文件夹|.*:id/action_menu_select|.*:id/button_select")
