@@ -388,7 +388,9 @@ class ManagementUiTest {
         }
         tag("add_entry").performClick()
         tag("calculator_dialog").assertIsDisplayed()
-        tag("kind_expense").assertIsSelected()
+        // 计算器显示时，读屏只能访问面板，底层表单仍保有默认支出选中状态。
+        tag("kind_expense").assertDoesNotExist()
+        rule.onNodeWithTag("kind_expense", useUnmergedTree = true).assertIsSelected()
         rule.waitForIdle()
         captureWindow("B00")
         captureWindow("B02")
