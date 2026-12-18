@@ -35,7 +35,7 @@ private fun ScopeFilter.caption() = when (mode) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
-    var choosing by remember { mutableStateOf(0) }
+    var choosing by remember { mutableIntStateOf(0) }
     val day = date.start
     val month = date.mode == PeriodMode.MONTH
     fun set(value: LocalDate) = change(if (month) ScopeFilter.month(value) else ScopeFilter.year(value))
@@ -330,14 +330,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             }
             if (bars.isNotEmpty()) item {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
-                    Column(Modifier.padding(15.dp)) {
+                    Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                         AmountBars(bars, currency, if (mode == PeriodMode.MONTH) "日" else "月")
                     }
                 }
             }
             item {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
-                    Column(Modifier.padding(15.dp)) {
+                    Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("分类统计", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Box(Modifier.width(132.dp)) {
@@ -391,7 +391,7 @@ private fun FilterMenu(label: String, options: List<Pair<Long, String>>, selecte
 @Composable
 private fun FilledTonalCardContent(stats: Statistics) {
     Pearl(Modifier.padding(horizontal = 15.dp), scales = true) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 17.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("收入" to stats.income,"支出" to stats.expense,"结余" to stats.balance).forEach { (name,value) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)

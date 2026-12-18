@@ -28,11 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandMore
@@ -336,8 +331,9 @@ private fun MinePage(modifier: Modifier, viewModel: MoneyBookViewModel, onAccoun
                 }
             }
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
-    val backup by produceState("", viewModel) {
-        value = when (val setting = viewModel.exchange.db.exchangeDao().settings()?.frequency) {
+    var backup by remember(viewModel) { mutableStateOf("") }
+    LaunchedEffect(viewModel) {
+        backup = when (val setting = viewModel.exchange.db.exchangeDao().settings()?.frequency) {
             null, "关闭" -> "已关闭"
             else -> setting
         }

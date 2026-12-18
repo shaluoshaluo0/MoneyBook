@@ -181,7 +181,7 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
     val ceiling = step * 4.toBigDecimal()
     var selected by remember(data) { mutableStateOf<Bar?>(null) }
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val height = 128.dp * scale
+    val height = 116.dp * scale
     val axis = MaterialTheme.colorScheme.outline
     if (single == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("收支趋势", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -190,7 +190,7 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
         Text("● ", color = second, fontSize = 12.sp)
         Text("支出", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     }
-    Row(Modifier.fillMaxWidth().testTag("bars").padding(top = 12.dp)) {
+    Row(Modifier.fillMaxWidth().testTag("bars").padding(top = 6.dp)) {
         Column(Modifier.height(height + 20.dp * scale), verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.End) {
             for (i in 4 downTo 0) {

@@ -168,6 +168,11 @@ class ManagementUiTest {
         capture("05_账单多选状态")
         rule.onNodeWithText("取消").performClick()
         tag("add_entry").performClick()
+        val bottom = tag("calculator_dialog").fetchSemanticsNode().boundsInWindow.bottom
+        listOf("calculator_cancel", "calculator_done").forEach { control ->
+            val bounds = tag(control).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            assertTrue(bounds.bottom <= bottom && bounds.height > 0f)
+        }
         capture("16_金额计算器")
         listOf("1","8",".","5","0","+","6",".","5","0").forEach { tag("calculator_key_$it").performClick() }
         tag("calculator_preview").assertTextEquals("¥25.00")

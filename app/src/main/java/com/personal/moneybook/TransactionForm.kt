@@ -110,107 +110,110 @@ internal fun TransactionForm(
         }
     }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    BoxWithConstraints(modifier.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
-        val formWidth = maxWidth
-        val separateDate = large || maxWidth < 337.dp || LocalDensity.current.fontScale > 1.1f
-        val compact = maxHeight < 680.dp || large || keyboardOpen
-        val roomy = maxHeight >= 720.dp
-        val gap = if (roomy) 12.dp else 5.dp
-        val tiny = maxHeight < 220.dp
-        val scroll = rememberScrollState()
-        // 键盘挤压表单时，把金额、日期和账户滚到固定备注栏上方。
-        LaunchedEffect(compact, keyboardOpen, scroll.maxValue) {
-            if (compact && keyboardOpen && scroll.maxValue != Int.MAX_VALUE) scroll.scrollTo(scroll.maxValue)
-        }
-        Column(Modifier.fillMaxSize()) {
-            Column(if (compact) Modifier.weight(1f).verticalScroll(scroll) else Modifier.weight(1f)) {
-                if (onCancel != null) {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
-                        IconButton(onCancel, Modifier.align(Alignment.CenterStart).testTag("transaction_cancel"), enabled = !saving) {
-                            Icon(Icons.Default.ArrowBack, "返回")
-                        }
-                        DragonTrim(24.dp, horns = true) {
-                            Text(if (editing == null) "记一笔" else "编辑账单", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        IconButton({ showDate = true }, Modifier.align(Alignment.CenterEnd).testTag("date_picker_button")) {
-                            Icon(Icons.Default.CalendarMonth, "选择日期")
-                        }
-                    }
-                }
-                Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 200.dp).fillMaxWidth()
-                    .background(colors.surface, RoundedCornerShape(16.dp)).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
-                        Choice(title, kind == type, Modifier.weight(1f).testTag("kind_$type")) {
-                            if (kind != type) {
-                                kind = type
-                                category = editing?.takeIf { it.kind == type }?.categoryId
-                                if (editing == null) source = recent(type)
-                                error = null
+    Box(modifier.fillMaxSize()) {
+        val form = if (calculator) Modifier.clearAndSetSemantics { } else Modifier
+        BoxWithConstraints(form.fillMaxSize().silverWash().imePadding().padding(horizontal = 16.dp)) {
+            val formWidth = maxWidth
+            val separateDate = large || maxWidth < 337.dp || LocalDensity.current.fontScale > 1.1f
+            val compact = maxHeight < 680.dp || large || keyboardOpen
+            val roomy = maxHeight >= 720.dp
+            val gap = if (roomy) 12.dp else 5.dp
+            val tiny = maxHeight < 220.dp
+            val scroll = rememberScrollState()
+            // 键盘挤压表单时，把金额、日期和账户滚到固定备注栏上方。
+            LaunchedEffect(compact, keyboardOpen, scroll.maxValue) {
+                if (compact && keyboardOpen && scroll.maxValue != Int.MAX_VALUE) scroll.scrollTo(scroll.maxValue)
+            }
+            Column(Modifier.fillMaxSize()) {
+                Column(if (compact) Modifier.weight(1f).verticalScroll(scroll) else Modifier.weight(1f)) {
+                    if (onCancel != null) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                            IconButton(onCancel, Modifier.align(Alignment.CenterStart).testTag("transaction_cancel"), enabled = !saving) {
+                                Icon(Icons.Default.ArrowBack, "返回")
+                            }
+                            DragonTrim(24.dp, horns = true) {
+                                Text(if (editing == null) "记一笔" else "编辑账单", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                            IconButton({ showDate = true }, Modifier.align(Alignment.CenterEnd).testTag("date_picker_button")) {
+                                Icon(Icons.Default.CalendarMonth, "选择日期")
                             }
                         }
                     }
-                }
-                val amountArea: @Composable () -> Unit = {
-                    Column(Modifier.fillMaxWidth().padding(vertical = gap), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .testTag("transaction_amount").clickable { calculator = true }, contentAlignment = Alignment.Center) {
-                            DragonTrim(if (formWidth < 340.dp) 25.dp else 40.dp) {
-                                Box(Modifier.widthIn(max = (formWidth - 110.dp).coerceAtLeast(1.dp))) {
-                                    FittedAmount(moneyLabel(amount.ifEmpty { MoneyAmount.format(0, currency) }, currency),
-                                        Modifier, 36, colors.onSurface)
+                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 200.dp).fillMaxWidth()
+                        .background(colors.surface, RoundedCornerShape(16.dp)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(TransactionKind.EXPENSE to "支出", TransactionKind.INCOME to "收入").forEach { (type, title) ->
+                            Choice(title, kind == type, Modifier.weight(1f).testTag("kind_$type")) {
+                                if (kind != type) {
+                                    kind = type
+                                    category = editing?.takeIf { it.kind == type }?.categoryId
+                                    if (editing == null) source = recent(type)
+                                    error = null
                                 }
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("分类：$path", Modifier.weight(1f, fill = false).testTag("category_path"),
-                                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall)
-                            Icon(Icons.Default.Calculate, null, Modifier.padding(start = 4.dp).size(15.dp), tint = colors.secondary)
+                    }
+                    val amountArea: @Composable () -> Unit = {
+                        Column(Modifier.fillMaxWidth().padding(vertical = gap), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                .testTag("transaction_amount").clickable { calculator = true }, contentAlignment = Alignment.Center) {
+                                DragonTrim(if (formWidth < 340.dp) 25.dp else 40.dp) {
+                                    Box(Modifier.widthIn(max = (formWidth - 110.dp).coerceIn(1.dp, 176.dp))) {
+                                        FittedAmount(moneyLabel(amount.ifEmpty { MoneyAmount.format(0, currency) }, currency),
+                                            Modifier, 36, colors.onSurface)
+                                    }
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("分类：$path", Modifier.weight(1f, fill = false).testTag("category_path"),
+                                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall)
+                                Icon(Icons.Default.Calculate, null, Modifier.padding(start = 4.dp).size(15.dp), tint = colors.secondary)
+                            }
                         }
                     }
-                }
-                if (!keyboardOpen) amountArea()
-                key(kind) {
-                    CategoryGrid(categories, selected, if (compact) Modifier.height(if (keyboardOpen) 176.dp else 272.dp) else Modifier.weight(1f)) {
-                        category = it
-                        error = null
+                    if (!keyboardOpen) amountArea()
+                    key(kind) {
+                        CategoryGrid(categories, selected, if (compact) Modifier.height(if (keyboardOpen) 176.dp else 272.dp) else Modifier.weight(1f)) {
+                            category = it
+                            error = null
+                        }
                     }
-                }
-                if (keyboardOpen) amountArea() else Spacer(Modifier.height(gap))
-                Column(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(
-                    topStart = 20.dp, topEnd = 20.dp)).padding(horizontal = 12.dp)) {
-                    val dateTime: @Composable () -> Unit = {
-                        Text(date.toString(), Modifier.testTag("transaction_date").clickable { showDate = true }
-                            .padding(vertical = 13.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(seconds?.let { LocalTime.ofSecondOfDay(it.toLong()).format(clockFormat) } ?: "未记录时间",
-                            Modifier.testTag("transaction_time").clickable { showTime = true }.padding(start = 7.dp, top = 13.dp, bottom = 13.dp),
-                            fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Icon(Icons.Default.ChevronRight, null, Modifier.size(20.dp))
-                    }
-                    if (separateDate) {
-                        Column(Modifier.fillMaxWidth().clickable { showDate = true }) {
+                    if (keyboardOpen) amountArea() else Spacer(Modifier.height(gap))
+                    Column(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(
+                        topStart = 20.dp, topEnd = 20.dp)).padding(horizontal = 12.dp)) {
+                        val dateTime: @Composable () -> Unit = {
+                            Text(date.toString(), Modifier.testTag("transaction_date").clickable { showDate = true }
+                                .padding(vertical = 13.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(seconds?.let { LocalTime.ofSecondOfDay(it.toLong()).format(clockFormat) } ?: "未记录时间",
+                                Modifier.testTag("transaction_time").clickable { showTime = true }.padding(start = 7.dp, top = 13.dp, bottom = 13.dp),
+                                fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Icon(Icons.Default.ChevronRight, null, Modifier.size(20.dp))
+                        }
+                        if (separateDate) {
+                            Column(Modifier.fillMaxWidth().clickable { showDate = true }) {
+                                FieldTitle(Icons.Default.Event, "日期时间")
+                                if (large) Column(Modifier.align(Alignment.End)) { dateTime() }
+                                else Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { dateTime() }
+                            }
+                        } else Row(Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp).clickable { showDate = true },
+                            verticalAlignment = Alignment.CenterVertically) {
                             FieldTitle(Icons.Default.Event, "日期时间")
-                            if (large) Column(Modifier.align(Alignment.End)) { dateTime() }
-                            else Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { dateTime() }
+                            Spacer(Modifier.weight(1f))
+                            dateTime()
                         }
-                    } else Row(Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp).clickable { showDate = true },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        FieldTitle(Icons.Default.Event, "日期时间")
-                        Spacer(Modifier.weight(1f))
-                        dateTime()
+                        HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
+                        AccountChoice("账户", "source", accounts, source, Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp)) { source = it }
                     }
-                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = .5f))
-                    AccountChoice("账户", "source", accounts, source, Modifier.fillMaxWidth().heightIn(min = if (roomy) 56.dp else 52.dp)) { source = it }
+                    if (tiny) noteField()
+                    if (tiny) footer()
                 }
-                if (tiny) noteField()
-                if (tiny) footer()
+                if (!tiny) noteField()
+                if (!tiny) footer()
             }
-            if (!tiny) noteField()
-            if (!tiny) footer()
         }
+        if (calculator) CalculatorSheet(amount, currency, { calculator = false }) { amount = it; calculator = false }
     }
-    if (calculator) CalculatorDialog(amount, currency, { calculator = false }) { amount = it; calculator = false }
     if (showDate) {
         val picker = rememberDatePickerState(initialSelectedDateMillis = DatePickerDate.toMillis(date))
         DatePickerDialog(

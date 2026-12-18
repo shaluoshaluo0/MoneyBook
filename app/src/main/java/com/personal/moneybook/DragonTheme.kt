@@ -186,7 +186,7 @@ internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() 
 @Composable
 internal fun Choice(title: String, active: Boolean, modifier: Modifier, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(selected = active, onClick = click, modifier = modifier,
+    Surface(selected = active, onClick = click, modifier = modifier.height(if (LocalDensity.current.fontScale > 1.15f) 48.dp else 38.dp),
         color = if (active) colors.primary else Color.Transparent,
         contentColor = if (active) colors.onPrimary else colors.onSurface,
         shape = RoundedCornerShape(14.dp),

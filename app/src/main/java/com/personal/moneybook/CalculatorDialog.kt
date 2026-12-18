@@ -24,12 +24,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.dialog
+import androidx.compose.ui.semantics.semantics
 import com.personal.moneybook.data.MoneyCalculator
 
 @Composable
-internal fun CalculatorDialog(initial: String, currency: String, onCancel: () -> Unit, onComplete: (String) -> Unit) {
+internal fun CalculatorSheet(initial: String, currency: String, onCancel: () -> Unit, onComplete: (String) -> Unit) {
     var expression by rememberSaveable { mutableStateOf(initial) }
     val calculation = remember(expression, currency) {
         runCatching { MoneyCalculator.amountText(expression, currency) }
@@ -37,23 +39,32 @@ internal fun CalculatorDialog(initial: String, currency: String, onCancel: () ->
     val result: String? = calculation.getOrNull()
     val keys = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "00", "+")
     val colors = MaterialTheme.colorScheme
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            val keyHeight = ((maxHeight - 432.dp) / 5).coerceIn(48.dp, 64.dp)
-            Box(Modifier.matchParentSize().clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onCancel))
-            Surface(Modifier.widthIn(max = 520.dp).fillMaxWidth().testTag("calculator_dialog"),
-                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = colors.background) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+    BackHandler(onBack = onCancel)
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
+    // 直接在表单已经扣除系统栏的可用区域排版，避免独立窗口再次偏移。
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x63251D49)), contentAlignment = Alignment.BottomCenter) {
+        val short = maxHeight < 580.dp
+        val keyHeight = ((maxHeight - 432.dp) / 5).coerceIn(48.dp, 64.dp)
+        val gap = if (short) 4.dp else 9.dp
+        Box(Modifier.matchParentSize().clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null, onClickLabel = "关闭计算器", onClick = onCancel))
+        Surface(Modifier.widthIn(max = 520.dp).fillMaxWidth().testTag("calculator_dialog").semantics { dialog() },
+            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = colors.background) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (short) 5.dp else 12.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(44.dp, 4.dp).background(colors.outlineVariant, RoundedCornerShape(2.dp)))
-                    Spacer(Modifier.height(9.dp))
-                    DragonTrim(38.dp) { Text("金额计算器", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-                    Spacer(Modifier.height(15.dp))
+                    if (!short) {
+                        Box(Modifier.size(44.dp, 4.dp).background(colors.outlineVariant, RoundedCornerShape(2.dp)))
+                        Spacer(Modifier.height(9.dp))
+                        DragonTrim(38.dp) { Text("金额计算器", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                        Spacer(Modifier.height(15.dp))
+                    }
                     Pearl(scales = true) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 116.dp).padding(horizontal = 18.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min = if (short) 80.dp else 116.dp).padding(horizontal = 18.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            if (LocalDragonTheme.current) Image(painterResource(R.drawable.silver_moon), null, Modifier.size(82.dp))
+                            if (LocalDragonTheme.current) Image(painterResource(R.drawable.silver_moon), null, Modifier.size(if (short) 54.dp else 88.dp))
                             Column(Modifier.weight(1f)) {
                                 val scroll = rememberScrollState()
                                 LaunchedEffect(expression, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
@@ -77,9 +88,9 @@ internal fun CalculatorDialog(initial: String, currency: String, onCancel: () ->
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    if (!short) Spacer(Modifier.height(6.dp))
                     keys.chunked(4).forEach { row ->
-                        Row(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.padding(top = gap), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             row.forEachIndexed { index, key ->
                                 CalcKey("key_$key", key, Modifier.weight(1f), keyHeight, index == 3) {
                                     val op = when (key) { "÷" -> "/"; "×" -> "*"; "−" -> "-"; else -> key }
@@ -88,19 +99,19 @@ internal fun CalculatorDialog(initial: String, currency: String, onCancel: () ->
                             }
                         }
                     }
-                    Row(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.padding(top = gap), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         CalcKey("clear", "清除", Modifier.weight(1f), keyHeight) { expression = "" }
                         CalcKey("backspace", "", Modifier.weight(1f), keyHeight) { expression = expression.dropLast(1) }
                         CalcKey("equals", "=", Modifier.weight(2.1f), keyHeight, true, result != null) {
                             result?.let { expression = it }
                         }
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 15.dp), color = colors.outlineVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CalcKey("cancel", "取消", Modifier.weight(1f), 56.dp, action = onCancel)
-                        SilverAction("完成", result != null, Modifier.weight(2.3f).height(56.dp).testTag("calculator_done")) {
-                            result?.let(onComplete)
-                        }
+                }
+                HorizontalDivider(Modifier.padding(vertical = if (short) 4.dp else 15.dp), color = colors.outlineVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CalcKey("cancel", "取消", Modifier.weight(1f), 56.dp, action = onCancel)
+                    SilverAction("完成", result != null, Modifier.weight(2.3f).height(56.dp).testTag("calculator_done")) {
+                        result?.let(onComplete)
                     }
                 }
             }
