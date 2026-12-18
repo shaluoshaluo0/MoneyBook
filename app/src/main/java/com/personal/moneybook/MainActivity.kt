@@ -97,7 +97,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editTransaction = state.transactions.firstOrNull { it.id == editId }
     var month by rememberSaveable { mutableStateOf<YearMonth?>(YearMonth.now()) }
-    var backupFromMine by rememberSaveable { mutableStateOf(false) }
+
     var savingTransaction by remember { mutableStateOf(false) }
     var selecting by remember(screen) { mutableStateOf(false) }
     val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
@@ -136,7 +136,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         }
         if (screen == AppScreen.Data) {
             Surface(Modifier.fillMaxSize()) {
-                DataPage(state,viewModel.exchange,viewModel::reload, initialPage = if (backupFromMine) "自动备份设置" else "数据管理") { backupFromMine = false; screen = AppScreen.Mine }
+                DataPage(state,viewModel.exchange,viewModel::reload, initialPage = "数据管理") { screen = AppScreen.Mine }
             }
             return@MaterialTheme
         }
@@ -230,8 +230,8 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Data, AppScreen.Recurring -> Unit
-                AppScreen.Mine -> MinePage(Modifier.padding(padding), viewModel, onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { backupFromMine = false; screen = AppScreen.Data },
-                    recurring = { screen = AppScreen.Recurring }, onBackup = { backupFromMine = true; screen = AppScreen.Data }, appearance = appearance) {
+                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { screen = AppScreen.Data },
+                    recurring = { screen = AppScreen.Recurring }, appearance = appearance) {
                     appearance = it
                     preferences.edit().putString("appearance",it).apply()
                 }
@@ -315,8 +315,8 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 }
 
 @Composable
-private fun MinePage(modifier: Modifier, viewModel: MoneyBookViewModel, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
-                     recurring: () -> Unit, onBackup: () -> Unit, appearance: String, change: (String) -> Unit) {
+private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
+                     recurring: () -> Unit, appearance: String, change: (String) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     if (about) AlertDialog(onDismissRequest = { about = false }, title = { Text("关于应用") },
@@ -331,13 +331,6 @@ private fun MinePage(modifier: Modifier, viewModel: MoneyBookViewModel, onAccoun
                 }
             }
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
-    var backup by remember(viewModel) { mutableStateOf("") }
-    LaunchedEffect(viewModel) {
-        backup = when (val setting = viewModel.exchange.db.exchangeDao().settings()?.frequency) {
-            null, "关闭" -> "已关闭"
-            else -> setting
-        }
-    }
     val colors = MaterialTheme.colorScheme
     val silver = LocalDragonTheme.current
     val blue = if (silver) Color(0xFF4773C9) else colors.primary
@@ -366,8 +359,6 @@ private fun MinePage(modifier: Modifier, viewModel: MoneyBookViewModel, onAccoun
                 GroupLabel("账本设置")
                 Pearl {
                     Column {
-                        SettingRow("自动备份设置", Icons.Outlined.Backup, colors.primary, backup, onBackup)
-                        HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = colors.outlineVariant.copy(alpha = .55f))
                         SettingRow("周期账单", Icons.Outlined.EventRepeat, blue, "", recurring)
                     }
                 }

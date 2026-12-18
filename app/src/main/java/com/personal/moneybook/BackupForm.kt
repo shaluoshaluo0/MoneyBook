@@ -110,7 +110,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
         if (selecting || busy || pendingDirectory != null) return
         selecting = true
         try {
-            // 两个入口使用相同的起点。只有系统返回并由用户确认的目录可以保存。
+            // 只有系统返回并由用户确认的目录可以保存。
             val intent = if (Build.VERSION.SDK_INT >= 29) {
                 requireNotNull(context.getSystemService(StorageManager::class.java))
                     .primaryStorageVolume.createOpenDocumentTreeIntent()
@@ -160,10 +160,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
             if (saved != tree) Text("新目录尚未保存，自动备份仍使用原设置。")
             val canPick = !selecting && pendingDirectory == null
             OutlinedButton(::pickDirectory, enabled = canPick) {
-                Text(if (saved == null) "选择备份目录" else "更换备份目录")
-            }
-            if (Build.VERSION.SDK_INT >= 29) {
-                TextButton(::pickDirectory, enabled = canPick) { Text("从内部存储根目录重新选择") }
+                Text(if (saved != null && Build.VERSION.SDK_INT >= 29) "从内部存储根目录重新选择" else "选择备份目录")
             }
             OutlinedTextField(retention,{ retention = it },label = { Text("保留数量（1 至 100）") })
             val count = retention.toIntOrNull() ?: 0

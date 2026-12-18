@@ -126,6 +126,10 @@ class ManagementUiTest {
         rule.onNodeWithText("统计").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
         capture("02_统计页面")
+        tag("choose_period").performClick()
+        tag("month_wheel").assertIsDisplayed()
+        capture("19_选择年月")
+        rule.onNodeWithText("取消").performClick()
         tag("stats").performScrollToNode(hasTestTag("rank_1"))
         rule.onNodeWithText("分类排行榜").assertIsDisplayed()
         tag("rank_1").assertHasClickAction().assertTextContains("餐饮")
@@ -136,6 +140,10 @@ class ManagementUiTest {
         val yearLeft = tag("choose_period").fetchSemanticsNode().boundsInRoot.left
         val switchTop = tag("select_年度").fetchSemanticsNode().boundsInRoot.top
         capture("11_年度")
+        tag("choose_period").performClick()
+        tag("year_wheel").assertIsDisplayed()
+        capture("20_选择年份")
+        rule.onNodeWithText("取消").performClick()
         tag("select_自定义").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("start").fetchSemanticsNodes().isNotEmpty() }
         val start = tag("start").assertHasClickAction().fetchSemanticsNode().boundsInRoot
@@ -146,6 +154,7 @@ class ManagementUiTest {
         assertEquals(switchTop, tag("select_年度").fetchSemanticsNode().boundsInRoot.top, 1f)
         capture("12_自定义")
         rule.onNodeWithText("我的").performClick()
+        rule.onNodeWithText("自动备份设置").assertDoesNotExist()
         capture("03_我的页面")
         rule.onNodeWithText("数据管理").performClick()
         rule.onNodeWithText("目录选择对照测试").assertDoesNotExist()

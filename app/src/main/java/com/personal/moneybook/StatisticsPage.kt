@@ -40,7 +40,7 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
     val month = date.mode == PeriodMode.MONTH
     fun set(value: LocalDate) = change(if (month) ScopeFilter.month(value) else ScopeFilter.year(value))
     if (date.mode == PeriodMode.CUSTOM) {
-        Column(Modifier.fillMaxWidth().padding(start = 48.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 60.dp)) {
             listOf("开始  $day", "结束  ${date.end}").forEachIndexed { index, label ->
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .testTag(if (index == 0) "start" else "end")
@@ -50,38 +50,12 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
             }
         }
     } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            fun shift(n: Long) = if (month) day.plusMonths(n) else day.plusYears(n)
-            IconButton({ set(shift(-1)) }, enabled = shift(-1).year >= 1) { Text("＜") }
-            Row(Modifier.weight(1f).heightIn(min = 48.dp).testTag("choose_period").clickable { choosing = 3 },
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    FittedText(date.caption(), Modifier, 18, MaterialTheme.colorScheme.onSurface, androidx.compose.ui.text.style.TextAlign.Start)
-                }
-                Icon(Icons.Default.ExpandMore, null)
-            }
-            IconButton({ set(shift(1)) }, enabled = shift(1).year <= 9999) { Text("＞") }
-        }
+        fun shift(n: Long) = if (month) day.plusMonths(n) else day.plusYears(n)
+        PeriodPill(date.caption(), "choose_period", month, shift(-1).year >= 1, shift(1).year <= 9999,
+            { set(shift(it)) }, { choosing = 3 })
     }
     if (choosing == 3) {
-        var year by remember { mutableStateOf(day.year.toString()) }
-        var m by remember { mutableIntStateOf(day.monthValue) }
-        AlertDialog(onDismissRequest = { choosing = 0 }, title = { Text(if (month) "选择年月" else "选择年份") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(year, { if (it.length <= 4 && it.all(Char::isDigit)) year = it },
-                        Modifier.testTag("year_input"), label = { Text("年份") }, singleLine = true)
-                    if (month) for (line in 0..3) Row {
-                        for (i in 1..3) {
-                            val value = line * 3 + i
-                            FilterChip(value == m, { m = value }, { Text("${value}月") }, Modifier.weight(1f))
-                        }
-                    }
-                }
-            }, confirmButton = {
-                TextButton({ set(LocalDate.of(year.toInt(),m,1)); choosing = 0 },
-                    enabled = (year.toIntOrNull() ?: 0) in 1..9999) { Text("确定") }
-            }, dismissButton = { TextButton({ choosing = 0 }) { Text("取消") } })
+        PeriodPicker(day, month, { choosing = 0 }) { set(it); choosing = 0 }
     } else if (choosing != 0) {
         val start = choosing == 1
         val picker = rememberDatePickerState(DatePickerDate.toMillis(if (start) day else date.end))

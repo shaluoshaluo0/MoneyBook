@@ -132,19 +132,11 @@ internal fun EntriesPage(
             } else {
                 val controls: @Composable () -> Unit = {
                     Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
-                            Icon(Icons.Default.ChevronLeft, "上个月", Modifier.size(20.dp))
+                        Box(Modifier.weight(1f)) {
+                            PeriodPill(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
+                                "month", true, focus > YearMonth.of(1, 1), focus < YearMonth.of(9999, 12),
+                                { setMonth(focus.plusMonths(it)) }, { choosing = true })
                         }
-                        Row(Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("month")
-                            .clickable { choosing = true }, verticalAlignment = Alignment.CenterVertically) {
-                            Text(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
-                                fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                            Icon(Icons.Default.ExpandMore, null, Modifier.size(20.dp))
-                        }
-                        IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
-                            Icon(Icons.Default.ChevronRight, "下个月", Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.weight(1f))
                         FilledIconButton({ searching = true }, colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = colors.surface, contentColor = colors.onSurface)) {
                             Icon(Icons.Default.Search, "搜索账单", Modifier.size(21.dp))
