@@ -183,12 +183,12 @@ internal fun EntriesPage(
                 val list = rememberLazyListState()
                 val clearance = with(LocalDensity.current) { 82.dp.roundToPx() }
                 // 只为与悬浮按钮相交的行留位，列表结束后可滚过按钮。
-                val nearButton by remember(list, clearance, showAdd) {
-                    derivedStateOf {
+                val nearButton = remember(list, clearance, showAdd) {
+                    derivedStateOf<Set<Any>> {
                         val layout = list.layoutInfo
                         if (!showAdd) emptySet() else layout.visibleItemsInfo.filter {
                             it.offset + it.size > layout.viewportEndOffset - clearance
-                        }.mapTo(mutableSetOf()) { it.key }
+                        }.mapTo(mutableSetOf<Any>()) { it.key }
                     }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"), state = list,
@@ -207,7 +207,7 @@ internal fun EntriesPage(
                     }
                     groups.forEach { (day, bills) ->
                         item(key = "day$day") {
-                            Box(Modifier.padding(end = if ("day$day" in nearButton) 72.dp else 0.dp)) {
+                            Box(Modifier.padding(end = if ("day$day" in nearButton.value) 72.dp else 0.dp)) {
                                 DayTotals(day, remember(bills) { totals(bills) }, hidden)
                             }
                         }
@@ -217,7 +217,7 @@ internal fun EntriesPage(
                             fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
                             val radius = if (index == bills.lastIndex) 16.dp else 0.dp
                             val first = if (index == 0) 18.dp else 0.dp
-                            val inset = row.id in nearButton
+                            val inset = row.id in nearButton.value
                             Column(Modifier.fillMaxWidth().padding(end = if (inset) 72.dp else 0.dp).background(
                                 if (marked) colors.primaryContainer else colors.surface,
                                 RoundedCornerShape(topStart = first, topEnd = if (inset) 16.dp else first,
