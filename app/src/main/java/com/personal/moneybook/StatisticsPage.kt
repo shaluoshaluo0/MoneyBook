@@ -7,6 +7,11 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Paid
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.*
@@ -50,7 +55,9 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
             IconButton({ set(shift(-1)) }, enabled = shift(-1).year >= 1) { Text("＜") }
             Row(Modifier.weight(1f).heightIn(min = 48.dp).testTag("choose_period").clickable { choosing = 3 },
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(date.caption(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Box(Modifier.weight(1f)) {
+                    FittedText(date.caption(), Modifier, 18, MaterialTheme.colorScheme.onSurface, androidx.compose.ui.text.style.TextAlign.Start)
+                }
                 Icon(Icons.Default.ExpandMore, null)
             }
             IconButton({ set(shift(1)) }, enabled = shift(1).year <= 9999) { Text("＞") }
@@ -94,7 +101,9 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
 
 @Composable
 private fun Options(titles: List<String>, selected: Int, choose: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(if (titles.size == 2) colors.surfaceContainer else colors.surface,
+        RoundedCornerShape(16.dp)).padding(4.dp)) {
         titles.forEachIndexed { i, title ->
             Choice(title, i == selected, Modifier.weight(1f).testTag("select_$title")) { choose(i) }
         }
@@ -270,7 +279,9 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                         OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("parent_bills")) { Text("查看分类账单") }
                         Text("二级分类排行榜",style = MaterialTheme.typography.titleMedium)
                     }
-                    items(children) { RankingRow(it,parentRank.amount,currency,childTints.getValue(it.category.id),open) }
+                    itemsIndexed(children, key = { _, childRank -> childRank.category.id }) { index, rank ->
+                        RankingRow(rank, parentRank.amount, currency, childTints.getValue(rank.category.id), index + 1, open)
+                    }
                 }
             }
             return@Scaffold
@@ -278,11 +289,11 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
         val open: (Long) -> Unit = { parent = it; childList.requestScrollToItem(0) }
         val bars = stats.trend
         LazyColumn(Modifier.padding(padding).fillMaxSize().silverWash().testTag("stats"), state = rootList,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 DragonSky(chibi = true) {
-                    Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current) .72f else 1f)) {
+                    Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current) .67f else 1f)) {
                         Box(Modifier.heightIn(min = 96.dp), contentAlignment = Alignment.CenterStart) {
                             PeriodControl(date) {
                                 when (mode) {
@@ -292,19 +303,21 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Options(PeriodMode.entries.map { it.title },mode.ordinal) { mode = PeriodMode.entries[it] }
+                        Box(Modifier.padding(start = 15.dp)) {
+                            Options(PeriodMode.entries.map { it.title }, mode.ordinal) { mode = PeriodMode.entries[it] }
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1.35f)) {
-                        DropdownChoice("统计账户",listOf(0L to "全部账户") + state.accounts.map { it.id to it.name },account ?: 0L) { id ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        FilterMenu("统计账户",listOf(0L to "全部账户") + state.accounts.map { it.id to it.name },account ?: 0L) { id ->
                             account = id.takeIf { it != 0L }
                             state.accounts.find { it.id == id }?.let { currency = it.currencyCode }
                         }
                     }
-                    Box(Modifier.weight(1f)) {
-                        DropdownChoice("统计币种",currencies.mapIndexed { i,c -> i.toLong() to c },
+                    if (LocalDragonTheme.current) Image(painterResource(R.drawable.silver_jewel), null, Modifier.width(67.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        FilterMenu("统计币种",currencies.mapIndexed { i,c -> i.toLong() to c },
                             currencies.indexOf(currency).toLong()) {
                             currency = currencies[it.toInt()]
                             if (state.accounts.none { a -> a.id == account && a.currencyCode == currency }) account = null
@@ -316,34 +329,73 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                 FilledTonalCardContent(stats)
             }
             if (bars.isNotEmpty()) item {
-                Pearl {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("收支趋势", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        AmountBars(bars,currency,if (mode == PeriodMode.MONTH) "日" else "月")
+                Pearl(Modifier.padding(horizontal = 15.dp)) {
+                    Column(Modifier.padding(15.dp)) {
+                        AmountBars(bars, currency, if (mode == PeriodMode.MONTH) "日" else "月")
                     }
                 }
             }
             item {
-                Text("分类统计", Modifier.padding(bottom = 8.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Options(listOf("支出","收入"),if (kind == TransactionKind.EXPENSE) 0 else 1) {
-                    kind = if (it == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
+                Pearl(Modifier.padding(horizontal = 15.dp)) {
+                    Column(Modifier.padding(15.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("分类统计", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Box(Modifier.width(132.dp)) {
+                                Options(listOf("支出","收入"), if (kind == TransactionKind.EXPENSE) 0 else 1) {
+                                    kind = if (it == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Distribution(ranks, "总$label", currency, rootTints, open)
+                    }
                 }
             }
-            item { Distribution(ranks,"总$label",currency,rootTints,open) }
-            item { Text("分类排行榜",style = MaterialTheme.typography.titleMedium) }
-            items(ranks) { RankingRow(it,total,currency,rootTints.getValue(it.category.id),open) }
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("分类排行榜", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("按${label}金额排序", color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
+                }
+            }
+            if (ranks.isEmpty()) item { Text("暂无分类", Modifier.padding(horizontal = 22.dp)) }
+            itemsIndexed(ranks, key = { _, rank -> rank.category.id }) { index, rank ->
+                Box(Modifier.padding(horizontal = 15.dp)) {
+                    RankingRow(rank, total, currency, rootTints.getValue(rank.category.id), index + 1, open)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterMenu(label: String, options: List<Pair<Long, String>>, selectedId: Long, onSelect: (Long) -> Unit) {
+    var expanded by remember(label, options) { mutableStateOf(false) }
+    Box {
+        Row(Modifier.heightIn(min = 48.dp).testTag(label).clickable { expanded = true }.padding(horizontal = 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(if (label == "统计账户") Icons.Outlined.AccountBalanceWallet else Icons.Outlined.Paid,
+                label, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(options.firstOrNull { it.first == selectedId }?.second.orEmpty(),
+                Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+            Icon(Icons.Default.ExpandMore, null, Modifier.size(17.dp))
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            options.forEach { (id, title) ->
+                DropdownMenuItem({ Text(title) }, { expanded = false; onSelect(id) }, Modifier.testTag("option_$id"))
+            }
         }
     }
 }
 
 @Composable
 private fun FilledTonalCardContent(stats: Statistics) {
-    Pearl {
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Pearl(Modifier.padding(horizontal = 15.dp), scales = true) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 17.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("收入" to stats.income,"支出" to stats.expense,"结余" to stats.balance).forEach { (name,value) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(name, fontWeight = FontWeight.SemiBold)
-                    FittedAmount(value.display(stats.filter.currency), Modifier.testTag("sum_$name"), 21,
+                    Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                    FittedAmount(value.display(stats.filter.currency), Modifier.testTag("sum_$name"), 19,
                         when(name) {
                             "收入" -> IncomeGreen
                             "支出" -> MaterialTheme.colorScheme.error

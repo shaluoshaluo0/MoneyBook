@@ -60,7 +60,7 @@ class StageTwoUiTest {
         verify("1×", "R03")
         tag("calculator_done").assertIsNotEnabled()
         tag("calculator_key_5").performClick()
-        tag("calculator_preview").assertTextEquals("= 5.00")
+        tag("calculator_preview").assertTextEquals("¥5.00")
         verify("1×5", "R04")
         tag("calculator_equals").performClick()
         verify("5.00", "R05")
@@ -144,7 +144,7 @@ class StageTwoUiTest {
         shot("04")
         val top = tag("transaction_amount").fetchSemanticsNode().boundsInRoot
         assertTrue(top.bottom <= tag("source").fetchSemanticsNode().boundsInRoot.top)
-        assertTrue(top.top >= tag("category_1").fetchSemanticsNode().boundsInRoot.bottom)
+        assertTrue(top.bottom <= tag("category_1").fetchSemanticsNode().boundsInRoot.top)
         tag("category_1").performClick()
         assertTrue(tag("category_101").fetchSemanticsNode().boundsInRoot.top >= tag("category_4").fetchSemanticsNode().boundsInRoot.bottom)
         val icon = rule.onNode(hasContentDescription("分类图标，", substring = true) and

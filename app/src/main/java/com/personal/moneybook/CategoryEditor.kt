@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,11 +62,39 @@ internal fun readable(argb: Long): Color {
 }
 
 @Composable
-internal fun CategoryIcon(category: CategoryEntity?, chartTint: Color? = null) {
+internal fun CategoryIcon(category: CategoryEntity?, chartTint: Color? = null, size: androidx.compose.ui.unit.Dp = 26.dp) {
     val name = category?.name.orEmpty()
     val glyph = resolvedGlyph(category?.icon, name)
     val argb = category?.colorArgb?.takeIf { it in palette } ?: palette[defaults(name).second]
-    Icon(painterResource(glyph.drawable), "分类图标，${glyph.label}", Modifier.size(26.dp), tint = chartTint ?: readable(argb))
+    val tint = chartTint ?: readable(argb)
+    // 仅为未指定图标的分类补充默认图案，保留用户自选图标。
+    val fallback = if (category?.icon != null) null else when (name) {
+        "三餐" -> Icons.Outlined.RamenDining
+        "聚会" -> Icons.Outlined.LocalBar
+        "饮料" -> Icons.Outlined.LocalCafe
+        "夜宵" -> Icons.Outlined.NightsStay
+        "烟酒零食" -> Icons.Outlined.Cookie
+        "通讯" -> Icons.Outlined.Smartphone
+        "人际关系" -> Icons.Outlined.People
+        "住房" -> Icons.Outlined.Apartment
+        "生活" -> Icons.Outlined.Spa
+        "旅行" -> Icons.Outlined.Flight
+        "学习" -> Icons.Outlined.MenuBook
+        "柴米油盐" -> Icons.Outlined.Grass
+        else -> null
+    }
+    if (fallback != null) Icon(fallback, "分类图标，$name", Modifier.size(size), tint = tint)
+    else Icon(painterResource(glyph.drawable), "分类图标，${glyph.label}", Modifier.size(size), tint = tint)
+}
+
+@Composable
+internal fun CategoryBadge(category: CategoryEntity?, size: androidx.compose.ui.unit.Dp, circle: Boolean = false) {
+    val tint = readable(category?.colorArgb?.takeIf { it in palette } ?: palette[defaults(category?.name.orEmpty()).second])
+    Box(Modifier.size(size).background(tint.copy(alpha = .11f),
+        if (circle) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center) {
+        CategoryIcon(category, tint, size.coerceAtMost(35.dp) * .6f)
+    }
 }
 
 @Composable

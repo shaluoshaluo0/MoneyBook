@@ -13,7 +13,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +24,6 @@ import androidx.compose.material3.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -37,14 +39,70 @@ internal val LocalDragonTheme = staticCompositionLocalOf { true }
 
 @Composable
 internal fun Modifier.silverWash() = if (!LocalDragonTheme.current) this else background(
-    Brush.verticalGradient(listOf(Color(0xFFECE8FF), Color(0xFFFCFBFF), Color(0xFFF0EEFC))))
+    Brush.verticalGradient(listOf(Color(0xFFEDE9FE), Color(0xFFF9F8FE), Color(0xFFF4F3FD))))
 
 @Composable
-internal fun Pearl(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Pearl(modifier: Modifier = Modifier, scales: Boolean = false, content: @Composable () -> Unit) {
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .55f)),
-        content = content)
+        color = MaterialTheme.colorScheme.surface) {
+        Box {
+            if (scales) ScaleEdges()
+            content()
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.ScaleEdges(onViolet: Boolean = false) {
+    if (!LocalDragonTheme.current) return
+    val tile = if (onViolet) R.drawable.silver_pearl else R.drawable.silver_scale
+    for (right in listOf(false, true)) {
+        Image(painterResource(tile), null, Modifier
+            .align(if (right) Alignment.BottomEnd else Alignment.BottomStart)
+            .width(if (onViolet) 106.dp else 66.dp).height(65.dp)
+            .graphicsLayer { scaleX = if (right) -1f else 1f; alpha = if (onViolet) .7f else .62f },
+            contentScale = ContentScale.FillBounds)
+    }
+}
+
+@Composable
+internal fun SilverAction(text: String, enabled: Boolean, modifier: Modifier, action: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val fill = if (LocalDragonTheme.current) violetGradient else Brush.horizontalGradient(listOf(colors.primary, colors.primary))
+    Surface(modifier.clickable(enabled = enabled, role = Role.Button, onClick = action),
+        shape = RoundedCornerShape(18.dp), color = colors.surface) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (enabled) 1f else .45f }
+            .background(fill),
+            contentAlignment = Alignment.Center) {
+            ScaleEdges(true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (LocalDragonTheme.current) Text("✦", color = Color.White, fontSize = 11.sp)
+                Text(text, color = colors.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (LocalDragonTheme.current) Text("✦", color = Color.White, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DragonTrim(width: Dp, horns: Boolean = false, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        val art = if (horns) R.drawable.silver_horn else R.drawable.silver_wing
+        if (LocalDragonTheme.current) Image(painterResource(art), null, Modifier.width(width))
+        content()
+        if (LocalDragonTheme.current) Image(painterResource(art), null, Modifier.width(width).graphicsLayer { scaleX = -1f })
+    }
+}
+
+@Composable
+internal fun BoxScope.Horns(width: Dp) {
+    if (!LocalDragonTheme.current) return
+    for (right in listOf(false, true)) {
+        Image(painterResource(R.drawable.silver_horn), null,
+            Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart)
+                .offset(if (right) width * .24f else -width * .24f, -width * .52f)
+                .width(width).graphicsLayer { scaleX = if (right) -1f else 1f })
+    }
 }
 
 @Composable
@@ -91,45 +149,37 @@ internal fun Castle(modifier: Modifier) {
 
 @Composable
 internal fun MineBanner() {
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1792f / 878f)) {
-        Image(painterResource(R.drawable.mine_sky), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        // 复用明细头图原始 620 × 536 像素中的面部区域，头像独立裁圆。
-        val face = rememberSilverBitmap(R.drawable.dragon_header)
-        Surface(
-            modifier = Modifier.align(Alignment.CenterStart).offset(x = maxWidth * .054f, y = maxHeight * .025f)
-                .size(maxWidth * .24f),
-            shape = CircleShape, color = Color.White, border = BorderStroke(2.dp, Color.White)
-        ) {
-            Image(remember(face) { BitmapPainter(face, IntOffset(103, 86), IntSize(430, 430)) }, null,
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.87f)) {
+        Image(painterResource(R.drawable.silver_profile), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        val face = ImageBitmap.imageResource(R.drawable.silver_ledger)
+        val portrait = remember(face) { BitmapPainter(face, IntOffset(842, 12), IntSize(716, 716)) }
+        Box(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * .07f, y = maxHeight * .08f)
+            .size(maxWidth * .23f)) {
+            Horns(31.dp)
+            Surface(Modifier.matchParentSize(), shape = CircleShape, color = Color.White,
+                border = BorderStroke(2.dp, Color.White)) {
+                Image(portrait, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
         }
     }
 }
 
 @Composable
 internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val silver = LocalDragonTheme.current
-        val height = when {
-            chibi -> 116.dp
-            !silver -> 48.dp
-            else -> (maxWidth * .39f).coerceIn(100.dp, 186.dp)
+    val silver = LocalDragonTheme.current
+    Box(Modifier.fillMaxWidth().heightIn(min = when {
+        !silver -> 0.dp
+        chibi -> 148.dp
+        else -> 174.dp
+    }).clipToBounds()) {
+        if (silver) {
+            Image(painterResource(if (chibi) R.drawable.silver_statistics else R.drawable.silver_ledger),
+                null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                0f to Color(0xFFF3F1FF), .34f to Color(0xDBF3F1FF), .6f to Color.Transparent))
+                .background(Brush.verticalGradient(.80f to Color.Transparent, 1f to Color(0xFFF1EEFD))))
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = height).clipToBounds()) {
-            if (silver) {
-                Castle(Modifier.matchParentSize())
-                if (chibi) {
-                    Image(painterResource(R.drawable.dragon_chibi), null,
-                        Modifier.align(Alignment.TopEnd).height(height).fillMaxWidth(.28f),
-                        contentScale = ContentScale.Fit)
-                } else {
-                    Image(silverArt(R.drawable.dragon_header), null,
-                        Modifier.align(Alignment.Center).widthIn(max = 360.dp).fillMaxWidth(.72f).height(height),
-                        alignment = BiasAlignment(0f, .32f), contentScale = ContentScale.Crop)
-                }
-            }
-            content()
-        }
+        content()
     }
 }
 
@@ -137,17 +187,17 @@ internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() 
 internal fun Choice(title: String, active: Boolean, modifier: Modifier, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(selected = active, onClick = click, modifier = modifier,
-        color = if (active) colors.primary else colors.surface.copy(alpha = .75f),
+        color = if (active) colors.primary else Color.Transparent,
         contentColor = if (active) colors.onPrimary else colors.onSurface,
         shape = RoundedCornerShape(14.dp),
-        border = if (active) null else BorderStroke(1.dp, colors.outlineVariant)) {
-        Box(Modifier.heightIn(min = 38.dp).padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        border = null) {
+        Box(Modifier.heightIn(min = 34.dp).padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
 }
 
-internal val violetGradient = Brush.horizontalGradient(listOf(Color(0xFF7957C9), Color(0xFF9D80E6)))
+internal val violetGradient = Brush.horizontalGradient(listOf(Color(0xFF9877E3), Color(0xFF6C4BC1), Color(0xFF7853CA), Color(0xFFA286EB)))
 
 @Composable
 internal fun FittedAmount(value: String, modifier: Modifier, size: Int, color: Color,
@@ -173,47 +223,4 @@ internal fun FittedText(value: String, modifier: Modifier, size: Int, color: Col
         Text(value, modifier.fillMaxWidth(), style = style.copy(fontSize = fitted.sp, lineHeight = (fitted + 5).sp),
             maxLines = 1, softWrap = false, color = color)
     }
-}
-
-private val silverCache = android.util.LruCache<Int, ImageBitmap>(2)
-
-// 只移除与边缘连通的白底，保留发丝和礼服内部的高光。
-@Composable
-internal fun silverArt(resource: Int) = BitmapPainter(rememberSilverBitmap(resource))
-
-@Composable
-private fun rememberSilverBitmap(resource: Int): ImageBitmap {
-    val resources = LocalContext.current.resources
-    return remember(resources, resource) {
-        silverCache.get(resource) ?: transparentArt(resources, resource).also {
-            silverCache.put(resource, it)
-        }
-    }
-}
-
-private fun transparentArt(resources: android.content.res.Resources, resource: Int): ImageBitmap {
-    val source = android.graphics.BitmapFactory.decodeResource(resources, resource)
-    val w = source.width
-    val h = source.height
-    val pixels = IntArray(w*h)
-    source.getPixels(pixels, 0, w, 0, 0, w, h)
-    val queue = IntArray(pixels.size)
-    var count = 0
-    fun visit(i: Int) {
-        val c = pixels[i]
-        if (c == 0 || (c shr 16 and 255) < 247 || (c shr 8 and 255) < 247 || (c and 255) < 247) return
-        pixels[i] = 0
-        queue[count++] = i
-    }
-    for (y in 0 until h) { visit(y*w); visit(y*w+w-1) }
-    for (x in 0 until w) { visit(x); visit((h-1)*w+x) }
-    var next = 0
-    while (next < count) {
-        val i = queue[next++]
-        if (i % w > 0) visit(i-1)
-        if (i % w < w-1) visit(i+1)
-        if (i >= w) visit(i-w)
-        if (i < pixels.size-w) visit(i+w)
-    }
-    return android.graphics.Bitmap.createBitmap(pixels,w,h,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }

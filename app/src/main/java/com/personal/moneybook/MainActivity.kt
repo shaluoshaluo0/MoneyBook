@@ -12,8 +12,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,7 +36,6 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,13 +53,12 @@ import com.personal.moneybook.data.AccountBalance
 import com.personal.moneybook.data.CategoryEntity
 import com.personal.moneybook.data.CategoryKind
 import com.personal.moneybook.data.MoneyAmount
-import com.personal.moneybook.data.MoneyCalculator
 import com.personal.moneybook.data.TransactionRow
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private enum class AppTab(val title: String, val icon: ImageVector) {
-    Entries("明细", Icons.Filled.ReceiptLong), Statistics("统计", Icons.Filled.PieChart), Mine("我的", Icons.Filled.Person)
+    Entries("明细", Icons.Outlined.MenuBook), Statistics("统计", Icons.Outlined.PieChart), Mine("我的", Icons.Outlined.Person)
 }
 
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data, Recurring }
@@ -143,33 +146,33 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
             return@MaterialTheme
         }
         val navigation: @Composable () -> Unit = {
-            if (screen != AppScreen.Transaction && !selecting) NavigationBar(Modifier.testTag("navigation"),
-                containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                AppTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer),
-                        selected = (if (screen == AppScreen.Statistics) AppTab.Statistics else selectedTab) == tab,
-                        onClick = {
-                            editId = null
-                            if (tab != AppTab.Statistics) selectedTab = tab
-                            screen = when (tab) {
-                                AppTab.Entries -> AppScreen.Entries
-                                AppTab.Statistics -> AppScreen.Statistics
-                                AppTab.Mine -> AppScreen.Mine
+            if (screen != AppScreen.Transaction && !selecting) {
+                Surface(Modifier.navigationBarsPadding().padding(horizontal = 15.dp, vertical = 5.dp)
+                    .testTag("navigation"), shape = RoundedCornerShape(24.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        AppTab.entries.forEach { tab ->
+                            val active = (if (screen == AppScreen.Statistics) AppTab.Statistics else selectedTab) == tab
+                            val colors = MaterialTheme.colorScheme
+                            val ink = if (active) colors.primary else colors.onSurfaceVariant
+                            Column(Modifier.weight(1f).selectable(active, role = Role.Tab) {
+                                editId = null
+                                if (tab != AppTab.Statistics) selectedTab = tab
+                                screen = when (tab) {
+                                    AppTab.Entries -> AppScreen.Entries
+                                    AppTab.Statistics -> AppScreen.Statistics
+                                    AppTab.Mine -> AppScreen.Mine
+                                }
+                            }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(50.dp, 30.dp).background(
+                                    if (active) colors.primaryContainer else Color.Transparent, RoundedCornerShape(16.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(tab.icon, tab.title, Modifier.size(22.dp), tint = ink)
+                                }
+                                Text(tab.title, fontSize = 12.sp, lineHeight = 20.sp, color = ink,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                             }
-                        },
-                        icon = {
-                            Icon(tab.icon, contentDescription = tab.title,
-                                modifier = Modifier.size(24.dp))
-                        },
-                        label = { Text(tab.title) },
-                        alwaysShowLabel = true
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -232,7 +235,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 AppScreen.Accounts -> AccountsPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Categories -> CategoriesPage(state, Modifier.padding(padding), viewModel, showMessage)
                 AppScreen.Data, AppScreen.Recurring -> Unit
-                AppScreen.Mine -> MinePage(Modifier.padding(padding), onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { backupFromMine = false; screen = AppScreen.Data },
+                AppScreen.Mine -> MinePage(Modifier.padding(padding), viewModel, onAccounts = { screen = AppScreen.Accounts }, onCategories = { screen = AppScreen.Categories }, onData = { backupFromMine = false; screen = AppScreen.Data },
                     recurring = { screen = AppScreen.Recurring }, onBackup = { backupFromMine = true; screen = AppScreen.Data }, appearance = appearance) {
                     appearance = it
                     preferences.edit().putString("appearance",it).apply()
@@ -243,64 +246,6 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
 
     }
 
-}
-
-@Composable
-internal fun CalculatorDialog(initial: String, currency: String, onCancel: () -> Unit, onComplete: (String) -> Unit) {
-    var expression by rememberSaveable { mutableStateOf(initial) }
-    val calculation = remember(expression, currency) {
-        runCatching { MoneyCalculator.amountText(expression, currency) }
-    }
-    val result: String? = calculation.getOrNull()
-    val keys = listOf("7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", ".", "0", "00", "+")
-    AlertDialog(
-        modifier = Modifier.testTag("calculator_dialog"),
-        onDismissRequest = onCancel,
-        title = {
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                val scroll = rememberScrollState()
-                LaunchedEffect(expression) { scroll.scrollTo(Int.MAX_VALUE) }
-                val lineHeight = with(LocalDensity.current) { 36.sp.toDp() }
-                Text(expression.ifBlank { "0" }.replace('*', '×').replace('/', '÷'),
-                    Modifier.fillMaxWidth().height(lineHeight).testTag("calculator_expression").horizontalScroll(scroll),
-                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-                val preview = when {
-                    result != null -> "= $result"
-                    expression.isEmpty() || expression.last() in "+-*/" -> ""
-                    else -> calculation.exceptionOrNull()?.message ?: "金额无效"
-                }
-                Text(preview, Modifier.fillMaxWidth().height(lineHeight).testTag("calculator_preview")
-                    .horizontalScroll(rememberScrollState()), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
-                    color = if (result == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                keys.chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { key ->
-                            val op = when (key) { "÷" -> "/"; "×" -> "*"; "−" -> "-"; else -> key }
-                            FilledTonalButton(onClick = {
-                                expression = if (op in listOf("+", "-", "*", "/")) {
-                                    val trimmed = expression.dropLastWhile { it in "+-*/" }
-                                    trimmed + op
-                                } else expression + op
-                            }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f).testTag("calculator_key_${key}")) { Text(key) }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { expression = "" }, modifier = Modifier.weight(1f).testTag("calculator_clear")) { Text("清除") }
-                    IconButton(onClick = { expression = expression.dropLast(1) }, modifier = Modifier.testTag("calculator_backspace")) { Icon(Icons.Filled.Backspace, "退格") }
-                    TextButton(onClick = { result?.let { expression = it } }, enabled = result != null, modifier = Modifier.weight(1f).testTag("calculator_equals")) { Text("=") }
-                }
-            }
-        },
-        confirmButton = {
-            Button(modifier = Modifier.testTag("calculator_done"), onClick = { result?.let(onComplete) }, enabled = result != null) { Text("完成") }
-        },
-        dismissButton = { TextButton(onClick = onCancel, modifier = Modifier.testTag("calculator_cancel")) { Text("取消") } }
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -375,7 +320,7 @@ private fun AccountsPage(state: DashboardState, modifier: Modifier, viewModel: M
 }
 
 @Composable
-private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
+private fun MinePage(modifier: Modifier, viewModel: MoneyBookViewModel, onAccounts: () -> Unit, onCategories: () -> Unit, onData: () -> Unit,
                      recurring: () -> Unit, onBackup: () -> Unit, appearance: String, change: (String) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
@@ -391,39 +336,85 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                 }
             }
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
-    BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
-        val available = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = available)) {
-            if (LocalDragonTheme.current) MineBanner()
-            Pearl(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    val rows = listOf(
-                        Triple("账户管理", Icons.Filled.AccountBalanceWallet, onAccounts),
-                        Triple("分类管理", Icons.Filled.Category, onCategories),
-                        Triple("数据管理", Icons.Filled.ReceiptLong, onData),
-                        Triple("自动备份设置", Icons.Outlined.Backup, onBackup),
-                        Triple("周期账单", Icons.Outlined.EventRepeat, recurring),
-                        Triple("外观模式", Icons.Outlined.Palette, { choosing = true }),
-                        Triple("关于应用", Icons.Outlined.Info, { about = true })
-                    )
-                    rows.forEach { (label, icon, action) ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = action),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer) {
-                                Icon(icon, null, Modifier.padding(7.dp), tint = MaterialTheme.colorScheme.primary)
+    val backup by produceState("", viewModel) {
+        value = when (val setting = viewModel.exchange.db.exchangeDao().settings()?.frequency) {
+            null, "关闭" -> "已关闭"
+            else -> setting
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val silver = LocalDragonTheme.current
+    val blue = if (silver) Color(0xFF4773C9) else colors.primary
+    val rose = if (silver) Color(0xFFC24682) else colors.primary
+    Box(modifier.fillMaxSize().silverWash()) {
+        Castle(Modifier.fillMaxWidth().height(120.dp).align(Alignment.BottomCenter))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (silver) MineBanner()
+            Column(Modifier.padding(horizontal = 15.dp).offset(y = if (silver) (-20).dp else 14.dp)) {
+                Pearl(scales = true) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val quick = listOf(Triple("账户管理", Icons.Outlined.AccountBalanceWallet, onAccounts),
+                            Triple("分类管理", Icons.Outlined.Category, onCategories),
+                            Triple("数据管理", Icons.Outlined.Storage, onData))
+                        quick.forEachIndexed { index, (label, icon, action) ->
+                            if (index > 0) VerticalDivider(Modifier.height(48.dp), color = colors.outlineVariant.copy(alpha = .55f))
+                            Column(Modifier.weight(1f).clickable(onClick = action).padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                MenuIcon(icon, listOf(colors.primary, blue, rose)[index], large = true)
+                                Text(label, Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             }
-                            Text(label, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (label != rows.last().first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
                     }
                 }
+                GroupLabel("账本设置")
+                Pearl {
+                    Column {
+                        SettingRow("自动备份设置", Icons.Outlined.Backup, colors.primary, backup, onBackup)
+                        HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = colors.outlineVariant.copy(alpha = .55f))
+                        SettingRow("周期账单", Icons.Outlined.EventRepeat, blue, "", recurring)
+                    }
+                }
+                GroupLabel("应用设置")
+                Pearl {
+                    Column {
+                        SettingRow("外观模式", Icons.Outlined.Palette, rose, appearance) { choosing = true }
+                        HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = colors.outlineVariant.copy(alpha = .55f))
+                        SettingRow("关于应用", Icons.Outlined.Info, colors.primary, "") { about = true }
+                    }
+                }
+                if (silver) Image(painterResource(R.drawable.silver_signet), null,
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp).width(126.dp))
             }
-            if (LocalDragonTheme.current) {
-                Castle(Modifier.fillMaxWidth().weight(1f).heightIn(min = 92.dp))
-            }
+            Spacer(Modifier.height(20.dp))
         }
+    }
+}
+
+@Composable
+private fun GroupLabel(label: String) {
+    Text("✦  $label", Modifier.padding(start = 8.dp, top = 18.dp, bottom = 7.dp),
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+}
+
+@Composable
+private fun MenuIcon(icon: ImageVector, tint: Color, large: Boolean = false) {
+    Box(Modifier.size(if (large) 48.dp else 36.dp)
+        .background(tint.copy(alpha = if (large) .17f else .11f), RoundedCornerShape(if (large) 16.dp else 12.dp)),
+        contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(if (large) 25.dp else 20.dp), tint = tint)
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, icon: ImageVector, tint: Color, detail: String, action: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 65.dp).clickable(onClick = action).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        MenuIcon(icon, tint)
+        Text(label, Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (detail.isNotEmpty()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Icon(Icons.Outlined.ChevronRight, null, Modifier.padding(start = 8.dp).size(17.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

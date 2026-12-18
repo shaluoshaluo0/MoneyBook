@@ -3,8 +3,8 @@ set -euo pipefail
 
 # 仅在本次临时模拟器内采集崩溃栈，保留 Gradle 的失败退出码。
 [[ "$(adb get-serialno)" == emulator-* ]]
-adb shell wm size 1080x2340
-adb shell wm density 420
+adb shell wm size 1440x3120
+adb shell wm density 560
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
 adb shell settings put secure show_ime_with_hard_keyboard 0
 adb shell wm size

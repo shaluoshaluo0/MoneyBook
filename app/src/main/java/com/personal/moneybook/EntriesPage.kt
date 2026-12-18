@@ -1,6 +1,8 @@
 package com.personal.moneybook
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -71,6 +73,8 @@ internal fun EntriesPage(
             state.transactions.filter { it.occurredAtEpochDay in days }
         } else entriesFor(state.transactions, month)
     }
+    val summaries = remember(rows) { totals(rows) }
+    var hidden by rememberSaveable { mutableStateOf(false) }
     val groups = remember(rows) { rows.groupBy { it.occurredAtEpochDay } }
     val categories = remember(state.categories) { state.categories.associateBy { it.id } }
     val focus = month ?: YearMonth.now()
@@ -105,6 +109,8 @@ internal fun EntriesPage(
         text = { Text(message) }, confirmButton = { TextButton({ failure = null }) { Text("关闭") } }) }
     BoxWithConstraints(modifier.fillMaxSize().silverWash()) {
         val narrowHeight = maxHeight < 440.dp
+        val colors = MaterialTheme.colorScheme
+        val hero = summaries.singleOrNull()?.takeUnless { narrowHeight || searching }
         val showAdd = !picking && onAdd != null && !state.loading
         Column(Modifier.fillMaxSize()) {
             if (picking) {
@@ -124,41 +130,74 @@ internal fun EntriesPage(
                 Text("共 ${rows.size} 笔 · $range", Modifier.padding(12.dp))
                 if (advanced) SearchOptions(state,query,{ advanced = false }) { query = it; advanced = false }
             } else {
-                if (!narrowHeight) DragonSky {
-                    FilledIconButton({ searching = true }, Modifier.align(Alignment.TopEnd).padding(8.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.onSurface)) {
-                        Icon(Icons.Default.Search, "搜索账单")
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.Center, Alignment.CenterVertically) {
-                    IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
-                        Icon(Icons.Default.ChevronLeft, "上个月")
-                    }
-                    Surface(onClick = { choosing = true }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 208.dp).testTag("month"),
-                        shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .85f)) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val controls: @Composable () -> Unit = {
+                    Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ setMonth(focus.minusMonths(1)) }, enabled = focus > YearMonth.of(1, 1)) {
+                            Icon(Icons.Default.ChevronLeft, "上个月", Modifier.size(20.dp))
+                        }
+                        Row(Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("month")
+                            .clickable { choosing = true }, verticalAlignment = Alignment.CenterVertically) {
                             Text(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
-                                fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                            Icon(Icons.Default.ExpandMore, null)
+                                fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                            Icon(Icons.Default.ExpandMore, null, Modifier.size(20.dp))
+                        }
+                        IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
+                            Icon(Icons.Default.ChevronRight, "下个月", Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        FilledIconButton({ searching = true }, colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = colors.surface, contentColor = colors.onSurface)) {
+                            Icon(Icons.Default.Search, "搜索账单", Modifier.size(21.dp))
                         }
                     }
-                    IconButton({ setMonth(focus.plusMonths(1)) }, enabled = focus < YearMonth.of(9999, 12)) {
-                        Icon(Icons.Default.ChevronRight, "下个月")
+                }
+                if (narrowHeight) controls() else DragonSky {
+                    Column(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 12.dp)) {
+                        controls()
+                        if (hero != null) {
+                            Column(Modifier.fillMaxWidth(.59f).padding(start = 22.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val label = when {
+                                        yearOnly != null -> "年度结余"
+                                        month == null -> "累计结余"
+                                        month == YearMonth.now() -> "本月结余"
+                                        else -> "月度结余"
+                                    }
+                                    Text(label, fontSize = 13.sp, color = colors.secondary)
+                                    IconButton({ hidden = !hidden }) {
+                                        Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            if (hidden) "显示金额" else "隐藏金额", Modifier.size(17.dp), tint = colors.secondary)
+                                    }
+                                }
+                                FittedAmount(if (hidden) "••••" else moneyLabel(hero.format(hero.net), hero.currency),
+                                    Modifier.testTag("${hero.currency}_结余"), 31, colors.onSurface, TextAlign.Start)
+                            }
+                        } else if (hidden) TextButton({ hidden = false }) { Text("显示金额") }
                     }
-                    if (narrowHeight) IconButton({ searching = true }) { Icon(Icons.Default.Search, "搜索账单") }
                 }
             }
             if (!picking && messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
                 Text(it.visuals.message, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
             }
             key(month, yearOnly, searching, query) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"),
-                    contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, if (showAdd) 76.dp else 6.dp)) {
+                val list = rememberLazyListState()
+                val clearance = with(LocalDensity.current) { 82.dp.roundToPx() }
+                // 只为与悬浮按钮相交的行留位，列表结束后可滚过按钮。
+                val nearButton by remember(list, clearance, showAdd) {
+                    derivedStateOf {
+                        val layout = list.layoutInfo
+                        if (!showAdd) emptySet() else layout.visibleItemsInfo.filter {
+                            it.offset + it.size > layout.viewportEndOffset - clearance
+                        }.mapTo(mutableSetOf()) { it.key }
+                    }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"), state = list,
+                    contentPadding = PaddingValues(15.dp, 4.dp, 15.dp, if (showAdd) 88.dp else 6.dp)) {
                     // 多选时保留汇总项的列表位置，避免恢复时第一组日期把汇总卡挤出视口。
                     item(key = "summary") {
                         if (!picking) Column(Modifier.testTag("entries_title")) {
-                            remember(rows) { totals(rows) }.forEach { EntryTotals(it) }
+                            if (hero != null) FlowTotals(hero, hidden)
+                            else summaries.forEach { EntryTotals(it, hidden) }
                             if (state.loading) CircularProgressIndicator()
                             else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
                                 Text(if (searching) "没有匹配的账单" else "还没有账单", style = MaterialTheme.typography.titleLarge)
@@ -168,16 +207,21 @@ internal fun EntriesPage(
                     }
                     groups.forEach { (day, bills) ->
                         item(key = "day$day") {
-                            DayTotals(day, remember(bills) { totals(bills) })
+                            Box(Modifier.padding(end = if ("day$day" in nearButton) 72.dp else 0.dp)) {
+                                DayTotals(day, remember(bills) { totals(bills) }, hidden)
+                            }
                         }
                         itemsIndexed(bills, key = { _, row -> row.id }) { index, row ->
                             val category = categories[row.categoryId]
                             val marked = row.id in ids
                             fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
                             val radius = if (index == bills.lastIndex) 16.dp else 0.dp
-                            Column(Modifier.fillMaxWidth().background(
-                                if (marked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = .79f),
-                                RoundedCornerShape(bottomStart = radius, bottomEnd = radius))) {
+                            val first = if (index == 0) 18.dp else 0.dp
+                            val inset = row.id in nearButton
+                            Column(Modifier.fillMaxWidth().padding(end = if (inset) 72.dp else 0.dp).background(
+                                if (marked) colors.primaryContainer else colors.surface,
+                                RoundedCornerShape(topStart = first, topEnd = if (inset) 16.dp else first,
+                                    bottomStart = radius, bottomEnd = if (inset) 16.dp else radius))) {
                                 Row(Modifier.fillMaxWidth().testTag("bill_${row.id}").semantics { selected = marked }
                                     .combinedClickable(enabled = !busy, onLongClickLabel = "选择账单", onLongClick = {
                                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -186,7 +230,7 @@ internal fun EntriesPage(
                                     verticalAlignment = Alignment.CenterVertically) {
                                     if (picking) Icon(if (marked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
                                         null, Modifier.padding(start = 6.dp), tint = MaterialTheme.colorScheme.primary)
-                                    TransactionListItem(row, category, categories[category?.parentId]?.name)
+                                    TransactionListItem(row, category, categories[category?.parentId]?.name, hidden)
                                 }
                                 if (index != bills.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp),
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .42f))
@@ -223,10 +267,13 @@ internal fun EntriesPage(
             }
         }
         if (showAdd && onAdd != null) {
-            FloatingActionButton(onAdd, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 10.dp)
-                .testTag("add_entry"), shape = CircleShape, containerColor = Color.Transparent) {
-                Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 10.dp)) {
+                Horns(20.dp)
+                FloatingActionButton(onAdd, Modifier.testTag("add_entry"), shape = CircleShape,
+                    containerColor = colors.primary) {
+                    Box(Modifier.size(56.dp).background(violetGradient, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, "记一笔", Modifier.size(32.dp), tint = Color.White)
+                    }
                 }
             }
         }
@@ -310,10 +357,35 @@ internal fun moneyLabel(raw: String, code: String): String {
 }
 
 @Composable
-private fun EntryTotals(sum: Totals) {
+private fun FlowTotals(sum: Totals, hidden: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Pearl(scales = true) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            listOf("收入" to sum.income, "支出" to sum.expense).forEachIndexed { index, (title, amount) ->
+                val tint = if (index == 0) IncomeGreen else colors.error
+                if (index != 0) VerticalDivider(Modifier.height(38.dp), color = colors.outlineVariant.copy(alpha = .55f))
+                Row(Modifier.weight(1f).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).background(tint.copy(alpha = .10f), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ArrowUpward, null, Modifier.size(20.dp).rotate(if (index == 0) 225f else 45f), tint = tint)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(title, fontSize = 13.sp, color = colors.secondary)
+                        FittedAmount(if (hidden) "••••" else moneyLabel(sum.format(amount), sum.currency),
+                            Modifier.testTag("${sum.currency}_$title"), 20, tint, TextAlign.Start)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryTotals(sum: Totals, hidden: Boolean) {
     val colors = MaterialTheme.colorScheme
     val fields = listOf("收入" to sum.income, "支出" to sum.expense, "结余" to sum.net)
-    val values = fields.map { moneyLabel(sum.format(it.second), sum.currency) }
+    val values = fields.map { if (hidden) "••••" else moneyLabel(sum.format(it.second), sum.currency) }
     val stacked = values.any { it.length > 14 } || LocalDensity.current.fontScale > 1.45f
     val cell: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         val title = fields[index].first
@@ -334,14 +406,13 @@ private fun EntryTotals(sum: Totals) {
 }
 
 @Composable
-private fun DayTotals(day: Long, sums: List<Totals>) {
+private fun DayTotals(day: Long, sums: List<Totals>, hidden: Boolean) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)
-        .background(colors.surface.copy(alpha = .86f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-        .padding(horizontal = 9.dp, vertical = 9.dp)) {
+        .padding(horizontal = 5.dp, vertical = 5.dp)) {
         sums.forEachIndexed { i, sum ->
-            val plus = moneyLabel(sum.format(sum.income), sum.currency)
-            val minus = moneyLabel(sum.format(sum.expense), sum.currency)
+            val plus = if (hidden) "••••" else moneyLabel(sum.format(sum.income), sum.currency)
+            val minus = if (hidden) "••••" else moneyLabel(sum.format(sum.expense), sum.currency)
             val date: @Composable () -> Unit = {
                 if (i == 0) Text(LocalDate.ofEpochDay(day).toString(), Modifier.testTag("day_$day"),
                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -357,7 +428,7 @@ private fun DayTotals(day: Long, sums: List<Totals>) {
                 pop()
             }
             val measure = androidx.compose.ui.text.rememberTextMeasurer()
-            val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+            val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val width = measure.measure(text, style, softWrap = false).size.width
                 val dateWidth = measure.measure("0000-00-00  ", style.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)).size.width
@@ -382,18 +453,16 @@ private fun DayTotals(day: Long, sums: List<Totals>) {
 }
 
 @Composable
-internal fun TransactionListItem(row: TransactionRow, category: CategoryEntity?, parent: String?) {
+internal fun TransactionListItem(row: TransactionRow, category: CategoryEntity?, parent: String?, hidden: Boolean = false) {
     val title = listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
     val income = row.kind == TransactionKind.INCOME
-    val amount = (if (income) "+" else "-") + moneyLabel(MoneyAmount.format(row.amountMinor, row.currencyCode), row.currencyCode)
+    val amount = if (hidden) "••••" else (if (income) "+" else "-") + moneyLabel(MoneyAmount.format(row.amountMinor, row.currencyCode), row.currencyCode)
     val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 7.dp, bottom = 7.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)) {
         val stacked = amount.length > 14 || LocalDensity.current.fontScale > 1.35f || maxWidth < 240.dp
         val info: @Composable (Modifier) -> Unit = { modifier ->
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(colors.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    CategoryIcon(category)
-                }
+                CategoryBadge(category, 39.dp, circle = true)
                 Column(Modifier.weight(1f).padding(start = 9.dp)) {
                     Text(title, Modifier.testTag("title_${row.id}"), fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -403,12 +472,16 @@ internal fun TransactionListItem(row: TransactionRow, category: CategoryEntity?,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(row.accountName, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (row.note.isBlank()) row.secondOfDay?.let {
+                            Text("  ·  " + java.time.LocalTime.ofSecondOfDay(it.toLong()).toString().take(5),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, color = colors.onSurfaceVariant)
+                        }
                     }
                 }
             }
         }
         val value: @Composable () -> Unit = {
-            FittedAmount(amount, Modifier.testTag("amount_${row.id}"), 19,
+            FittedAmount(amount, Modifier.testTag("amount_${row.id}"), 18,
                 if (income) IncomeGreen else colors.error, TextAlign.End)
         }
         if (stacked) Column { info(Modifier.fillMaxWidth()); value() }

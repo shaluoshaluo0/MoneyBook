@@ -126,6 +126,11 @@ class ManagementUiTest {
         rule.onNodeWithText("统计").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
         capture("02_统计页面")
+        tag("stats").performScrollToNode(hasTestTag("rank_1"))
+        rule.onNodeWithText("分类排行榜").assertIsDisplayed()
+        tag("rank_1").assertHasClickAction().assertTextContains("餐饮")
+        capture("18_分类排行榜")
+        tag("stats").performScrollToIndex(0)
         tag("select_年度").performClick()
         rule.waitUntil(12000) { rule.onAllNodesWithTag("choose_period").fetchSemanticsNodes().isNotEmpty() }
         val yearLeft = tag("choose_period").fetchSemanticsNode().boundsInRoot.left
@@ -163,6 +168,10 @@ class ManagementUiTest {
         capture("05_账单多选状态")
         rule.onNodeWithText("取消").performClick()
         tag("add_entry").performClick()
+        capture("16_金额计算器")
+        listOf("1","8",".","5","0","+","6",".","5","0").forEach { tag("calculator_key_$it").performClick() }
+        tag("calculator_preview").assertTextEquals("¥25.00")
+        capture("17_计算过程")
         tag("calculator_cancel").performClick()
         tag("transaction_amount").assertTextContains("¥0.00")
         capture("06_记账页面")

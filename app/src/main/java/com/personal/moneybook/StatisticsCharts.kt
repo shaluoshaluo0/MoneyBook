@@ -21,6 +21,11 @@ import kotlin.math.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun chartColor(c: CategoryEntity) =
@@ -29,8 +34,8 @@ internal fun chartColor(c: CategoryEntity) =
 // 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
 @Composable
 internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
-    val tones = listOf(Color(0xFFAB9AE9), Color(0xFF9CC7EB), Color(0xFFE6B0D3),
-        Color(0xFFBEB1DE), Color(0xFF9CB9D7), Color(0xFFD4A4C3), Color(0xFFB6A6EC))
+    val tones = listOf(Color(0xFF926BDD), Color(0xFF72B7EB), Color(0xFFF69EBE),
+        Color(0xFFF5C079), Color(0xFF78CAAA), Color(0xFFC390C2), Color(0xFF8396E7))
     val dragon = LocalDragonTheme.current
     val choices = if (dragon) tones else listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
     val preferred = if (dragon) ranks.mapIndexed { index, _ -> tones[index % tones.size] }
@@ -72,62 +77,94 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints:
     val select by rememberUpdatedState(open)
     val sweep = remember(active) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(sweep) { sweep.animateTo(1f, androidx.compose.animation.core.tween(450)) }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(208.dp).testTag("ring").pointerInput(active) {
-            detectTapGestures { point ->
-                val offset = point - Offset(size.width / 2f, size.height / 2f)
-                if (offset.getDistance() in size.width * .36f..size.width * .5f) {
-                    var angle = (atan2(offset.y, offset.x) * 180f / PI.toFloat() + 450f) % 360f
-                    for (rank in active) {
-                        angle -= rank.amount.fraction(total) * 360
-                        if (angle < 0) { select(rank.category.id); break }
+    val ring: @Composable () -> Unit = {
+        Box(Modifier.size(122.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().testTag("ring").pointerInput(active) {
+                detectTapGestures { point ->
+                    val offset = point - Offset(size.width / 2f, size.height / 2f)
+                    if (offset.getDistance() in size.width * .36f..size.width * .5f) {
+                        var angle = (atan2(offset.y, offset.x) * 180f / PI.toFloat() + 450f) % 360f
+                        for (rank in active) {
+                            angle -= rank.amount.fraction(total) * 360
+                            if (angle < 0) { select(rank.category.id); break }
+                        }
+                    }
+                }
+            }) {
+                val stroke = size.width * .12f
+                drawCircle(empty, (size.width - stroke) / 2, style = Stroke(stroke))
+                var start = -90f
+                inset(stroke / 2) {
+                    active.forEachIndexed { i, rank ->
+                        val angle = rank.amount.fraction(total) * 360
+                        val gap = if (active.size > 1) minOf(.9f,angle * .12f) else 0f
+                        drawArc(colors[i], start + gap/2, (angle - gap) * sweep.value, false, style = Stroke(stroke))
+                        start += angle
                     }
                 }
             }
-        }) {
-            val stroke = size.width * .14f
-            drawCircle(empty, (size.width - stroke) / 2, style = Stroke(stroke))
-            var start = -90f
-            inset(stroke / 2) {
-                active.forEachIndexed { i, rank ->
-                    val angle = rank.amount.fraction(total) * 360
-                    val gap = if (active.size > 1) minOf(.9f,angle * .12f) else 0f
-                    drawArc(colors[i], start + gap/2, (angle - gap) * sweep.value, false, style = Stroke(stroke))
-                    start += angle
+            Column(Modifier.width(83.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FittedAmount(moneyLabel(total.display(code), code), Modifier, 15, MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+    val legend: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
+            if (active.isEmpty()) Text("暂无记录", style = MaterialTheme.typography.bodySmall)
+            active.take(4).forEachIndexed { i, rank ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { open(rank.category.id) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(colors[i], RoundedCornerShape(4.dp)))
+                    Text(rank.category.name, Modifier.weight(1f).padding(start = 6.dp),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.weight(1.25f)) {
+                        FittedAmount(moneyLabel(rank.amount.display(code), code), Modifier, 12,
+                            MaterialTheme.colorScheme.onSurface, TextAlign.End)
+                    }
+                    Text(rank.amount.share(total), Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        Column(Modifier.width(132.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(total.display(code), color = if (label.contains("支出")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1,
-                style = MaterialTheme.typography.titleMedium)
-        }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        active.forEachIndexed { i, rank ->
-            Row(Modifier.clickable { open(rank.category.id) }.padding(vertical = 6.dp)) {
-                Text("● ", color = colors[i])
-                Text("${rank.category.name} ${rank.amount.share(total)}", style = MaterialTheme.typography.bodySmall)
-            }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.18f) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { ring(); legend() }
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ring()
+            Box(Modifier.weight(1f)) { legend() }
         }
     }
 }
 
 @Composable
-internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color, open: (Long) -> Unit) {
+internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color, position: Int, open: (Long) -> Unit) {
     val c = rank.category
-    Column(Modifier.fillMaxWidth().testTag("rank_${c.id}").clickable { open(c.id) }.padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CategoryIcon(c,tint)
-            Text(c.name, Modifier.weight(1f).padding(horizontal = 8.dp))
-            Column(Modifier.weight(1.4f), horizontalAlignment = Alignment.End) {
-                Text(rank.amount.display(code), color = if (c.kind == "expense") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                Text(rank.amount.share(total), color = tint, style = MaterialTheme.typography.labelMedium)
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(17.dp)).testTag("rank_${c.id}")
+        .clickable { open(c.id) }.padding(horizontal = 13.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(position.toString().padStart(2, '0'), color = if (position <= 3) colors.primary else colors.onSurfaceVariant,
+            fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        CategoryBadge(c, 36.dp)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.weight(1.15f)) {
+                    FittedAmount(moneyLabel(rank.amount.display(code), code), Modifier, 15, colors.onSurface, TextAlign.End)
+                }
             }
-            Text("  ›")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinearProgressIndicator(progress = { rank.amount.fraction(total) },
+                    modifier = Modifier.weight(1f).height(5.dp), color = tint, trackColor = colors.surfaceContainer,
+                    drawStopIndicator = {})
+                Text(rank.amount.share(total), Modifier.padding(start = 10.dp), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium)
+            }
         }
-        LinearProgressIndicator(progress = { rank.amount.fraction(total) },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = tint, drawStopIndicator = {})
+        Text("›", color = colors.onSurfaceVariant, fontSize = 20.sp)
     }
 }
 
@@ -136,19 +173,22 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
     if (data.isEmpty()) return
     val growth = remember(data) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(growth) { growth.animateTo(1f, androidx.compose.animation.core.tween(420)) }
-    val first = single ?: readable(0xFF16834A)
-    val second = readable(0xFFD92F3E)
+    val first = single ?: if (LocalDragonTheme.current) Color(0xFF34AC87) else IncomeGreen
+    val second = if (LocalDragonTheme.current) Color(0xFFF46682) else MaterialTheme.colorScheme.error
     val max = data.maxOf { maxOf(it.first, it.second ?: BigDecimal.ZERO) }
     val step = if (max.signum() == 0) BigDecimal.TEN.pow(MoneyAmount.scale(code))
         else max.divide(4.toBigDecimal(), 0, RoundingMode.CEILING)
     val ceiling = step * 4.toBigDecimal()
     var selected by remember(data) { mutableStateOf<Bar?>(null) }
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val height = 158.dp * scale
+    val height = 128.dp * scale
     val axis = MaterialTheme.colorScheme.outline
-    if (single == null) Row {
-        Text("■ 收入    ", color = first)
-        Text("■ 支出", color = second)
+    if (single == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("收支趋势", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("● ", color = first, fontSize = 12.sp)
+        Text("收入    ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text("● ", color = second, fontSize = 12.sp)
+        Text("支出", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     }
     Row(Modifier.fillMaxWidth().testTag("bars").padding(top = 12.dp)) {
         Column(Modifier.height(height + 20.dp * scale), verticalArrangement = Arrangement.SpaceBetween,
@@ -171,10 +211,11 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
                             val h = size.height
                             for (i in 0..4) drawLine(axis.copy(alpha = if (i == 4) 1f else .24f),
                                 Offset(0f,h*i/4), Offset(w,h*i/4))
-                            if (bar == data.first()) drawLine(axis, Offset.Zero, Offset(0f,h))
                             fun column(amount: BigDecimal, x: Float, color: Color) {
                                 val high = h * amount.fraction(ceiling) * growth.value
-                                drawRect(color, Offset(w*x,h-high), Size(w * (if (single == null) .34f else .56f),high))
+                                if (high > 0f) drawRoundRect(color, Offset(w*x,h-high),
+                                    Size(w * (if (single == null) .36f else .56f), high),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
                             }
                             column(bar.first, if (single == null) .12f else .22f, first)
                             bar.second?.let { column(it,.54f,second) }
