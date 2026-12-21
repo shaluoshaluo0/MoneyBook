@@ -162,6 +162,56 @@ class ExchangeTest {
         }
     }
 
+    @Test fun archiveAndCsvFaults() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
+        val file = File.createTempFile("fault",".zip",context.cacheDir)
+        try {
+            val repo = LedgerRepository(db)
+            val ledger = repo.initialize()
+            repo.saveAccount(null,"合成卡","CNY",1200)
+            val day = java.time.LocalDate.of(2026,12,1)
+            val note = "=中文,含\"引号\"\n第二行"
+            repo.saveTransaction(ledger,TransactionDraft(null,"expense",123,1,1,day,note,3723))
+            db.recurringDao().insert(RecurringBill(0,1,1,123,note,day.toEpochDay(),3723,"MONTHLY"))
+            val ex = Exchange(db)
+            ex.configure { it.copy(retention=7,frequency="每周") }
+            val saved = ex.snapshot()
+            assertTrue(runCatching { Backup.read(file) }.isFailure)
+            Backup.write(file,Archive(1,"0.1.0-test.29",saved))
+            val restored = Backup.read(file).data
+            assertEquals(saved,restored)
+            val map = BillCsv.standard.withIndex().associate { it.value to it.index }
+            for ((index,pattern) in CsvExport.formats.take(3).withIndex()) {
+                val out = java.io.StringWriter()
+                CsvExport.write(out,repo.observeTransactions(ledger).first(),saved.categories,pattern)
+                val rows = BillCsv.read(BillCsv.decode(out.toString().toByteArray(),"UTF-8").reader()).toList()
+                val plan = ex.preview(ledger,"回导.csv",rows,map,null,false,true,true)
+                assertEquals(saved.bills.single().copy(id=0,secondOfDay=listOf(3723,3720,0)[index]),plan.bills.single())
+                if (index == 0) {
+                    ex.commit(plan)
+                    assertEquals(plan.bills.single(),ex.snapshot().bills.last().copy(id=0))
+                    ex.replace(ex.snapshot(),restored)
+                }
+            }
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("CREATE TRIGGER fail_insert BEFORE INSERT ON transactions BEGIN SELECT RAISE(ABORT,'模拟中断'); END")
+            assertTrue(runCatching { ex.replace(saved,restored) }.isFailure)
+            assertEquals(saved,ex.snapshot())
+            sql.execSQL("DROP TRIGGER fail_insert")
+            val input = "日期时间,一级分类,金额,备注\n"+"20261201,测试,-1.00,模拟\n".repeat(1001)
+            val plan = ex.preview(ledger,"批量.csv",BillCsv.read(input.reader()).toList(),
+                BillCsv.simple.withIndex().associate { it.value to it.index },null,false,true,false)
+            sql.execSQL("CREATE TRIGGER fail_batch BEFORE INSERT ON transactions WHEN (SELECT COUNT(*) FROM transactions)>500 BEGIN SELECT RAISE(ABORT,'模拟空间不足'); END")
+            assertTrue(runCatching { ex.commit(plan) }.isFailure)
+            assertEquals(saved,ex.snapshot())
+            sql.execSQL("DROP TRIGGER fail_batch")
+            ex.replace(saved,null)
+            ex.replace(ex.snapshot(),restored)
+            assertEquals(saved,ex.snapshot())
+        } finally { db.close(); file.delete() }
+    }
+
     @Test fun syntheticRoundTrips() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         for (size in listOf(1000,10000,50000,100000)) {

@@ -28,7 +28,16 @@ class UpgradePersistenceTest {
                 context.deleteDatabase(name)
             }
         } else {
+            val prefs = context.getSharedPreferences("appearance_and_notifications", Context.MODE_PRIVATE)
             when (phase) {
+                "setTheme" -> check(prefs.edit().putString("appearance","深色").commit())
+                "checkTheme" -> {
+                    assertEquals("深色", prefs.getString("appearance",null))
+                    androidx.test.core.app.ActivityScenario.launch(com.personal.moneybook.MainActivity::class.java).use {
+                        it.recreate()
+                        assertEquals("深色", prefs.getString("appearance",null))
+                    }
+                }
                 "fresh" -> {
                     assertFalse(context.getDatabasePath("moneybook.db").exists())
                     val fresh = open(context, "moneybook.db")
@@ -43,6 +52,10 @@ class UpgradePersistenceTest {
                     } finally { fresh.close() }
                     androidx.test.core.app.ActivityScenario.launch(com.personal.moneybook.MainActivity::class.java).use {
                         it.onActivity { activity -> assertFalse(activity.isFinishing) }
+                        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                        assertEquals("跟随系统",prefs.getString("appearance",null))
+                        it.recreate()
+                        assertEquals("跟随系统",prefs.getString("appearance",null))
                     }
                 }
                 "exportFixture", "restoreFixture" -> verifyArchive(context,phase)

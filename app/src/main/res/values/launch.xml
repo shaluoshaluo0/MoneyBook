@@ -1,0 +1,6 @@
+<resources>
+    <style name="BookLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F4FD</item>
+        <item name="android:statusBarColor">#F5F4FD</item>
+    </style>
+</resources>

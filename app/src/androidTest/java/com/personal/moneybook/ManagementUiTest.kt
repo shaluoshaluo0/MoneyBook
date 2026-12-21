@@ -51,6 +51,17 @@ class ManagementUiTest {
         db.close()
     }
 
+    @Test fun appearanceDefaultsAndChanges() {
+        assertEquals("跟随系统",initialAppearance(10,10))
+        assertEquals("白银龙娘",initialAppearance(10,20))
+        for (night in listOf(false,true,false)) {
+            assertEquals(night,usesDarkPalette("跟随系统",night))
+            assertTrue(usesDarkPalette("深色",night))
+            assertFalse(usesDarkPalette("白银龙娘",night))
+            assertFalse(usesDarkPalette("浅色",night))
+        }
+    }
+
     @Test fun firstAccount() {
         val device = InstrumentationRegistry.getInstrumentation().uiAutomation
         val out = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")

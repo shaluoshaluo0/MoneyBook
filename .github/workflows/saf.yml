@@ -36,6 +36,7 @@ jobs:
           cache-disabled: true
       - name: 在启动模拟器前编译应用及测试
         run: bash ./gradlew assembleDebug
+      - run: python3 -m pip install Pillow
       - name: 使用系统选择器验证自动备份换目录
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:

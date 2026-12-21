@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="随心记账" android:allowBackup="false" android:supportsRtl="true">
+    <application android:theme="@style/BookLaunch" android:label="随心记账" android:allowBackup="false" android:supportsRtl="true">
         <service android:name=".BackupService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <service android:name=".RecurringService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">

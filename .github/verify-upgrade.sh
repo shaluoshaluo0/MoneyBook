@@ -76,8 +76,10 @@ adb install -r -t inputs/test27.apk
 check_phase after 27
 adb install -r -t inputs/test28.apk
 check_phase after 28
+check_phase setTheme 28
 adb install -r -t inputs/current.apk
 check_phase after "$code"
+check_phase checkTheme "$code"
 
 check_phase exportFixture "$code"
 adb exec-out run-as "$package" cat files/stage5.zip > "$RUNNER_TEMP/stage5.zip"

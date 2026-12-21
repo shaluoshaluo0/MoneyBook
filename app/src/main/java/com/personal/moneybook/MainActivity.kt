@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
 import android.os.Bundle
-import android.view.View
 import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.YearMonth
 import androidx.activity.ComponentActivity
@@ -61,12 +60,15 @@ private enum class AppTab(val title: String, val icon: ImageVector) {
 internal fun initialAppearance(installed: Long, updated: Long) =
     if (installed == updated) "跟随系统" else "白银龙娘"
 
+internal fun usesDarkPalette(mode: String, systemDark: Boolean) =
+    mode == "深色" || (mode == "跟随系统" && systemDark)
+
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data, Recurring }
 
 class MainActivity : ComponentActivity() {
     // 仅设置本应用的资源语言，保持设备时区及系统语言设置不变。
     override fun attachBaseContext(newBase: Context) {
-        val config = Configuration(newBase.resources.configuration)
+        val config = Configuration()
         config.setLocale(Locale.SIMPLIFIED_CHINESE)
         super.attachBaseContext(newBase.createConfigurationContext(config))
     }
@@ -76,8 +78,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.WHITE
-        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         setContent {
             val vm: MoneyBookViewModel = viewModel(factory = MoneyBookViewModelFactory(application))
             MoneyBookApp(vm) { currentDate() }
@@ -129,7 +129,7 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     var prompt by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
-    val dark = appearance == "深色" || (appearance == "跟随系统" && androidx.compose.foundation.isSystemInDarkTheme())
+    val dark = usesDarkPalette(appearance, androidx.compose.foundation.isSystemInDarkTheme())
     val plainMine = screen == AppScreen.Mine && appearance != "白银龙娘"
     val palette = bookColors(dark && appearance != "白银龙娘")
     val mineBackground = if (dark) Color(0xFF13171B) else Color(0xFFF1EFFB)
