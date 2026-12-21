@@ -51,6 +51,45 @@ class ManagementUiTest {
         db.close()
     }
 
+    @Test fun firstAccount() {
+        val device = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val out = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        fun capture(name: String) {
+            rule.waitForIdle()
+            if (out == null) return
+            android.os.SystemClock.sleep(550)
+            val bitmap = checkNotNull(device.takeScreenshot())
+            try {
+                File(out, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { bitmap.recycle() }
+        }
+        val repo = LedgerRepository(db)
+        runBlocking {
+            repo.deleteTransaction(1)
+            repo.saveAccount(1,"微信","CNY",0)
+            repo.deleteAccount(1)
+            repo.deleteAccount(2)
+        }
+        waitFor { !it.loading && it.accounts.isEmpty() }
+        tag("add_entry").performClick()
+        rule.onNodeWithText("尚未创建账户").assertIsDisplayed()
+        capture("29_prompt")
+        rule.onNodeWithText("取消").performClick()
+        tag("add_entry").performClick()
+        rule.onNodeWithText("创建").performClick()
+        rule.onNodeWithText("名称可以是银行卡、微信、支付宝。").assertIsDisplayed()
+        capture("29_create")
+        rule.onNodeWithText("取消").performClick()
+        tag("add_entry").performClick()
+        rule.onNodeWithText("创建").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("测试钱包")
+        rule.onNodeWithText("保存").performClick()
+        waitFor { it.accounts.singleOrNull()?.name == "测试钱包" }
+        rule.waitUntil(10000) { rule.onAllNodesWithText("添加账户").fetchSemanticsNodes().isEmpty() }
+        tag("add_entry").assertDoesNotExist()
+        capture("29_entry")
+    }
+
     @Test fun rangesAndSearchShareRowsAndTotals() {
         val today = LocalDate.now()
         val ledger = checkNotNull(vm.state.value.ledgerId)

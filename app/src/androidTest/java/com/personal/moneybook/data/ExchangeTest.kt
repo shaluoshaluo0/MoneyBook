@@ -164,7 +164,7 @@ class ExchangeTest {
 
     @Test fun syntheticRoundTrips() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        for (size in listOf(10000,50000)) {
+        for (size in listOf(1000,10000,50000,100000)) {
             val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
             val file = File.createTempFile("scale",".zip",context.cacheDir)
             val csv = File.createTempFile("scale",".csv",context.cacheDir)
@@ -175,6 +175,9 @@ class ExchangeTest {
                 fun measure(label: String, bytes: Long) {
                     val runtime = Runtime.getRuntime()
                     val ms = (System.nanoTime()-start)/1000000
+                    androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let {
+                        File(it,"scale.csv").appendText("$size,$label,$ms,${runtime.totalMemory()-runtime.freeMemory()}\n")
+                    }
                     android.util.Log.i("MoneyBookDateTest","合成 $size 笔 $label "+ms+"毫秒 文件字节 $bytes 堆使用 "+(runtime.totalMemory()-runtime.freeMemory()))
                     start = System.nanoTime()
                 }
@@ -187,7 +190,30 @@ class ExchangeTest {
                     measure("导入",text.toByteArray().size.toLong())
                 }
                 load()
+                val repo = LedgerRepository(db)
+                val day = java.time.LocalDate.of(2026,12,1)
+                val account = repo.observeBalances(id).first().single().id
+                val draft = TransactionDraft(null,"expense",100,account,1,day)
+                start = System.nanoTime()
+                val key = repo.saveTransaction(id,draft)
+                measure("新增",0)
+                repo.saveTransaction(id,draft.copy(id=key,amountMinor=200))
+                measure("修改",0)
+                repo.deleteTransaction(key)
+                measure("单删",0)
+                db.recurringDao().net(account)
+                measure("净额校验查询",0)
+                repo.observeBalances(id).first()
+                measure("余额",0)
+                suspend fun pages() {
+                    val rows = repo.observeTransactions(id).first()
+                    measure("明细读取",0)
+                    Statistics(ScopeFilter.month(day),repo.observeCategories().first(),rows)
+                    measure("统计计算",0)
+                }
+                pages()
                 val saved = ex.snapshot()
+                start = System.nanoTime()
                 csv.bufferedWriter().use {
                     CsvExport.write(it,db.transactionDao().observeRowsByLedger(id).first(),saved.categories,CsvExport.formats.first())
                 }
@@ -196,7 +222,13 @@ class ExchangeTest {
                 start = System.nanoTime()
                 Backup.write(file,Archive(1,"0.1.0-test.12",saved))
                 measure("备份",file.length())
-                ex.remove(saved.removal(null))
+                val keys = saved.bills.take(1000).map { it.id }.toSet()
+                assertTrue(runCatching { repo.deleteSelected(id,keys + Long.MAX_VALUE) }.isFailure)
+                assertEquals(saved,ex.snapshot())
+                start = System.nanoTime()
+                repo.deleteSelected(id,keys)
+                measure("批删千笔",0)
+                ex.remove(ex.snapshot().removal(null))
                 measure("删除",0)
                 assertTrue(ex.snapshot().bills.isEmpty())
                 ex.replace(ex.snapshot(),Backup.read(file).data)

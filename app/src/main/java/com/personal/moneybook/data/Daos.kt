@@ -101,6 +101,12 @@ interface TransactionDao {
     @androidx.room.Update
     suspend fun update(transaction: TransactionEntity)
 
+    @Query("SELECT DISTINCT accountId FROM transactions WHERE ledgerId=:ledger AND id IN (:ids)")
+    suspend fun affectedAccounts(ledger: Long, ids: List<Long>): List<Long>
+
+    @Query("DELETE FROM transactions WHERE ledgerId=:ledger AND id IN (:ids)")
+    suspend fun deleteBatch(ledger: Long, ids: List<Long>): Int
+
     @androidx.room.Query("DELETE FROM `transactions` WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 

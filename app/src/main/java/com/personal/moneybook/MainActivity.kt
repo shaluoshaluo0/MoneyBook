@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import kotlinx.coroutines.flow.first
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -56,6 +57,9 @@ import kotlinx.coroutines.launch
 private enum class AppTab(val title: String, val icon: ImageVector) {
     Entries("明细", Icons.Outlined.MenuBook), Statistics("统计", Icons.Outlined.PieChart), Mine("我的", Icons.Outlined.Person)
 }
+
+internal fun initialAppearance(installed: Long, updated: Long) =
+    if (installed == updated) "跟随系统" else "白银龙娘"
 
 private enum class AppScreen { Entries, Statistics, Mine, Transaction, Accounts, Categories, Data, Recurring }
 
@@ -113,7 +117,18 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         if (screen == AppScreen.Entries) { editId = null; selectedTab = AppTab.Entries }
     }
     val preferences = androidx.compose.ui.platform.LocalContext.current.billSettings()
-    var appearance by remember { mutableStateOf(preferences.getString("appearance","白银龙娘") ?: "白银龙娘") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var appearance by remember {
+        mutableStateOf(preferences.getString("appearance", null) ?: run {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val initial = initialAppearance(info.firstInstallTime, info.lastUpdateTime)
+            preferences.edit().putString("appearance", initial).apply()
+            initial
+        })
+    }
+    var prompt by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
     val dark = appearance == "深色" || (appearance == "跟随系统" && androidx.compose.foundation.isSystemInDarkTheme())
     val plainMine = screen == AppScreen.Mine && appearance != "白银龙娘"
     val palette = bookColors(dark && appearance != "白银龙娘")
@@ -140,6 +155,31 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         primaryContainer = if (dark) Color(0xFF94E7BF) else Color(0xFFE5DAFF),
         onPrimaryContainer = if (dark) Color(0xFF092C22) else palette.onPrimaryContainer
     ) else palette) {
+        if (prompt) AlertDialog(
+            onDismissRequest = { prompt = false },
+            title = { Text("尚未创建账户") },
+            text = { Text("请先在「我的 → 账户管理」中添加账户。\n是否现在创建账户？") },
+            dismissButton = { TextButton({ prompt = false }) { Text("取消") } },
+            confirmButton = { TextButton({ prompt = false; creating = true }) { Text("创建") } }
+        )
+        if (creating) AccountDialog(null, onDismiss = { if (!submitting) creating = false }) { name, currency, opening ->
+            if (!submitting) {
+                submitting = true
+                scope.launch {
+                    try {
+                        viewModel.saveAccount(null, name, currency, opening)
+                        // 等待 Room 推送首个账户，避免表单记住空的默认选择。
+                        viewModel.state.first { !it.loading && it.accounts.isNotEmpty() }
+                        creating = false
+                        screen = AppScreen.Transaction
+                    } catch (e: Exception) {
+                        showMessage(e.message ?: "保存失败")
+                    } finally {
+                        submitting = false
+                    }
+                }
+            }
+        }
         if (screen == AppScreen.Recurring) {
             RecurringPage(state,viewModel) { screen = AppScreen.Mine }
             return@MaterialTheme
@@ -203,7 +243,10 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                 AppScreen.Entries -> pages.SaveableStateProvider("entries") { EntriesPage(
                     state = state,
                     month = month, selectMonth = { snackbar.currentSnackbarData?.dismiss(); month = it },
-                    onAdd = { editId = null; screen = AppScreen.Transaction },
+                    onAdd = {
+                        editId = null
+                        if (state.accounts.isEmpty()) prompt = true else screen = AppScreen.Transaction
+                    },
                     modifier = Modifier.padding(padding),
                     onEdit = { editId = it.id; screen = AppScreen.Transaction },
                     onDelete = viewModel::deleteSelected, selectionChanged = { selecting = it }, messages = snackbar
@@ -335,7 +378,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
         text = { Text("随心记账 · 本地账本") }, confirmButton = { TextButton({ about = false }) { Text("关闭") } })
     if (choosing) AlertDialog(onDismissRequest = { choosing = false }, title = { Text("外观模式") },
         text = { Column {
-            listOf("白银龙娘","跟随系统","浅色","深色").forEach { label ->
+            listOf("跟随系统","浅色","深色","白银龙娘").forEach { label ->
                 Row(Modifier.fillMaxWidth().clickable { change(label); choosing = false },
                     verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(appearance == label, null, Modifier.padding(12.dp))
@@ -435,6 +478,7 @@ private fun AccountDialog(account: AccountBalance?, onDismiss: () -> Unit, onSav
         text = {
             Column {
                 OutlinedTextField(name, { name = it }, label = { Text("账户名称") }, singleLine = true)
+                if (account == null) Text("名称可以是银行卡、微信、支付宝。", color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(currency, { currency = it.uppercase() }, label = { Text("币种代码（如 CNY）") }, singleLine = true)
                 OutlinedTextField(opening, { opening = it }, label = { Text("期初余额") }, singleLine = true)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -164,11 +164,10 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
     suspend fun deleteSelected(ledger: Long, ids: Set<Long>) = database.withTransaction {
         require(ids.isNotEmpty())
         val affected = mutableSetOf<Long>()
-        for (id in ids) {
-            val row = transactions.getById(id)
-            require(row != null && row.ledgerId == ledger) { "账单已变化，请重新选择" }
-            affected.add(row.accountId)
-            require(transactions.deleteById(id) == 1) { "删除失败" }
+        // 为旧版 SQLite 的绑定参数上限留出余量，任一批次不匹配即回滚整笔事务。
+        for (chunk in ids.chunked(800)) {
+            affected.addAll(transactions.affectedAccounts(ledger, chunk))
+            require(transactions.deleteBatch(ledger, chunk) == chunk.size) { "账单已变化，请重新选择" }
         }
         for (account in affected) checkBalance(account)
     }

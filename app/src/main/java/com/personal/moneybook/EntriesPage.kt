@@ -255,7 +255,7 @@ internal fun EntriesPage(
                             if (state.loading || result == null) CircularProgressIndicator()
                             else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
                                 Text(if (searching) "没有匹配的账单" else "还没有账单", style = MaterialTheme.typography.titleLarge)
-                                if (!searching) Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
+                                if (!searching) Text(if (state.accounts.isEmpty()) "请先在「我的 → 账户管理」中添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
                             }
                         }
                     }
