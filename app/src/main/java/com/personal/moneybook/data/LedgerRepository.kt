@@ -38,7 +38,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
     fun observeTransactions(ledgerId: Long): Flow<List<TransactionRow>> = transactions.observeRowsByLedger(ledgerId)
 
     // SQLite 的整数加法越界会提升为 REAL，必须在事务提交前检查整数净额和余额。
-    private suspend fun checkBalance(accountId: Long) {
+    internal suspend fun checkBalance(accountId: Long) {
         val account = accounts.getById(accountId) ?: error("账户不存在")
         try {
             Math.addExact(account.openingBalanceMinor, database.recurringDao().net(accountId))

@@ -37,6 +37,10 @@ suspend fun Exchange.remove(plan: Removal) = db.withTransaction {
     require(checked == plan) { "删除范围已变化，请重新确认" }
     val dao = db.exchangeDao()
     for (chunk in plan.bills.chunked(500)) check(dao.remove(chunk) == chunk.size)
+    val removed = plan.bills.toHashSet()
+    val affected = current.bills.asSequence().filter { it.id in removed }.map { it.accountId }.toSet()
+    val repo = LedgerRepository(db)
+    for (id in affected) repo.checkBalance(id)
     for (id in plan.children + plan.parents) {
         check(db.categoryDao().countTransactions(id) == 0 && db.categoryDao().countChildren(id) == 0)
         check(db.categoryDao().deleteById(id) == 1)

@@ -76,8 +76,8 @@ internal fun ImportForm(exchange: Exchange, ledger: Long, onBusy: (Boolean) -> U
                 val bytes = checkNotNull(resolver.openInputStream(uri)).use { it.bounded(12*1024*1024) }
                 val text = if (encoding == "自动") runCatching { BillCsv.decode(bytes,"UTF-8") }
                     .getOrElse { BillCsv.decode(bytes,"GB18030") } else BillCsv.decode(bytes,encoding)
-                val parsed = BillCsv.read(text.reader()).take(60002).toList()
-                require(parsed.size in 2..60001) { "请提供 1 至 60000 笔账单" }
+                val parsed = BillCsv.read(text.reader()).take(100002).toList()
+                require(parsed.size in 2..100001) { "请提供 1 至 100000 笔账单" }
                 file to parsed
             }
             name = file

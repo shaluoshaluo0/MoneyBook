@@ -62,7 +62,7 @@ class ScrollProfileTest {
         }
         fun gc() = Debug.getRuntimeStat("art.gc.gc-count")?.toIntOrNull() ?: 0
         try {
-            for (count in listOf(1000,10000,50000)) {
+            for (count in listOf(1000,10000,50000,100000)) {
                 val sample = DashboardState(ledgerId = 1, categories = categories, loading = false,
                     transactions = List(count) { i ->
                         TransactionRow(i+1L,"expense",i+100L,"CNY",1,i%30+1L,

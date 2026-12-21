@@ -162,6 +162,23 @@ class ExchangeTest {
         }
     }
 
+    @Test fun removalBalanceRollback() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
+        try {
+            val repo = LedgerRepository(db)
+            val ledger = repo.initialize()
+            repo.saveAccount(null,"钱包","CNY",Long.MAX_VALUE)
+            val ex = Exchange(db)
+            val rows = BillCsv.read("日期时间,一级分类,金额,备注\n20261201,支出分类,-1.00,合成".reader()).toList()
+            val batch = ex.commit(ex.preview(ledger,"合成.csv",rows,BillCsv.simple.withIndex().associate { it.value to it.index },null,null,true,false))
+            val cat = repo.observeCategories().first().first { it.kind=="income" }
+            repo.saveTransaction(ledger,TransactionDraft(null,"income",100,1,cat.id,java.time.LocalDate.now()))
+            val before = ex.snapshot()
+            assertTrue(runCatching { ex.remove(before.removal(batch)) }.isFailure)
+            assertEquals(before,ex.snapshot())
+        } finally { db.close() }
+    }
+
     @Test fun archiveAndCsvFaults() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context,MoneyBookDatabase::class.java).build()
