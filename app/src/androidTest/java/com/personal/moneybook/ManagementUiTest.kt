@@ -165,6 +165,12 @@ class ManagementUiTest {
         rule.onNodeWithText("我的").performClick()
         rule.onNodeWithText("自动备份设置").assertDoesNotExist()
         capture("03_我的页面")
+        for (mode in listOf("浅色", "深色", "白银龙娘")) {
+            rule.onNodeWithText("外观模式").performScrollTo().performClick()
+            rule.onNodeWithText(mode).performClick()
+            rule.onNodeWithText(mode).assertExists()
+            capture("我的_$mode")
+        }
         rule.onNodeWithText("数据管理").performClick()
         rule.onNodeWithText("目录选择对照测试").assertDoesNotExist()
         capture("13_数据管理")
@@ -183,7 +189,9 @@ class ManagementUiTest {
         rule.onNodeWithText("取消").performClick()
         tag("month").performClick()
         tag("range_1").performClick()
+        tag("month_wheel").assertDoesNotExist()
         capture("16_选择年份")
+        tag("year_wheel").performScrollToIndex(2020)
         rule.onNodeWithText("取消").performClick()
         tag("month").performClick()
         tag("range_3").performClick()

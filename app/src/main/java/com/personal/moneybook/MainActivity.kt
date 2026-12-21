@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -114,11 +115,14 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     val preferences = androidx.compose.ui.platform.LocalContext.current.billSettings()
     var appearance by remember { mutableStateOf(preferences.getString("appearance","白银龙娘") ?: "白银龙娘") }
     val dark = appearance == "深色" || (appearance == "跟随系统" && androidx.compose.foundation.isSystemInDarkTheme())
+    val plainMine = screen == AppScreen.Mine && appearance != "白银龙娘"
+    val palette = bookColors(dark && appearance != "白银龙娘")
+    val mineBackground = if (dark) Color(0xFF13171B) else Color(0xFFF1EFFB)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window
         window?.let {
-            it.statusBarColor = if (dark && appearance != "白银龙娘") android.graphics.Color.BLACK else android.graphics.Color.rgb(247, 245, 253)
+            it.statusBarColor = if (plainMine) mineBackground.toArgb() else if (dark && appearance != "白银龙娘") android.graphics.Color.BLACK else android.graphics.Color.rgb(247, 245, 253)
             androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !(dark && appearance != "白银龙娘")
         }
     }
@@ -129,7 +133,13 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         onPauseOrDispose { task.cancel() }
     }
     CompositionLocalProvider(LocalDragonTheme provides (appearance == "白银龙娘")) {
-    MaterialTheme(colorScheme = bookColors(dark && appearance != "白银龙娘")) {
+    MaterialTheme(colorScheme = if (plainMine) palette.copy(
+        background = mineBackground,
+        surface = if (dark) Color(0xFF292E34) else Color.White,
+        primary = if (dark) Color(0xFF94E7BF) else palette.primary,
+        primaryContainer = if (dark) Color(0xFF94E7BF) else Color(0xFFE5DAFF),
+        onPrimaryContainer = if (dark) Color(0xFF092C22) else palette.onPrimaryContainer
+    ) else palette) {
         if (screen == AppScreen.Recurring) {
             RecurringPage(state,viewModel) { screen = AppScreen.Mine }
             return@MaterialTheme
@@ -143,12 +153,12 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
         val navigation: @Composable () -> Unit = {
             if (screen != AppScreen.Transaction && !selecting) {
                 Surface(Modifier.navigationBarsPadding().padding(horizontal = 15.dp, vertical = 5.dp)
-                    .testTag("navigation"), shape = RoundedCornerShape(24.dp)) {
+                    .testTag("navigation"), shape = RoundedCornerShape(24.dp), shadowElevation = if (plainMine) 4.dp else 0.dp) {
                     Row(Modifier.fillMaxWidth()) {
                         AppTab.entries.forEach { tab ->
                             val active = (if (screen == AppScreen.Statistics) AppTab.Statistics else selectedTab) == tab
                             val colors = MaterialTheme.colorScheme
-                            val ink = if (active) colors.primary else colors.onSurfaceVariant
+                            val ink = if (plainMine && active) colors.onPrimaryContainer else if (active) colors.primary else colors.onSurfaceVariant
                             Column(Modifier.weight(1f).selectable(active, role = Role.Tab) {
                                 editId = null
                                 if (tab != AppTab.Statistics) selectedTab = tab
@@ -157,9 +167,11 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
                                     AppTab.Statistics -> AppScreen.Statistics
                                     AppTab.Mine -> AppScreen.Mine
                                 }
-                            }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            }.padding(vertical = if (plainMine) 4.dp else 6.dp)
+                                .then(if (plainMine && active) Modifier.background(colors.primaryContainer, RoundedCornerShape(16.dp)) else Modifier)
+                                .padding(vertical = if (plainMine) 5.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(50.dp, 30.dp).background(
-                                    if (active) colors.primaryContainer else Color.Transparent, RoundedCornerShape(16.dp)),
+                                    if (active && !plainMine) colors.primaryContainer else Color.Transparent, RoundedCornerShape(16.dp)),
                                     contentAlignment = Alignment.Center) {
                                     Icon(tab.icon, tab.title, Modifier.size(22.dp), tint = ink)
                                 }
@@ -333,16 +345,18 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
         } }, confirmButton = { TextButton({ choosing = false }) { Text("关闭") } })
     val colors = MaterialTheme.colorScheme
     val silver = LocalDragonTheme.current
-    val blue = if (silver) Color(0xFF4773C9) else colors.primary
-    val rose = if (silver) Color(0xFFC24682) else colors.primary
+    val blue = if (silver) Color(0xFF4773C9) else Color(0xFFC5E6FF)
+    val rose = if (silver) Color(0xFFC24682) else Color(0xFFFFCDE2)
     Box(modifier.fillMaxSize().silverWash()) {
-        Castle(Modifier.fillMaxWidth().height(120.dp).align(Alignment.BottomCenter))
+        if (silver) Castle(Modifier.fillMaxWidth().height(120.dp).align(Alignment.BottomCenter))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            verticalArrangement = if (silver) Arrangement.Top else Arrangement.spacedBy(
+                0.dp, androidx.compose.ui.BiasAlignment.Vertical(.32f)),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            if (silver) MineBanner()
-            Column(Modifier.padding(horizontal = 15.dp).offset(y = if (silver) (-20).dp else 14.dp)) {
-                Pearl(scales = true) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (silver) MineBanner() else Spacer(Modifier.height(16.dp))
+            Column(Modifier.padding(horizontal = 15.dp).offset(y = if (silver) (-20).dp else 0.dp)) {
+                Pearl(scales = silver) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = if (silver) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         val quick = listOf(Triple("账户管理", Icons.Outlined.AccountBalanceWallet, onAccounts),
                             Triple("分类管理", Icons.Outlined.Category, onCategories),
                             Triple("数据管理", Icons.Outlined.Storage, onData))
@@ -350,7 +364,9 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                             if (index > 0) VerticalDivider(Modifier.height(48.dp), color = colors.outlineVariant.copy(alpha = .55f))
                             Column(Modifier.weight(1f).clickable(onClick = action).padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                MenuIcon(icon, listOf(colors.primary, blue, rose)[index], large = true)
+                                val tiles = if (silver) listOf(colors.primary, blue, rose)
+                                    else listOf(Color(0xFFC6FAD9), Color(0xFFFFE6CB), blue)
+                                MenuIcon(icon, tiles[index], large = true)
                                 Text(label, Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             }
                         }
@@ -367,7 +383,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
                     Column {
                         SettingRow("外观模式", Icons.Outlined.Palette, rose, appearance) { choosing = true }
                         HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = colors.outlineVariant.copy(alpha = .55f))
-                        SettingRow("关于应用", Icons.Outlined.Info, colors.primary, "") { about = true }
+                        SettingRow("关于应用", Icons.Outlined.Info, if (silver) colors.primary else Color(0xFFE0D3FF), "") { about = true }
                     }
                 }
                 if (silver) Image(painterResource(R.drawable.silver_signet), null,
@@ -380,22 +396,24 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
 
 @Composable
 private fun GroupLabel(label: String) {
-    Text("✦  $label", Modifier.padding(start = 8.dp, top = 18.dp, bottom = 7.dp),
+    Text("✦  $label", Modifier.padding(start = 8.dp, top = if (LocalDragonTheme.current) 18.dp else 26.dp, bottom = 7.dp),
         fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
 }
 
 @Composable
 private fun MenuIcon(icon: ImageVector, tint: Color, large: Boolean = false) {
-    Box(Modifier.size(if (large) 48.dp else 36.dp)
-        .background(tint.copy(alpha = if (large) .17f else .11f), RoundedCornerShape(if (large) 16.dp else 12.dp)),
+    val silver = LocalDragonTheme.current
+    val size = if (silver) (if (large) 48.dp else 36.dp) else (if (large) 66.dp else 48.dp)
+    Box(Modifier.size(size)
+        .background(if (!silver) tint else tint.copy(alpha = if (large) .17f else .11f), RoundedCornerShape(if (large) 16.dp else 12.dp)),
         contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(if (large) 25.dp else 20.dp), tint = tint)
+        Icon(icon, null, Modifier.size(if (silver) (if (large) 25.dp else 20.dp) else size * .55f), tint = if (silver) tint else Color(0xFF191821))
     }
 }
 
 @Composable
 private fun SettingRow(label: String, icon: ImageVector, tint: Color, detail: String, action: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 65.dp).clickable(onClick = action).padding(horizontal = 16.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = if (LocalDragonTheme.current) 65.dp else 80.dp).clickable(onClick = action).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         MenuIcon(icon, tint)
         Text(label, Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

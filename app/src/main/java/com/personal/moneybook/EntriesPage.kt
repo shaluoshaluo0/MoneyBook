@@ -324,41 +324,13 @@ internal fun EntriesPage(
             dismissButton = { TextButton({ pickerMode = -1 }) { Text("取消") } })
     } else if (pickerMode >= 0) {
         val annual = pickerMode == 1
-        var year by rememberSaveable { mutableIntStateOf(if (annual) (focus.year - 4).coerceIn(1, 9988) else focus.year) }
-        val step = if (annual) 12 else 1
-        val limit = if (annual) 9988 else 9999
-        fun accept(value: YearMonth) {
+        PeriodPicker(focus.atDay(1), !annual, { pickerMode = -1 }, showCurrent = true) { date ->
             if (annual) {
                 setMonth(null)
-                yearOnly = value.year
-            } else setMonth(value)
+                yearOnly = date.year
+            } else setMonth(YearMonth.from(date))
             pickerMode = -1
         }
-        AlertDialog(onDismissRequest = { pickerMode = -1 }, title = {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                IconButton({ year = (year - step).coerceAtLeast(1) }, enabled = year > 1) {
-                    Icon(Icons.Default.ChevronLeft, if (annual) "上一组年份" else "上一年")
-                }
-                Text(if (annual) "$year–${year + 11}" else "${year}年", fontSize = 20.sp)
-                IconButton({ year = (year + step).coerceAtMost(limit) }, enabled = year < limit) {
-                    Icon(Icons.Default.ChevronRight, if (annual) "下一组年份" else "下一年")
-                }
-            }
-        }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                (1..12).chunked(3).forEach { line ->
-                    Row {
-                        line.forEach { number ->
-                            val value = if (annual) YearMonth.of(year + number - 1, 1) else YearMonth.of(year, number)
-                            FilterChip(if (annual) yearOnly == value.year else value == month, { accept(value) },
-                                { Text(if (annual) value.year.toString() else "${number}月") },
-                                Modifier.weight(1f).padding(2.dp))
-                        }
-                    }
-                }
-            }
-        }, confirmButton = { Button({ accept(YearMonth.now()) }) { Text(if (annual) "本年" else "本月") } },
-            dismissButton = { TextButton({ pickerMode = -1 }) { Text("取消") } })
     }
 }
 

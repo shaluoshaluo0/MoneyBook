@@ -80,13 +80,18 @@ private fun RowScope.DateWheel(state: LazyListState, year: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PeriodPicker(day: LocalDate, monthly: Boolean, close: () -> Unit, accept: (LocalDate) -> Unit) {
+internal fun PeriodPicker(day: LocalDate, monthly: Boolean, close: () -> Unit, showCurrent: Boolean = false, accept: (LocalDate) -> Unit) {
     val years = rememberLazyListState(day.year - 1)
     val months = rememberLazyListState(6000 + day.monthValue - 1)
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Text(if (monthly) "选择年月" else "选择年份", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(if (monthly) "选择年月" else "选择年份", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (showCurrent) TextButton({ accept(LocalDate.now()) }) {
+                        Text(if (monthly) "本月" else "本年")
+                    }
+                }
                 Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DateWheel(years, true)
                     if (monthly) DateWheel(months, false)
