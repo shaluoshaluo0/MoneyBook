@@ -130,3 +130,10 @@ jobs:
           name: moneybook-screens
           path: app/build/outputs/connected_android_test_additional_output/**/*.png
           if-no-files-found: warn
+
+      - name: 保存隔离滑动采样
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: scroll-profile
+          path: app/build/outputs/connected_android_test_additional_output/**/scroll.csv
+          if-no-files-found: error
