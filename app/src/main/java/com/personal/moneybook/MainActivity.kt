@@ -465,11 +465,12 @@ private fun CategoriesPage(state: DashboardState, modifier: Modifier, viewModel:
     var kindFilter by remember { mutableStateOf(CategoryKind.EXPENSE) }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(kindFilter == CategoryKind.EXPENSE, { kindFilter = CategoryKind.EXPENSE }, label = { Text("支出") })
-            Spacer(Modifier.width(8.dp))
-            FilterChip(kindFilter == CategoryKind.INCOME, { kindFilter = CategoryKind.INCOME }, label = { Text("收入") })
+            CategoryType(kindFilter) { kindFilter = it }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { editing = null; showDialog = true }) { Text("添加分类") }
+            Button(onClick = { editing = null; showDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = categoryPrimary(), contentColor = Color.White)) {
+                Text("添加分类")
+            }
         }
         if (state.categories.none { it.kind == kindFilter }) EmptyState("暂无分类", "新增一级分类后即可记账。", { showDialog = true }, Modifier.weight(1f))
         else {

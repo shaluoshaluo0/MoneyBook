@@ -267,6 +267,23 @@ class StageTwoUiTest {
         save(101)
     }
 
+    @Test fun noAvailableRootCannotSaveChild() {
+        rule.setContent {
+            MaterialTheme {
+                CategoryDialog(null, listOf(categories.first().copy(isActive = false)), "expense", {}) { _,_,_,_,_ ->
+                    fail("禁止保存无父分类的二级分类")
+                }
+            }
+        }
+        tag("category_name").performTextInput("早餐")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        rule.onNodeWithText("添加二级分类").performClick()
+        rule.onNodeWithText("暂无可用的一级分类，请先添加同类型一级分类").assertIsDisplayed()
+        tag("icon_save").assertIsNotEnabled()
+        rule.onNodeWithText("添加一级分类").performClick()
+        tag("icon_save").assertIsEnabled()
+    }
+
     @Test fun iconsPreviewCancelResetSave() {
         var saved: Pair<String, Long>? = null
         var showing by mutableStateOf(true)
@@ -279,17 +296,20 @@ class StageTwoUiTest {
         }
         tag("preview").assertContentDescriptionEquals("预览，餐饮")
         shot("08")
-        tag("color_1").performClick()
-        tag("glyph_soup").performClick()
+        tag("color_1").performScrollTo().performClick()
+        tag("icon_list").performScrollToNode(hasTestTag("glyph_soup"))
+        tag("glyph_soup").performScrollTo().performClick()
         tag("preview").assertContentDescriptionEquals("预览，汤、火锅")
         shot("09")
         tag("icon_cancel").performClick()
         rule.runOnIdle { assertNull(saved); showing = true }
-        tag("glyph_soup").performClick()
+        tag("icon_list").performScrollToNode(hasTestTag("glyph_soup"))
+        tag("glyph_soup").performScrollTo().performClick()
         tag("reset_icon").performClick()
         tag("preview").assertContentDescriptionEquals("预览，餐饮")
-        tag("color_1").performClick()
-        tag("glyph_soup").performClick()
+        tag("color_1").performScrollTo().performClick()
+        tag("icon_list").performScrollToNode(hasTestTag("glyph_soup"))
+        tag("glyph_soup").performScrollTo().performClick()
         tag("icon_save").performClick()
         rule.runOnIdle { assertEquals("soup" to 0xFF2563EB, saved) }
     }

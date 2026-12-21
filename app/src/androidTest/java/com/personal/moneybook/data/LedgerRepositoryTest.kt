@@ -2,6 +2,7 @@ package com.personal.moneybook.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.LocalDate
@@ -201,6 +202,56 @@ class LedgerRepositoryTest {
         assertEquals(800L, repository.observeBalances(ledgerId).first().single().balanceMinor)
         repository.saveTransaction(ledgerId, draft)
         assertEquals(3, repository.observeTransactions(ledgerId).first().size)
+    }
+
+    @Test fun overflowRollsBackAcrossWritesAndDeletes() = runBlocking {
+        repository.saveAccount(null, "边界", "CNY", Long.MAX_VALUE)
+        repository.saveAccount(null, "普通", "CNY", 0)
+        val day = LocalDate.of(2024, 2, 29)
+        val income = TransactionDraft(kind = "income", amountMinor = 1, accountId = 1, categoryId = 8, date = day)
+        rejected { repository.saveTransaction(ledgerId, income) }
+        val expense = repository.saveTransaction(ledgerId, income.copy(kind = "expense", categoryId = 1))
+        val receipt = repository.saveTransaction(ledgerId, income)
+        rejected { repository.saveTransaction(ledgerId, income.copy(id = receipt, amountMinor = 2)) }
+        rejected { repository.saveTransaction(ledgerId, income.copy(id = expense, kind = "expense", categoryId = 1, accountId = 2)) }
+        rejected { repository.deleteTransaction(expense) }
+        rejected { repository.deleteSelected(ledgerId, setOf(expense)) }
+        assertEquals(2, repository.observeTransactions(ledgerId).first().size)
+        repository.deleteSelected(ledgerId, setOf(expense, receipt))
+        assertEquals(Long.MAX_VALUE, repository.observeBalances(ledgerId).first().first().balanceMinor)
+        repository.saveTransaction(ledgerId, income.copy(accountId = 2))
+        rejected { repository.saveAccount(2, "普通", "CNY", Long.MAX_VALUE) }
+        assertEquals(1L, repository.observeBalances(ledgerId).first().last().balanceMinor)
+    }
+
+    @Test fun inactiveHistoryAndLeapDayReconcile() = runBlocking {
+        repository.saveAccount(null, "现金", "CNY", 500)
+        repository.saveAccount(null, "外币", "USD", 0)
+        repository.saveCategory(null, "早餐", "expense", 1)
+        val day = LocalDate.of(2024,2,29)
+        val bill = TransactionDraft(kind = "expense", amountMinor = 101, accountId = 1, categoryId = 12, date = day)
+        val child = repository.saveTransaction(ledgerId, bill)
+        val direct = repository.saveTransaction(ledgerId, bill.copy(categoryId = 1, date = day.minusDays(1)))
+        repository.saveTransaction(ledgerId, bill.copy(accountId = 2))
+        repository.saveTransaction(ledgerId, bill.copy(date = LocalDate.of(2023,12,31)))
+        val dao = database.categoryDao()
+        database.withTransaction { dao.update(checkNotNull(dao.getById(1)).copy(isActive = false)) }
+        rejected { repository.saveCategory(null, "新分类", "expense", 1) }
+        repository.saveCategory(12, "早点", "expense", 1)
+        val categories = repository.observeCategories().first()
+        val rows = repository.observeTransactions(ledgerId).first()
+        assertEquals("早点", rows.single { it.id == child }.categoryName)
+        val month = Statistics(ScopeFilter.month(day), categories, rows)
+        val detail = totals(entriesFor(rows, java.time.YearMonth.from(day))).associateBy { it.currency }
+        assertEquals("202", detail.getValue("CNY").expense.toString())
+        assertEquals("101", detail.getValue("USD").expense.toString())
+        assertEquals(month.expense, month.ranks("expense").sumOf { it.amount })
+        assertEquals("202", month.expense.toPlainString())
+        assertEquals("101", month.ranks("expense",1).single { it.category.id == 1L }.amount.toPlainString())
+        assertEquals("303", Statistics(ScopeFilter(PeriodMode.CUSTOM, LocalDate.of(2023,12,31), day), categories, rows).expense.toPlainString())
+        repository.deleteSelected(ledgerId, setOf(child,direct))
+        assertEquals(399L, repository.observeBalances(ledgerId).first().first().balanceMinor)
+        assertEquals("0", Statistics(ScopeFilter.year(day),categories,repository.observeTransactions(ledgerId).first()).expense.toPlainString())
     }
 
     private suspend fun rejected(action: suspend () -> Unit) {

@@ -103,6 +103,34 @@ internal fun CategoryBadge(category: CategoryEntity?, size: androidx.compose.ui.
 }
 
 @Composable
+internal fun categoryPrimary(): Color {
+    val colors = MaterialTheme.colorScheme
+    // 深色主题的薄荷主色较亮，压暗到白字对比度至少 4.5:1。
+    for (step in 0..10) {
+        val fill = lerp(colors.primary, colors.primaryContainer, step / 10f)
+        if (1.05f / (fill.luminance() + .05f) >= 4.5f) return fill
+    }
+    return colors.primaryContainer
+}
+
+@Composable
+internal fun CategoryOption(label: String, active: Boolean, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(selected = active, onClick = click, label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainer, labelColor = colors.onSurface,
+            selectedContainerColor = categoryPrimary(), selectedLabelColor = Color.White))
+}
+
+@Composable
+internal fun CategoryType(kind: String, select: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CategoryOption("支出", kind == CategoryKind.EXPENSE) { select(CategoryKind.EXPENSE) }
+        CategoryOption("收入", kind == CategoryKind.INCOME) { select(CategoryKind.INCOME) }
+    }
+}
+
+@Composable
 internal fun CategoryDialog(
     category: CategoryEntity?, categories: List<CategoryEntity>, initialKind: String,
     onDismiss: () -> Unit, linkedRows: Int = 0, onSave: suspend (String, String, Long?, String, Long) -> Unit
@@ -110,6 +138,15 @@ internal fun CategoryDialog(
     var name by rememberSaveable { mutableStateOf(category?.name.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(category?.kind ?: initialKind) }
     var parentId by rememberSaveable { mutableStateOf(category?.parentId) }
+    var child by rememberSaveable { mutableStateOf(category?.parentId != null) }
+    val parents = remember(categories, kind, category) {
+        categories.filter { it.kind == kind && it.parentId == null && it.id != category?.id &&
+            (it.isActive || it.id == category?.parentId) }.map { it.id to it.name }
+    }
+    val duplicate = name.isNotBlank() && categories.any {
+        it.id != category?.id && it.kind == kind && it.parentId == parentId && it.name == name.trim()
+    } && (!child || parentId != null)
+    val valid = name.isNotBlank() && !duplicate && (!child || parents.any { it.first == parentId })
     var key by rememberSaveable { mutableStateOf(category?.icon?.takeIf { it in byKey }) }
     var color by rememberSaveable { mutableStateOf(category?.colorArgb?.takeIf { it in palette }) }
     var reset by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +160,7 @@ internal fun CategoryDialog(
     val options = remember(group) { glyphs.filter { group == "全部" || it.group == group } }
     var confirmMove by remember(parentId, linkedRows) { mutableStateOf(false) }
     fun save() {
-        if (saving) return
+        if (saving || !valid) return
         saving = true
         scope.launch {
             try {
@@ -144,56 +181,71 @@ internal fun CategoryDialog(
                 }
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val count = (maxWidth / 50.dp).toInt().coerceIn(2, 6)
-                    LazyColumn(Modifier.fillMaxSize().testTag("icon_list")) {
-                        item {
-                            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("category_name"),
-                                label = { Text("分类名称") }, singleLine = true)
-                            if (category == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(kind == CategoryKind.EXPENSE, { kind = CategoryKind.EXPENSE; parentId = null }, { Text("支出") })
-                                FilterChip(kind == CategoryKind.INCOME, { kind = CategoryKind.INCOME; parentId = null }, { Text("收入") })
-                            }
-                            if (category == null || categories.none { it.parentId == category.id }) {
-                                val parents = categories.filter { it.kind == kind && it.parentId == null && it.id != category?.id }
-                                    .map { it.id to it.name }
-                                val choices = if (category?.parentId != null) parents else listOf(0L to "一级分类") + parents
-                                DropdownChoice("所属一级分类", choices, parentId ?: 0L) {
-                                    parentId = it.takeIf { value -> value != 0L }
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Text("收支类型")
+                        if (category == null) CategoryType(kind) {
+                            if (kind != it) { kind = it; parentId = null; error = null }
+                        } else Text(if (kind == CategoryKind.EXPENSE) "支出" else "收入",
+                            Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
+                        OutlinedTextField(name, { name = it; error = null },
+                            Modifier.fillMaxWidth().testTag("category_name"),
+                            label = { Text("分类名称") }, placeholder = { Text("请输入分类名称") },
+                            isError = duplicate, singleLine = true)
+                        if (duplicate) Text("同一层级已有同名分类，请修改名称", color = MaterialTheme.colorScheme.error)
+                        Text("选择分类", Modifier.padding(top = 12.dp))
+                        when {
+                            category?.parentId != null -> Text("二级分类")
+                            category != null && categories.any { it.parentId == category.id } -> Text("一级分类")
+                            else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CategoryOption(if (category == null) "添加一级分类" else "一级分类", !child) {
+                                    child = false; parentId = null; error = null
+                                }
+                                CategoryOption(if (category == null) "添加二级分类" else "二级分类", child) {
+                                    child = true; error = null
                                 }
                             }
-                            Text("图标颜色", Modifier.padding(top = 8.dp))
-                            palette.indices.chunked(count).forEach { line ->
+                        }
+                        if (child) {
+                            if (parents.isEmpty()) Text("暂无可用的一级分类，请先添加同类型一级分类",
+                                color = MaterialTheme.colorScheme.error)
+                            else DropdownChoice("所属一级分类", parents, parentId) { parentId = it; error = null }
+                        }
+                        Text("分类图标", Modifier.padding(top = 12.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (listOf("全部") + glyphs.map { it.group }.distinct()).forEach { title ->
+                                FilterChip(group == title, { group = title }, { Text(title) })
+                            }
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().height(156.dp).testTag("icon_list")) {
+                            items(options.chunked(count)) { line ->
                                 Row {
-                                    line.forEach { index ->
-                                        val value = palette[index]
-                                        Box(Modifier.weight(1f).heightIn(min = 48.dp).testTag("color_$index")
-                                            .semantics { contentDescription = colorNames[index] + "色"; selected = value == argb }
-                                            .clickable { color = value }, contentAlignment = Alignment.Center) {
-                                            Box(Modifier.size(32.dp).background(Color(value), CircleShape), contentAlignment = Alignment.Center) {
-                                                if (value == argb) Icon(Icons.Default.Check, null,
-                                                    tint = if (Color(value).luminance() > .18f) Color.Black else Color.White)
+                                    line.forEach { item ->
+                                        val selected = glyph == item
+                                        Surface(onClick = { key = item.key }, shape = MaterialTheme.shapes.medium,
+                                            modifier = Modifier.weight(1f).height(52.dp).testTag("glyph_${item.key}")
+                                                .semantics { this.selected = selected },
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                            border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(painterResource(item.drawable), item.label, Modifier.size(26.dp), tint)
                                             }
                                         }
                                     }
                                     if (line.size < count) Spacer(Modifier.weight((count - line.size).toFloat()))
                                 }
                             }
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                (listOf("全部") + glyphs.map { it.group }.distinct()).forEach { title ->
-                                    FilterChip(group == title, { group = title }, { Text(title) })
-                                }
-                            }
                         }
-                        items(options.chunked(count)) { line ->
+                        Text("图标颜色", Modifier.padding(top = 8.dp))
+                        palette.indices.chunked(count).forEach { line ->
                             Row {
-                                line.forEach { item ->
-                                    val selected = glyph == item
-                                    Surface(onClick = { key = item.key }, shape = MaterialTheme.shapes.medium,
-                                        modifier = Modifier.weight(1f).height(52.dp).testTag("glyph_${item.key}")
-                                            .semantics { this.selected = selected },
-                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(painterResource(item.drawable), item.label, Modifier.size(26.dp), tint)
+                                line.forEach { index ->
+                                    val value = palette[index]
+                                    Box(Modifier.weight(1f).heightIn(min = 48.dp).testTag("color_$index")
+                                        .semantics { contentDescription = colorNames[index] + "色"; selected = value == argb }
+                                        .clickable { color = value }, contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(32.dp).background(Color(value), CircleShape), contentAlignment = Alignment.Center) {
+                                            if (value == argb) Icon(Icons.Default.Check, null,
+                                                tint = if (Color(value).luminance() > .18f) Color.Black else Color.White)
                                         }
                                     }
                                 }
@@ -211,7 +263,7 @@ internal fun CategoryDialog(
                     Button({
                         if (category != null && parentId != category.parentId && linkedRows > 0) confirmMove = true
                         else save()
-                    }, Modifier.weight(1f).testTag("icon_save"), enabled = !saving) { Text("保存") }
+                    }, Modifier.weight(1f).testTag("icon_save"), enabled = valid && !saving) { Text("保存") }
                 }
             }
         }

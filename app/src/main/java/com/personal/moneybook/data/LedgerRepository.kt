@@ -37,6 +37,19 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
     fun observeCategories(): Flow<List<CategoryEntity>> = categories.observeAll()
     fun observeTransactions(ledgerId: Long): Flow<List<TransactionRow>> = transactions.observeRowsByLedger(ledgerId)
 
+    // SQLite 的整数加法越界会提升为 REAL，必须在事务提交前检查整数净额和余额。
+    private suspend fun checkBalance(accountId: Long) {
+        val account = accounts.getById(accountId) ?: error("账户不存在")
+        try {
+            Math.addExact(account.openingBalanceMinor, database.recurringDao().net(accountId))
+        } catch (_: ArithmeticException) {
+            error("账户余额超出可表示范围")
+        } catch (e: android.database.sqlite.SQLiteException) {
+            if (e.message?.contains("integer overflow", ignoreCase = true) != true) throw e
+            error("账户收支净额超出可表示范围")
+        }
+    }
+
     suspend fun saveAccount(id: Long?, name: String, currencyCode: String, openingBalanceMinor: Long): Unit = database.withTransaction {
         val normalizedName = name.trim()
         require(normalizedName.isNotEmpty()) { "请输入账户名称" }
@@ -49,6 +62,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
             val existing = accounts.getById(id) ?: error("账户不存在")
             require(existing.currencyCode == currency || (transactions.countByAccount(id) == 0 && database.recurringDao().all().none { it.accountId == id })) { "已有账单的账户不能修改币种" }
             accounts.update(existing.copy(name = normalizedName, currencyCode = currency, openingBalanceMinor = openingBalanceMinor))
+            checkBalance(id)
         }
         Unit
     }
@@ -72,6 +86,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
         require(parent == null || (parent.kind == kind && parent.parentId == null)) {
             "请选择同类型的一级分类"
         }
+        require(parent == null || parent.isActive || existing?.parentId == parent.id) { "所属一级分类已停用" }
         require(categories.countSiblings(kind, parentId, normalizedName, id ?: 0) == 0) {
             "同一层级已有同名分类，请修改名称"
         }
@@ -131,22 +146,31 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
             note = draft.note.trim(),
             secondOfDay = draft.secondOfDay ?: previous?.secondOfDay
         )
-        if (draft.id == null) transactions.insert(entity) else {
+        val savedId = if (draft.id == null) transactions.insert(entity) else {
             transactions.update(entity)
             draft.id
         }
+        checkBalance(source.id)
+        if (previous != null && previous.accountId != source.id) checkBalance(previous.accountId)
+        savedId
     }
 
     suspend fun deleteTransaction(id: Long) = database.withTransaction {
+        val row = requireNotNull(transactions.getById(id)) { "账单不存在或已删除" }
         require(transactions.deleteById(id) == 1) { "账单不存在或已删除" }
+        checkBalance(row.accountId)
     }
 
     suspend fun deleteSelected(ledger: Long, ids: Set<Long>) = database.withTransaction {
         require(ids.isNotEmpty())
+        val affected = mutableSetOf<Long>()
         for (id in ids) {
-            require(transactions.getById(id)?.ledgerId == ledger) { "账单已变化，请重新选择" }
+            val row = transactions.getById(id)
+            require(row != null && row.ledgerId == ledger) { "账单已变化，请重新选择" }
+            affected.add(row.accountId)
             require(transactions.deleteById(id) == 1) { "删除失败" }
         }
+        for (account in affected) checkBalance(account)
     }
 
     companion object {
