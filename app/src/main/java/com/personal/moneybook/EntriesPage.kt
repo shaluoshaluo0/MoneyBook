@@ -122,10 +122,17 @@ internal fun EntriesPage(
         LaunchedEffect(build) { ready = withContext(Dispatchers.Default) { build() } }
         ready
     }
+    var hidden by rememberSaveable { mutableStateOf(false) }
+    // 大列表首帧避免先布局一套空汇总和列表再替换。搜索输入框需一直保留焦点。
+    if (result == null && !searching) {
+        Box(modifier.fillMaxSize().silverWash(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     val rows = result?.rows.orEmpty()
     val summaries = result?.summaries.orEmpty()
     val groups = result?.groups.orEmpty()
-    var hidden by rememberSaveable { mutableStateOf(false) }
     val focus = custom?.let { YearMonth.from(it.start) } ?: yearOnly?.let { YearMonth.of(it, 1) } ?: month ?: YearMonth.now()
     var chosen by remember(month, custom, yearOnly, searching, query) { mutableStateOf(emptySet<Long>()) }
     val ids = if (chosen.isEmpty() || result == null) emptySet() else {

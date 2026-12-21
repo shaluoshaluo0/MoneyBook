@@ -10,14 +10,16 @@ data class Totals(val currency: String, val income: BigInteger, val expense: Big
 }
 
 fun totals(rows: List<TransactionRow>): List<Totals> {
-    val groups = rows.groupBy { it.currencyCode }
-    if (groups.isEmpty()) return listOf(Totals("CNY", BigInteger.ZERO, BigInteger.ZERO))
-    return groups.map { (code, entries) ->
-        fun sum(kind: String) = entries.sumOf {
-            if (it.kind == kind) it.amountMinor.toBigInteger() else BigInteger.ZERO
+    if (rows.isEmpty()) return listOf(Totals("CNY", BigInteger.ZERO, BigInteger.ZERO))
+    val amounts = linkedMapOf<String, Array<BigInteger>>()
+    for (row in rows) {
+        val pair = amounts.getOrPut(row.currencyCode) { arrayOf(BigInteger.ZERO, BigInteger.ZERO) }
+        when (row.kind) {
+            TransactionKind.INCOME -> pair[0] += row.amountMinor.toBigInteger()
+            TransactionKind.EXPENSE -> pair[1] += row.amountMinor.toBigInteger()
         }
-        Totals(code, sum(TransactionKind.INCOME), sum(TransactionKind.EXPENSE))
     }
+    return amounts.map { (code, pair) -> Totals(code, pair[0], pair[1]) }
 }
 
 // 账务日期按本地日历保存，不随时区变化重新解释历史日期。null 表示全部。
