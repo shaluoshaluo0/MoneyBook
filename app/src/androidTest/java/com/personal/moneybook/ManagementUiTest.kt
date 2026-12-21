@@ -181,9 +181,20 @@ class ManagementUiTest {
         rule.onNodeWithText("添加一级分类").assertIsSelected()
         tag("所属一级分类").assertDoesNotExist()
         tag("icon_save").assertIsNotEnabled()
+        fun checkCategoryButtons() {
+            val height = device.takeScreenshot()?.let { bitmap ->
+                try { bitmap.height } finally { bitmap.recycle() }
+            } ?: error("无法读取模拟器屏幕高度")
+            for (button in listOf("icon_cancel", "icon_save")) {
+                val bounds = tag(button).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+                assertTrue("分类按钮越界", bounds.bottom <= height && bounds.top >= 0)
+            }
+        }
+        checkCategoryButtons()
         capture("28_root")
         rule.onNodeWithText("添加二级分类").performClick()
         tag("所属一级分类").assertIsDisplayed()
+        checkCategoryButtons()
         capture("28_child")
         tag("所属一级分类").performClick()
         tag("option_1").assertIsDisplayed()

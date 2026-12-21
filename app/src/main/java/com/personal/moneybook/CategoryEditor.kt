@@ -170,7 +170,7 @@ internal fun CategoryDialog(
             } catch (e: Exception) { error = e.message ?: "保存失败"; saving = false }
         }
     }
-    Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { if (!saving) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -187,9 +187,10 @@ internal fun CategoryDialog(
                             if (kind != it) { kind = it; parentId = null; error = null }
                         } else Text(if (kind == CategoryKind.EXPENSE) "支出" else "收入",
                             Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
+                        Text("分类名称", Modifier.padding(top = 6.dp, bottom = 4.dp))
                         OutlinedTextField(name, { name = it; error = null },
                             Modifier.fillMaxWidth().testTag("category_name"),
-                            label = { Text("分类名称") }, placeholder = { Text("请输入分类名称") },
+                            placeholder = { Text("请输入分类名称") },
                             isError = duplicate, singleLine = true)
                         if (duplicate) Text("同一层级已有同名分类，请修改名称", color = MaterialTheme.colorScheme.error)
                         Text("选择分类", Modifier.padding(top = 12.dp))
@@ -252,18 +253,19 @@ internal fun CategoryDialog(
                                 if (line.size < count) Spacer(Modifier.weight((count - line.size).toFloat()))
                             }
                         }
+                        TextButton({ reset = true; key = null; color = null; group = "全部" },
+                            Modifier.align(Alignment.CenterHorizontally).testTag("reset_icon")) {
+                            Text("恢复默认图标和颜色")
+                        }
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onDismiss, Modifier.weight(1f).testTag("icon_cancel"), enabled = !saving) { Text("取消") }
+                            Button({
+                                if (category != null && parentId != category.parentId && linkedRows > 0) confirmMove = true
+                                else save()
+                            }, Modifier.weight(1f).testTag("icon_save"), enabled = valid && !saving) { Text("保存") }
+                        }
                     }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                TextButton({ reset = true; key = null; color = null; group = "全部" }, Modifier.align(Alignment.CenterHorizontally).testTag("reset_icon")) {
-                    Text("恢复默认图标和颜色")
-                }
-                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onDismiss, Modifier.weight(1f).testTag("icon_cancel"), enabled = !saving) { Text("取消") }
-                    Button({
-                        if (category != null && parentId != category.parentId && linkedRows > 0) confirmMove = true
-                        else save()
-                    }, Modifier.weight(1f).testTag("icon_save"), enabled = valid && !saving) { Text("保存") }
                 }
             }
         }
