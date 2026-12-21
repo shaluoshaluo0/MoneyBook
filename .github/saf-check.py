@@ -114,10 +114,14 @@ for mode in ("yes","no"):
     assert (ImageStat.Stat(picture).mean[0] < 128) == (mode == "yes")
 click("(?s)外观模式.*")
 click("深色")
+time.sleep(2)
+assert find(nodes(),"(?s).*深色.*") is not None
 shell("am","force-stop",PACKAGE)
 shell("am", "start", "-W", "-n", PACKAGE+"/.MainActivity")
 click("我的")
-assert find(nodes(),"(?s).*深色.*") is not None
+time.sleep(2)
+items = nodes()
+assert find(items,"(?s).*深色.*") is not None, [n.get("text") for n in items]
 click("(?s)外观模式.*")
 click("跟随系统")
 click("数据管理")

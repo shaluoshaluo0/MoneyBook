@@ -55,6 +55,8 @@ class Exchange(internal val db: MoneyBookDatabase) {
         var corrections = 0
         var unresolved = false
         var order = before.categories.maxOfOrNull { it.sortOrder } ?: 0
+        // 同一天的流水常连续出现，只复用本次预览中上一条成功解析的日期。
+        var lastDate: Pair<String, java.time.LocalDateTime>? = null
         for (i in 1 until rows.size) {
             val row = rows[i]
             fun field(key: String) = row.fields[mapping.getValue(key)]
@@ -62,7 +64,9 @@ class Exchange(internal val db: MoneyBookDatabase) {
             val original = "第 "+row.line+" 行 "+row.fields.joinToString(" | ")+"\n"
             try {
                 require(row.fields.size == rows.first().fields.size) { "列数不符" }
-                val time = BillCsv.date(field("日期时间"),monthFirst,excel)
+                val rawDate = field("日期时间")
+                val time = lastDate?.takeIf { it.first == rawDate }?.second
+                    ?: BillCsv.date(rawDate,monthFirst,excel).also { lastDate = rawDate to it }
                 val currency = if (short) "CNY" else field("币种").trim().uppercase()
                 val (amount, corrected) = BillCsv.importAmount(field("金额"),currency,if (short) null else field("类型").trim())
                 if (amount == 0L) {

@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 object MoneyAmount {
+    private val balancePattern = Regex("-?[0-9]+(?:\\.[0-9]+)?")
     fun scale(currencyCode: String): Int = when (currencyCode.uppercase()) {
         "JPY", "KRW" -> 0
         "KWD", "BHD" -> 3
@@ -19,7 +20,7 @@ object MoneyAmount {
 
     fun parseBalanceMinor(input: String, currencyCode: String): Long {
         val value = input.trim()
-        require(value.matches(Regex("-?[0-9]+(?:\\.[0-9]+)?"))) { "请输入有效余额" }
+        require(value.matches(balancePattern)) { "请输入有效余额" }
         val places = scale(currencyCode)
         val decimal = BigDecimal(value).setScale(places, RoundingMode.UNNECESSARY)
         return decimal.movePointRight(places).longValueExact()

@@ -9,6 +9,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
 object BillCsv {
+    private val westernPattern = Regex("""(\d{1,2})/(\d{1,2})/(\d{4})( .*)?""")
+    private val compactDate = Regex("[0-9]{8}")
+    private val localDate = Regex("""\d{4}(?:([-/.])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)([ T]\d{1,2}:\d{2}(:\d{2})?)?""")
+    private val separator = Regex("[/.年月]")
     val standard = listOf("日期时间","类型","一级分类","二级分类","账户","币种","金额","备注")
     val simple = listOf("日期时间","一级分类","金额","备注")
     val examples = listOf(
@@ -111,9 +115,9 @@ object BillCsv {
 
     fun date(raw: String, monthFirst: Boolean? = null, excel1904: Boolean? = null): LocalDateTime {
         val s = raw.trim()
-        val western = Regex("""(\d{1,2})/(\d{1,2})/(\d{4})( .*)?""").matchEntire(s)
+        val western = westernPattern.matchEntire(s)
         val result = when {
-            s.matches(Regex("[0-9]{8}")) -> LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE).atStartOfDay()
+            s.matches(compactDate) -> LocalDate.parse(s, DateTimeFormatter.BASIC_ISO_DATE).atStartOfDay()
             isSerial(s) -> {
                 require(excel1904 != null) { "请选择 Excel 日期系统" }
                 val serial = s.toBigDecimal()
@@ -134,10 +138,10 @@ object BillCsv {
                 date(if (us) "$y-$a-$b$t" else "$y-$b-$a$t")
             }
             else -> {
-                require(s.matches(Regex("""\d{4}(?:([-/.])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)([ T]\d{1,2}:\d{2}(:\d{2})?)?"""))) {
+                require(s.matches(localDate)) {
                     "日期格式无效"
                 }
-                val parsed = local.parse(s.replace(Regex("[/.年月]"),"-").replace("日","").replace('T',' '))
+                val parsed = local.parse(s.replace(separator,"-").replace("日","").replace('T',' '))
                 LocalDate.from(parsed).atTime(parsed.query(java.time.temporal.TemporalQueries.localTime()) ?: LocalTime.MIDNIGHT)
             }
         }

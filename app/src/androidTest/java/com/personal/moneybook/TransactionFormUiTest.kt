@@ -146,6 +146,12 @@ class TransactionFormUiTest {
         Log.d("MoneyBookDateTest", "语言=${activity.resources.configuration.locales[0]} 时区=${ZoneId.systemDefault()}")
         awaitNode(hasContentDescription("记一笔"))
         compose.onNodeWithContentDescription("记一笔").performClick()
+        if (compose.onAllNodes(hasText("尚未创建账户")).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("创建").performClick()
+            compose.onNodeWithText("账户名称").performTextInput("日期测试账户")
+            compose.onNodeWithText("保存").performClick()
+        }
+        awaitNode(hasTestTag("calculator_cancel"))
         compose.onNodeWithTag("calculator_cancel").assertIsDisplayed().performClick()
         compose.onNodeWithTag("calculator_button").assertDoesNotExist()
         compose.onNodeWithTag("navigation").assertDoesNotExist()
