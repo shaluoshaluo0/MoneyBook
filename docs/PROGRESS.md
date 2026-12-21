@@ -1,8 +1,10 @@
 # 开发进度
 
-## test.29 首次记账与数据专项（开发中）
+## test.29 首次记账、数据安全与性能
 
-复用添加账户弹窗，区分新装与升级默认外观，批量删除分块执行并保留事务内余额检查。增加四档隔离合成账本测试及截图。尚未完成 CI、签名和升级验收。
+无账户时直接引导创建并返回记账。新安装默认跟随系统，保留旧偏好。复用 CSV 解析规则，单文件最多十万笔且不超过 12 MiB。批删分块执行，删除导入批次也校验余额。无数据库结构变化。
+
+应用源 222860a，[完整 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50861804790) 通过 33 项单元测试、68 项仪器测试及 Lint。[外观与自动备份](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50861804251) 和[固定签名升级](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50865457661)通过。公开签名记录 321b3b8。隔离环境核对 test.28 → test.29 账单及外观、全新安装与恢复。桌面交付包 SHA-256 为 `3b71931321b6e350a7a8c4eeba53c4330627d8e4233dd3783764ce34852dcfef`。运行截图及原始采样在本机 deliveries/test29-final。未操作真实账本。详见[专项报告](TEST29.md)，含性能表、模拟故障与未实测范围。
 
 ## test.28 分类管理与账务核对
 
