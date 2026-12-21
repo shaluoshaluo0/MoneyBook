@@ -52,9 +52,18 @@ class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, sour
     val income = kinds[TransactionKind.INCOME].orEmpty().total()
     val expense = kinds[TransactionKind.EXPENSE].orEmpty().total()
     val balance = income - expense
-    private val amounts = rows.groupBy { it.categoryId }.mapValues { it.value.total() }
+    private val amounts = rows.groupingBy { it.categoryId }.fold(BigDecimal.ZERO) { sum, row ->
+        sum + row.amountMinor.toBigDecimal()
+    }
     private val groups = categories.groupBy { it.parentId }
-    fun ranks(kind: String, parent: Long? = null): List<Rank> {
+    // 随报表在后台生成，切换收支或返回根列表不再排序。
+    private val rootRanks = listOf(TransactionKind.INCOME, TransactionKind.EXPENSE)
+        .associateWith { buildRanks(it, null) }
+
+    fun ranks(kind: String, parent: Long? = null): List<Rank> =
+        if (parent == null) rootRanks[kind] ?: buildRanks(kind, null) else buildRanks(kind, parent)
+
+    private fun buildRanks(kind: String, parent: Long?): List<Rank> {
         val list = groups[parent].orEmpty().filter { it.kind == kind }.toMutableList()
         if (parent != null && (parent in amounts || list.isEmpty())) {
             byId[parent]?.let { list.add(it.copy(name = "未细分")) }
@@ -78,12 +87,28 @@ class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, sour
 
     fun bars(leaf: Long? = null): List<Bar> {
         if (leaf == null && filter.mode == PeriodMode.CUSTOM) return emptyList()
-        val buckets = (if (leaf == null) rows else rows.filter { it.categoryId == leaf }).groupBy(filter::index)
-        return filter.periods.map { index ->
-            val bucket = buckets[index].orEmpty()
-            if (leaf != null) Bar(index, bucket.total())
-            else Bar(index, bucket.filter { it.kind == TransactionKind.INCOME }.total(),
-                bucket.filter { it.kind == TransactionKind.EXPENSE }.total())
+        val periods = filter.periods
+        val first = Array(periods.count()) { BigDecimal.ZERO }
+        val second = Array(first.size) { BigDecimal.ZERO }
+        var lastDay = Long.MIN_VALUE
+        var slot = -1
+        for (row in rows) {
+            if (leaf != null && row.categoryId != leaf) continue
+            if (row.occurredAtEpochDay != lastDay) {
+                slot = filter.index(row) - periods.first
+                lastDay = row.occurredAtEpochDay
+            }
+            if (slot !in first.indices) continue
+            val column = when {
+                leaf != null || row.kind == TransactionKind.INCOME -> first
+                row.kind == TransactionKind.EXPENSE -> second
+                else -> continue
+            }
+            column[slot] += row.amountMinor.toBigDecimal()
+        }
+        return periods.map { index ->
+            val i = index - periods.first
+            Bar(index, first[i], if (leaf == null) second[i] else null)
         }
     }
     val trend = bars()

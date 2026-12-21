@@ -165,7 +165,7 @@ internal fun MineBanner() {
 }
 
 @Composable
-internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+internal fun DragonSky(chibi: Boolean = false, artwork: androidx.compose.ui.graphics.painter.Painter? = null, content: @Composable BoxScope.() -> Unit) {
     val silver = LocalDragonTheme.current
     Box(Modifier.fillMaxWidth().heightIn(min = when {
         !silver -> 0.dp
@@ -173,7 +173,7 @@ internal fun DragonSky(chibi: Boolean = false, content: @Composable BoxScope.() 
         else -> 174.dp
     }).clipToBounds()) {
         if (silver) {
-            Image(painterResource(if (chibi) R.drawable.silver_statistics else R.drawable.silver_ledger),
+            Image(artwork ?: painterResource(if (chibi) R.drawable.silver_statistics else R.drawable.silver_ledger),
                 null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd)
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                 0f to Color(0xFFF3F1FF), .34f to Color(0xDBF3F1FF), .6f to Color.Transparent))

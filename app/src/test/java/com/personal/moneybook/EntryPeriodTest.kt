@@ -18,6 +18,22 @@ class EntryPeriodTest {
         assertEquals("0.00", totals(entriesFor(rows, feb.plusMonths(2))).single().run { format(net) })
     }
 
+    @Test fun labelsKeepSignCurrencyAndPrecision() {
+        assertEquals("-¥1,000.00", moneyLabel("-1000.00", "CNY"))
+        assertEquals("JPY 123,456", moneyLabel("123456", "JPY"))
+        assertEquals("KWD 0.001", moneyLabel("0.001", "KWD"))
+        assertEquals("¥18,446,744,073,709,551,614.00", moneyLabel("18446744073709551614.00", "CNY"))
+    }
+
+    @Test fun combinedSearchKeepsParentAndPrecision() {
+        val categories = listOf(CategoryEntity(1,"餐饮","expense"), CategoryEntity(2,"早餐","expense",1))
+        val bill = row("2026-06-30", "expense", 1234, "KWD").copy(categoryId = 2)
+        val query = EntryQuery(text = "餐饮", category = 1, min = "1.234".toBigDecimal(),
+            max = "1.234".toBigDecimal(), period = ScopeFilter.month(LocalDate.of(2026,6,1)))
+        assertEquals(listOf(bill), query.filter(listOf(bill, bill.copy(amountMinor = 1235),
+            bill.copy(occurredAtEpochDay = bill.occurredAtEpochDay + 1)), categories.associateBy { it.id }))
+    }
+
     @Test fun yearChange() {
         val dec = YearMonth.of(2026, 12)
         val rows = listOf(row("2026-12-31"), row("2027-01-01"))

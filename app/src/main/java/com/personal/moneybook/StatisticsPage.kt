@@ -105,8 +105,8 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     }
     var leafYear by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val filter = (leafYear?.let { ScopeFilter.year(it) } ?: date).copy(currency = currency, account = account)
-    var report by remember(filter, state) { mutableStateOf<Statistics?>(null) }
-    LaunchedEffect(filter, state) {
+    var report by remember(filter, state.categories, state.transactions) { mutableStateOf<Statistics?>(null) }
+    LaunchedEffect(filter, state.categories, state.transactions) {
         report = withContext(Dispatchers.Default) { Statistics(filter,state.categories,state.transactions) }
     }
     val label = if (kind == TransactionKind.EXPENSE) "支出" else "收入"
@@ -146,7 +146,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Scaffold
         }
-        val ranks = remember(stats,kind) { stats.ranks(kind) }
+        val ranks = stats.ranks(kind)
         val total = if (kind == TransactionKind.EXPENSE) stats.expense else stats.income
         val rootTints = chartColors(ranks)
         val parentId = parent
@@ -186,7 +186,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                     val rows = bills
                     if (rows == null) item { CircularProgressIndicator() }
                     else if (rows.isEmpty()) item { Text("暂无符合条件的账单") }
-                    else items(rows,key = { it.id }) { row ->
+                    else items(rows, key = { it.id }, contentType = { "bill" }) { row ->
                         val category = stats.byId[row.categoryId]
                         Column {
                             val time = row.secondOfDay?.let { java.time.LocalTime.ofSecondOfDay(it.toLong()).toString() }
@@ -236,8 +236,9 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                     detail = mode == PeriodMode.MONTH
                     trendList.requestScrollToItem(0)
                 }
-                val months = remember(stats,kind,parentId) {
-                    if (mode == PeriodMode.YEAR) stats.parentMonths(kind,parentId) else emptyList()
+                var months by remember(stats, kind, parentId) { mutableStateOf(emptyList<Bar>()) }
+                if (mode == PeriodMode.YEAR) LaunchedEffect(stats, kind, parentId) {
+                    months = withContext(Dispatchers.Default) { stats.parentMonths(kind, parentId) }
                 }
                 LazyColumn(modifier,childList,insets,verticalArrangement = spacing) {
                     item {
@@ -253,7 +254,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                         OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("parent_bills")) { Text("查看分类账单") }
                         Text("二级分类排行榜",style = MaterialTheme.typography.titleMedium)
                     }
-                    itemsIndexed(children, key = { _, childRank -> childRank.category.id }) { index, rank ->
+                    itemsIndexed(children, key = { _, childRank -> childRank.category.id }, contentType = { _, _ -> "rank" }) { index, rank ->
                         RankingRow(rank, parentRank.amount, currency, childTints.getValue(rank.category.id), index + 1, open)
                     }
                 }
@@ -262,11 +263,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
         }
         val open: (Long) -> Unit = { parent = it; childList.requestScrollToItem(0) }
         val bars = stats.trend
+        // 保持与报表相同的生命周期，滚回首项时复用原分辨率资源。
+        val sky = if (LocalDragonTheme.current) painterResource(R.drawable.silver_statistics) else null
+        val jewel = if (LocalDragonTheme.current) painterResource(R.drawable.silver_jewel) else null
         LazyColumn(Modifier.padding(padding).fillMaxSize().silverWash().testTag("stats"), state = rootList,
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                DragonSky(chibi = true) {
+            item(contentType = "filters") {
+                DragonSky(chibi = true, artwork = sky) {
                     Column(Modifier.fillMaxWidth(if (LocalDragonTheme.current) .67f else 1f)) {
                         Box(Modifier.heightIn(min = 96.dp), contentAlignment = Alignment.CenterStart) {
                             PeriodControl(date) {
@@ -289,7 +293,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                             state.accounts.find { it.id == id }?.let { currency = it.currencyCode }
                         }
                     }
-                    if (LocalDragonTheme.current) Image(painterResource(R.drawable.silver_jewel), null, Modifier.width(67.dp))
+                    if (jewel != null) Image(jewel, null, Modifier.width(67.dp))
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         FilterMenu("统计币种",currencies.mapIndexed { i,c -> i.toLong() to c },
                             currencies.indexOf(currency).toLong()) {
@@ -302,14 +306,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             item {
                 FilledTonalCardContent(stats)
             }
-            if (bars.isNotEmpty()) item {
+            if (bars.isNotEmpty()) item(contentType = "bars") {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                         AmountBars(bars, currency, if (mode == PeriodMode.MONTH) "日" else "月")
                     }
                 }
             }
-            item {
+            item(contentType = "distribution") {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -333,7 +337,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                 }
             }
             if (ranks.isEmpty()) item { Text("暂无分类", Modifier.padding(horizontal = 22.dp)) }
-            itemsIndexed(ranks, key = { _, rank -> rank.category.id }) { index, rank ->
+            itemsIndexed(ranks, key = { _, rank -> rank.category.id }, contentType = { _, _ -> "rank" }) { index, rank ->
                 Box(Modifier.padding(horizontal = 15.dp)) {
                     RankingRow(rank, total, currency, rootTints.getValue(rank.category.id), index + 1, open)
                 }

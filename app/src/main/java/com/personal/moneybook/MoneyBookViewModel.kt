@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -53,7 +56,7 @@ class MoneyBookViewModel(
                 combine(
                     repository.observeBalances(current),
                     repository.observeCategories(),
-                    repository.observeTransactions(current),
+                    repository.observeTransactions(current).distinctUntilChanged().flowOn(Dispatchers.Default),
                     database.ledgerDao().observeActive()
                 ) { accounts, categories, transactions, ledgers ->
                     DashboardState(ledgerId = current, ledgerName = ledgers.find { it.id == current }?.name ?: "我的账本", accounts = accounts, categories = categories, transactions = transactions, loading = false)

@@ -50,7 +50,12 @@ internal fun resolvedGlyph(key: String?, name: String) = byKey[key] ?: byKey.get
 
 @Composable
 internal fun readable(argb: Long): Color {
-    val bg = MaterialTheme.colorScheme.surface.luminance()
+    val surface = MaterialTheme.colorScheme.surface
+    return remember(argb, surface) { readableOn(argb, surface) }
+}
+
+internal fun readableOn(argb: Long, surface: Color): Color {
+    val bg = surface.luminance()
     val original = Color(argb)
     val end = if (bg < 0.5f) Color.White else Color.Black
     for (step in 0..10) {

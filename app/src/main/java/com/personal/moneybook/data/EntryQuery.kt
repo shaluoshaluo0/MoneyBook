@@ -9,16 +9,19 @@ data class EntryQuery(
 ) {
     fun filter(rows: List<TransactionRow>, categories: Map<Long, CategoryEntity>): List<TransactionRow> {
         val keyword = text.trim()
+        val days = period?.let { it.start.toEpochDay()..it.end.toEpochDay() }
         return rows.filter { row ->
             val parent = categories[row.categoryId]?.parentId
-            val amount = BigDecimal.valueOf(row.amountMinor, MoneyAmount.scale(row.currencyCode))
             (kind == null || kind == row.kind) &&
                 (account == null || account == row.accountId) &&
                 (category == null || category == row.categoryId || category == parent) &&
-                (period == null || row.occurredAtEpochDay in period.start.toEpochDay()..period.end.toEpochDay()) &&
-                (min == null || amount >= min) && (max == null || amount <= max) &&
-                (keyword.isEmpty() || listOf(row.note,row.accountName,row.categoryName,categories[parent]?.name)
-                    .any { it?.contains(keyword,ignoreCase = true) == true })
+                (days == null || row.occurredAtEpochDay in days) &&
+                ((min == null && max == null) || run {
+                    val amount = BigDecimal.valueOf(row.amountMinor, MoneyAmount.scale(row.currencyCode))
+                    (min == null || amount >= min) && (max == null || amount <= max)
+                }) &&
+                (keyword.isEmpty() || row.note.contains(keyword,true) || row.accountName.contains(keyword,true) ||
+                    row.categoryName?.contains(keyword,true) == true || categories[parent]?.name?.contains(keyword,true) == true)
         }
     }
 }

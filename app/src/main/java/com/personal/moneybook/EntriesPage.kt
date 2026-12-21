@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +36,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import java.time.YearMonth
 import androidx.compose.foundation.lazy.itemsIndexed
+
+private class EntryList(val rows: List<TransactionRow>) {
+    val summaries = totals(rows)
+    val groups = rows.groupBy { it.occurredAtEpochDay }
+    val daily = groups.mapValues { (_, bills) -> totals(bills) }
+}
+
+// 只订阅本项是否进入按钮区域，其他行跨界时不触发本项重新排版。
+@Composable
+private fun buttonInset(list: LazyListState, key: Any, clearance: Int): Boolean {
+    if (clearance == 0) return false
+    return remember(list, key, clearance) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val layout = list.layoutInfo
+            val visible = layout.visibleItemsInfo
+            val limit = layout.viewportEndOffset - clearance
+            for (i in visible.lastIndex downTo 0) {
+                val item = visible[i]
+                if (item.offset + item.size <= limit) break
+                if (item.key == key) return@derivedStateOf true
+            }
+            false
+        }
+    }.value
+}
 
 private val entryQuerySaver = androidx.compose.runtime.saveable.listSaver<EntryQuery, Any>(
     save = { q -> listOf(q.text, q.kind.orEmpty(), q.category ?: 0L, q.account ?: 0L,
@@ -72,21 +100,38 @@ internal fun EntriesPage(
     var query by rememberSaveable(stateSaver = entryQuerySaver) { mutableStateOf(EntryQuery()) }
     var advanced by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(searching) { searching = false }
-    val rows = remember(month, custom, yearOnly, state.transactions, state.categories, searching, query) {
-        if (searching) query.filter(state.transactions, state.categories.associateBy { it.id })
-        else if (custom != null || yearOnly != null) {
-            val range = custom ?: ScopeFilter.year(LocalDate.of(checkNotNull(yearOnly), 1, 1))
-            val days = range.start.toEpochDay()..range.end.toEpochDay()
-            state.transactions.filter { it.occurredAtEpochDay in days }
-        } else entriesFor(state.transactions, month)
-    }
-    val summaries = remember(rows) { totals(rows) }
-    var hidden by rememberSaveable { mutableStateOf(false) }
-    val groups = remember(rows) { rows.groupBy { it.occurredAtEpochDay } }
     val categories = remember(state.categories) { state.categories.associateBy { it.id } }
+    val search = query.takeIf { searching }
+    val range = custom ?: yearOnly?.let { ScopeFilter.year(LocalDate.of(it, 1, 1)) }
+    val source = state.transactions
+    val searchCategories = if (search == null) emptyMap() else categories
+    val build = remember(state.ledgerId, source, month, range, search, searchCategories) {
+        val days = range?.let { it.start.toEpochDay()..it.end.toEpochDay() }
+        val calculate: () -> EntryList = {
+            EntryList(when {
+                search != null -> search.filter(source, searchCategories)
+                days != null -> source.filter { it.occurredAtEpochDay in days }
+                else -> entriesFor(source, month)
+            })
+        }
+        calculate
+    }
+    // 小列表同步更新。大列表取消过期任务，筛选变化时不显示上一范围的金额。
+    val result = if (source.size < 512) remember(build) { build() } else {
+        var ready by remember(state.ledgerId, month, range, search) { mutableStateOf<EntryList?>(null) }
+        LaunchedEffect(build) { ready = withContext(Dispatchers.Default) { build() } }
+        ready
+    }
+    val rows = result?.rows.orEmpty()
+    val summaries = result?.summaries.orEmpty()
+    val groups = result?.groups.orEmpty()
+    var hidden by rememberSaveable { mutableStateOf(false) }
     val focus = custom?.let { YearMonth.from(it.start) } ?: yearOnly?.let { YearMonth.of(it, 1) } ?: month ?: YearMonth.now()
     var chosen by remember(month, custom, yearOnly, searching, query) { mutableStateOf(emptySet<Long>()) }
-    val ids = remember(chosen, rows) { chosen.intersect(rows.mapTo(hashSetOf()) { it.id }) }
+    val ids = if (chosen.isEmpty() || result == null) emptySet() else {
+        val available = remember(result) { rows.mapTo(hashSetOf()) { it.id } }
+        remember(chosen, available) { chosen.intersect(available) }
+    }
     val picking = ids.isNotEmpty()
     var confirm by remember(month, custom, yearOnly, searching, query) { mutableStateOf<Set<Long>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -192,24 +237,15 @@ internal fun EntriesPage(
             }
             key(month, custom, yearOnly, searching, query) {
                 val list = rememberLazyListState()
-                val clearance = with(LocalDensity.current) { 82.dp.roundToPx() }
-                // 只为与悬浮按钮相交的行留位，列表结束后可滚过按钮。
-                val nearButton = remember(list, clearance, showAdd) {
-                    derivedStateOf<Set<Any>> {
-                        val layout = list.layoutInfo
-                        if (!showAdd) emptySet() else layout.visibleItemsInfo.filter {
-                            it.offset + it.size > layout.viewportEndOffset - clearance
-                        }.mapTo(mutableSetOf<Any>()) { it.key }
-                    }
-                }
+                val clearance = if (showAdd) with(LocalDensity.current) { 82.dp.roundToPx() } else 0
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("entries"), state = list,
                     contentPadding = PaddingValues(15.dp, 4.dp, 15.dp, if (showAdd) 88.dp else 6.dp)) {
                     // 多选时保留汇总项的列表位置，避免恢复时第一组日期把汇总卡挤出视口。
-                    item(key = "summary") {
+                    item(key = "summary", contentType = "summary") {
                         if (!picking) Column(Modifier.testTag("entries_title")) {
                             if (hero != null) FlowTotals(hero, hidden)
                             else summaries.forEach { EntryTotals(it, hidden) }
-                            if (state.loading) CircularProgressIndicator()
+                            if (state.loading || result == null) CircularProgressIndicator()
                             else if (rows.isEmpty()) Column(Modifier.padding(16.dp)) {
                                 Text(if (searching) "没有匹配的账单" else "还没有账单", style = MaterialTheme.typography.titleLarge)
                                 if (!searching) Text(if (state.accounts.isEmpty()) "请先到“我的”添加账户，再点击右下角 + 记一笔。" else "点击右下角 + 记录收入或支出。")
@@ -217,18 +253,18 @@ internal fun EntriesPage(
                         }
                     }
                     groups.forEach { (day, bills) ->
-                        item(key = "day$day") {
-                            Box(Modifier.padding(end = if ("day$day" in nearButton.value) 72.dp else 0.dp)) {
-                                DayTotals(day, remember(bills) { totals(bills) }, hidden)
+                        item(key = "day$day", contentType = "date") {
+                            Box(Modifier.padding(end = if (buttonInset(list, "day$day", clearance)) 72.dp else 0.dp)) {
+                                DayTotals(day, checkNotNull(result).daily.getValue(day), hidden)
                             }
                         }
-                        itemsIndexed(bills, key = { _, row -> row.id }) { index, row ->
+                        itemsIndexed(bills, key = { _, row -> row.id }, contentType = { _, _ -> "bill" }) { index, row ->
                             val category = categories[row.categoryId]
                             val marked = row.id in ids
                             fun toggleRow() { chosen = if (marked) ids - row.id else ids + row.id }
                             val radius = if (index == bills.lastIndex) 16.dp else 0.dp
                             val first = if (index == 0) 18.dp else 0.dp
-                            val inset = row.id in nearButton.value
+                            val inset = buttonInset(list, row.id, clearance)
                             Column(Modifier.fillMaxWidth().padding(end = if (inset) 72.dp else 0.dp).background(
                                 if (marked) colors.primaryContainer else colors.surface,
                                 RoundedCornerShape(topStart = first, topEnd = if (inset) 16.dp else first,
@@ -364,10 +400,17 @@ private fun EntryRangeSheet(active: Int, close: () -> Unit, select: (Int) -> Uni
 
 // 仅格式化展示字符串，所有金额仍来自原始分币值或按币种汇总的整数。
 internal fun moneyLabel(raw: String, code: String): String {
-    val digits = raw.removePrefix("-")
-    val whole = digits.substringBefore('.').reversed().chunked(3).joinToString(",").reversed()
-    return (if (raw.startsWith("-")) "-" else "") + (if (code == "CNY") "¥" else "$code ") +
-        whole + (if ('.' in digits) "." + digits.substringAfter('.') else "")
+    val start = if (raw.startsWith('-')) 1 else 0
+    val point = raw.indexOf('.').let { if (it < 0) raw.length else it }
+    return buildString(raw.length + 12) {
+        if (start == 1) append('-')
+        if (code == "CNY") append('¥') else append(code).append(' ')
+        for (i in start until point) {
+            if (i > start && (point - i) % 3 == 0) append(',')
+            append(raw[i])
+        }
+        append(raw, point, raw.length)
+    }
 }
 
 @Composable
@@ -425,10 +468,10 @@ private fun DayTotals(day: Long, sums: List<Totals>, hidden: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)
         .padding(horizontal = 5.dp, vertical = 5.dp)) {
         sums.forEachIndexed { i, sum ->
-            val plus = if (hidden) "••••" else moneyLabel(sum.format(sum.income), sum.currency)
-            val minus = if (hidden) "••••" else moneyLabel(sum.format(sum.expense), sum.currency)
+            val plus = if (hidden) "••••" else remember(sum) { moneyLabel(sum.format(sum.income), sum.currency) }
+            val minus = if (hidden) "••••" else remember(sum) { moneyLabel(sum.format(sum.expense), sum.currency) }
             val date: @Composable () -> Unit = {
-                if (i == 0) Text(LocalDate.ofEpochDay(day).toString(), Modifier.testTag("day_$day"),
+                if (i == 0) Text(remember(day) { LocalDate.ofEpochDay(day).toString() }, Modifier.testTag("day_$day"),
                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             val text = androidx.compose.ui.text.buildAnnotatedString {
@@ -443,9 +486,11 @@ private fun DayTotals(day: Long, sums: List<Totals>, hidden: Boolean) {
             }
             val measure = androidx.compose.ui.text.rememberTextMeasurer()
             val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+            val width = remember(measure, text, style) { measure.measure(text, style, softWrap = false).size.width }
+            val dateWidth = remember(measure, style) {
+                measure.measure("0000-00-00  ", style.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)).size.width
+            }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = measure.measure(text, style, softWrap = false).size.width
-                val dateWidth = measure.measure("0000-00-00  ", style.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)).size.width
                 val available = constraints.maxWidth
                 if (width + dateWidth <= available) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -468,9 +513,11 @@ private fun DayTotals(day: Long, sums: List<Totals>, hidden: Boolean) {
 
 @Composable
 internal fun TransactionListItem(row: TransactionRow, category: CategoryEntity?, parent: String?, hidden: Boolean = false) {
-    val title = listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ")
+    val title = remember(parent, category?.name, row.categoryName) { listOfNotNull(parent, category?.name ?: row.categoryName).joinToString(" › ") }
     val income = row.kind == TransactionKind.INCOME
-    val amount = if (hidden) "••••" else (if (income) "+" else "-") + moneyLabel(MoneyAmount.format(row.amountMinor, row.currencyCode), row.currencyCode)
+    val amount = if (hidden) "••••" else remember(income, row.amountMinor, row.currencyCode) {
+        (if (income) "+" else "-") + moneyLabel(MoneyAmount.format(row.amountMinor, row.currencyCode), row.currencyCode)
+    }
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)) {
         val stacked = amount.length > 14 || LocalDensity.current.fontScale > 1.35f || maxWidth < 240.dp
@@ -487,7 +534,7 @@ internal fun TransactionListItem(row: TransactionRow, category: CategoryEntity?,
                         Text(row.accountName, Modifier.testTag("detail_${row.id}"), style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (row.note.isBlank()) row.secondOfDay?.let {
-                            Text("  ·  " + java.time.LocalTime.ofSecondOfDay(it.toLong()).toString().take(5),
+                            Text(remember(it) { "  ·  " + java.time.LocalTime.ofSecondOfDay(it.toLong()).toString().take(5) },
                                 style = MaterialTheme.typography.bodySmall, maxLines = 1, color = colors.onSurfaceVariant)
                         }
                     }

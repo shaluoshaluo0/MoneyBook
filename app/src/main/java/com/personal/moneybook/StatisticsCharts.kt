@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -27,19 +28,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 
-@Composable
-internal fun chartColor(c: CategoryEntity) =
-    readable(c.colorArgb.takeIf { it in palette } ?: palette[defaults(c.name).second])
-
 // 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
 @Composable
 internal fun chartColors(ranks: List<Rank>): Map<Long,Color> {
+    val dragon = LocalDragonTheme.current
+    val surface = MaterialTheme.colorScheme.surface
+    return remember(ranks, dragon, surface) { rankColors(ranks, dragon, surface) }
+}
+
+private fun rankColors(ranks: List<Rank>, dragon: Boolean, surface: Color): Map<Long, Color> {
+    fun readable(argb: Long) = readableOn(argb, surface)
     val tones = listOf(Color(0xFF926BDD), Color(0xFF72B7EB), Color(0xFFF69EBE),
         Color(0xFFF5C079), Color(0xFF78CAAA), Color(0xFFC390C2), Color(0xFF8396E7))
-    val dragon = LocalDragonTheme.current
     val choices = if (dragon) tones else listOf(1,7,3,9,5,0,6,2,8,4,10,11).map { readable(palette[it]) }
     val preferred = if (dragon) ranks.mapIndexed { index, _ -> tones[index % tones.size] }
-        else ranks.map { chartColor(it.category) }
+        else ranks.map { (category) ->
+            readable(category.colorArgb.takeIf { it in palette } ?: palette[defaults(category.name).second])
+        }
     val reserved = preferred.toSet()
     val used = mutableSetOf<Color>()
     var next = 0
@@ -70,39 +75,46 @@ private fun BigDecimal.fraction(total: BigDecimal) =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints: Map<Long,Color> = chartColors(ranks), open: (Long) -> Unit) {
-    val total = ranks.sumOf { it.amount }
-    val active = ranks.filter { it.amount.signum() > 0 }
-    val colors = active.map { tints.getValue(it.category.id) }
+    val total = remember(ranks) { ranks.sumOf { it.amount } }
+    val active = remember(ranks) { ranks.filter { it.amount.signum() > 0 } }
+    val colors = remember(active, tints) { active.map { tints.getValue(it.category.id) } }
+    val angles = remember(active, total) { active.map { it.amount.fraction(total) * 360 } }
     val empty = MaterialTheme.colorScheme.outlineVariant
     val select by rememberUpdatedState(open)
     val sweep = remember(active) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(sweep) { sweep.animateTo(1f, androidx.compose.animation.core.tween(450)) }
     val ring: @Composable () -> Unit = {
         Box(Modifier.size(122.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().testTag("ring").pointerInput(active) {
+            Spacer(Modifier.fillMaxSize().testTag("ring").pointerInput(active) {
                 detectTapGestures { point ->
                     val offset = point - Offset(size.width / 2f, size.height / 2f)
                     if (offset.getDistance() in size.width * .36f..size.width * .5f) {
                         var angle = (atan2(offset.y, offset.x) * 180f / PI.toFloat() + 450f) % 360f
-                        for (rank in active) {
-                            angle -= rank.amount.fraction(total) * 360
+                        for ((index, rank) in active.withIndex()) {
+                            angle -= angles[index]
                             if (angle < 0) { select(rank.category.id); break }
                         }
                     }
                 }
-            }) {
+            }.drawWithCache {
                 val stroke = size.width * .12f
-                drawCircle(empty, (size.width - stroke) / 2, style = Stroke(stroke))
+                val outline = Stroke(stroke)
                 var start = -90f
-                inset(stroke / 2) {
-                    active.forEachIndexed { i, rank ->
-                        val angle = rank.amount.fraction(total) * 360
-                        val gap = if (active.size > 1) minOf(.9f,angle * .12f) else 0f
-                        drawArc(colors[i], start + gap/2, (angle - gap) * sweep.value, false, style = Stroke(stroke))
-                        start += angle
+                val arcs = angles.map { angle ->
+                    val gap = if (angles.size > 1) minOf(.9f, angle * .12f) else 0f
+                    val arc = (start + gap / 2) to (angle - gap)
+                    start += angle
+                    arc
+                }
+                onDrawBehind {
+                    drawCircle(empty, (size.width - stroke) / 2, style = outline)
+                    inset(stroke / 2) {
+                        arcs.forEachIndexed { i, (angle, span) ->
+                            drawArc(colors[i], angle, span * sweep.value, false, style = outline)
+                        }
                     }
                 }
-            }
+            })
             Column(Modifier.width(83.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FittedAmount(moneyLabel(total.display(code), code), Modifier, 15, MaterialTheme.colorScheme.onSurface)
@@ -140,6 +152,7 @@ internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints:
 
 @Composable
 internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color, position: Int, open: (Long) -> Unit) {
+    val fraction = remember(rank.amount, total) { rank.amount.fraction(total) }
     val c = rank.category
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(17.dp)).testTag("rank_${c.id}")
@@ -157,7 +170,7 @@ internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinearProgressIndicator(progress = { rank.amount.fraction(total) },
+                LinearProgressIndicator(progress = { fraction },
                     modifier = Modifier.weight(1f).height(5.dp), color = tint, trackColor = colors.surfaceContainer,
                     drawStopIndicator = {})
                 Text(rank.amount.share(total), Modifier.padding(start = 10.dp), color = colors.onSurfaceVariant,
@@ -206,20 +219,27 @@ internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Col
                 data.forEach { bar ->
                     Column(Modifier.width(width).testTag("bar_${bar.period}").clickable { selected = bar },
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Canvas(Modifier.fillMaxWidth().height(height)) {
+                        Spacer(Modifier.fillMaxWidth().height(height).drawWithCache {
                             val w = size.width
                             val h = size.height
-                            for (i in 0..4) drawLine(axis.copy(alpha = if (i == 4) 1f else .24f),
-                                Offset(0f,h*i/4), Offset(w,h*i/4))
-                            fun column(amount: BigDecimal, x: Float, color: Color) {
-                                val high = h * amount.fraction(ceiling) * growth.value
-                                if (high > 0f) drawRoundRect(color, Offset(w*x,h-high),
-                                    Size(w * (if (single == null) .36f else .56f), high),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                            val grid = axis.copy(alpha = .24f)
+                            val lines = (0..4).map { i -> Offset(0f, h*i/4) to Offset(w, h*i/4) }
+                            val radius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                            val barWidth = w * (if (single == null) .36f else .56f)
+                            val left = w * (if (single == null) .12f else .22f)
+                            val right = w * .54f
+                            val firstHeight = h * bar.first.fraction(ceiling)
+                            val secondHeight = h * (bar.second?.fraction(ceiling) ?: 0f)
+                            onDrawBehind {
+                                lines.forEachIndexed { i, (from, to) ->
+                                    drawLine(if (i == 4) axis else grid, from, to)
+                                }
+                                val a = firstHeight * growth.value
+                                val b = secondHeight * growth.value
+                                if (a > 0f) drawRoundRect(first, Offset(left,h-a), Size(barWidth,a), radius)
+                                if (b > 0f) drawRoundRect(second, Offset(right,h-b), Size(barWidth,b), radius)
                             }
-                            column(bar.first, if (single == null) .12f else .22f, first)
-                            bar.second?.let { column(it,.54f,second) }
-                        }
+                        })
                         if (unit != "日" || bar.period == 1 || bar.period % 5 == 0) {
                             Text(bar.period.toString(), Modifier.wrapContentWidth(unbounded = true),
                                 style = MaterialTheme.typography.labelSmall, maxLines = 1)

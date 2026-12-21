@@ -104,6 +104,27 @@ class StageTwoUiTest {
         assertTrue(amount.fetchSemanticsNode().boundsInRoot.right <= tag("bill_4").fetchSemanticsNode().boundsInRoot.right)
     }
 
+    @Test fun largeListRefreshesAfterInsertEditAndDelete() {
+        val seed = state.transactions.first()
+        val original = List(1000) { seed.copy(id = it + 1L, amountMinor = 100) }
+        val data = mutableStateOf(state.copy(transactions = original))
+        rule.setContent { MaterialTheme { EntriesPage(data.value, null, {}, Modifier, {}, {}) } }
+        fun awaitExpense(value: String) {
+            rule.waitUntil(10000) {
+                rule.onAllNodes(hasTestTag("CNY_支出") and hasText(value)).fetchSemanticsNodes().size == 1
+            }
+        }
+        awaitExpense("¥1,000.00")
+        val added = seed.copy(id = 1001, amountMinor = 200)
+        rule.runOnIdle { data.value = state.copy(transactions = listOf(added) + original) }
+        awaitExpense("¥1,002.00")
+        rule.runOnIdle { data.value = state.copy(transactions = listOf(added.copy(amountMinor = 300)) + original) }
+        awaitExpense("¥1,003.00")
+        rule.runOnIdle { data.value = state.copy(transactions = original) }
+        awaitExpense("¥1,000.00")
+        tag("bill_1001").assertDoesNotExist()
+    }
+
     @Test fun monthNavigationAndRangeTotals() {
         rule.setContent {
             var month by remember { mutableStateOf<YearMonth?>(YearMonth.now()) }
