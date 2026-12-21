@@ -55,20 +55,27 @@ internal fun EntriesPage(
     onEdit: (TransactionRow) -> Unit, onDelete: suspend (Set<Long>) -> Unit, selectionChanged: (Boolean) -> Unit = {}, messages: SnackbarHostState? = null, onAdd: (() -> Unit)? = null
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var history by rememberSaveable { mutableStateOf(false) }
+    var pickerMode by rememberSaveable { mutableIntStateOf(-1) }
+    var customStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    val custom = customStart?.let {
+        ScopeFilter(PeriodMode.CUSTOM, LocalDate.ofEpochDay(it), LocalDate.ofEpochDay(checkNotNull(customEnd)))
+    }
     var yearOnly by rememberSaveable { mutableStateOf<Int?>(null) }
     fun setMonth(value: YearMonth?) {
         yearOnly = null
+        customStart = null
+        customEnd = null
         selectMonth(value)
     }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = entryQuerySaver) { mutableStateOf(EntryQuery()) }
     var advanced by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(searching) { searching = false }
-    val rows = remember(month, yearOnly, state.transactions, state.categories, searching, query) {
+    val rows = remember(month, custom, yearOnly, state.transactions, state.categories, searching, query) {
         if (searching) query.filter(state.transactions, state.categories.associateBy { it.id })
-        else if (yearOnly != null) {
-            val range = ScopeFilter.year(LocalDate.of(checkNotNull(yearOnly), 1, 1))
+        else if (custom != null || yearOnly != null) {
+            val range = custom ?: ScopeFilter.year(LocalDate.of(checkNotNull(yearOnly), 1, 1))
             val days = range.start.toEpochDay()..range.end.toEpochDay()
             state.transactions.filter { it.occurredAtEpochDay in days }
         } else entriesFor(state.transactions, month)
@@ -77,11 +84,11 @@ internal fun EntriesPage(
     var hidden by rememberSaveable { mutableStateOf(false) }
     val groups = remember(rows) { rows.groupBy { it.occurredAtEpochDay } }
     val categories = remember(state.categories) { state.categories.associateBy { it.id } }
-    val focus = month ?: YearMonth.now()
-    var chosen by remember(month, yearOnly, searching, query) { mutableStateOf(emptySet<Long>()) }
+    val focus = custom?.let { YearMonth.from(it.start) } ?: yearOnly?.let { YearMonth.of(it, 1) } ?: month ?: YearMonth.now()
+    var chosen by remember(month, custom, yearOnly, searching, query) { mutableStateOf(emptySet<Long>()) }
     val ids = remember(chosen, rows) { chosen.intersect(rows.mapTo(hashSetOf()) { it.id }) }
     val picking = ids.isNotEmpty()
-    var confirm by remember(month, yearOnly, searching, query) { mutableStateOf<Set<Long>?>(null) }
+    var confirm by remember(month, custom, yearOnly, searching, query) { mutableStateOf<Set<Long>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -133,9 +140,20 @@ internal fun EntriesPage(
                 val controls: @Composable () -> Unit = {
                     Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            PeriodPill(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
-                                "month", true, focus > YearMonth.of(1, 1), focus < YearMonth.of(9999, 12),
-                                { setMonth(focus.plusMonths(it)) }, { choosing = true })
+                            if (custom != null) {
+                                OutlinedButton({ choosing = true }, Modifier.padding(start = 12.dp).testTag("month"),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface.copy(alpha = .88f))) {
+                                    Text("${custom.start} 至\n${custom.end}", textAlign = TextAlign.Center)
+                                }
+                            } else {
+                                val annual = yearOnly != null
+                                PeriodPill(yearOnly?.let { "${it}年" } ?: month?.let { "${it.year}年${it.monthValue}月" } ?: "全部账单",
+                                    "month", !annual,
+                                    if (annual) focus.year > 1 else month != null && focus > YearMonth.of(1, 1),
+                                    if (annual) focus.year < 9999 else month != null && focus < YearMonth.of(9999, 12),
+                                    { if (annual) yearOnly = focus.plusYears(it).year else setMonth(focus.plusMonths(it)) },
+                                    { choosing = true })
+                            }
                         }
                         FilledIconButton({ searching = true }, colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = colors.surface, contentColor = colors.onSurface)) {
@@ -150,6 +168,7 @@ internal fun EntriesPage(
                             Column(Modifier.fillMaxWidth(.59f).padding(start = 22.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val label = when {
+                                        custom != null -> "期间结余"
                                         yearOnly != null -> "年度结余"
                                         month == null -> "累计结余"
                                         month == YearMonth.now() -> "本月结余"
@@ -171,7 +190,7 @@ internal fun EntriesPage(
             if (!picking && messages != null) SnackbarHost(messages, Modifier.testTag("message_host")) {
                 Text(it.visuals.message, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary)
             }
-            key(month, yearOnly, searching, query) {
+            key(month, custom, yearOnly, searching, query) {
                 val list = rememberLazyListState()
                 val clearance = with(LocalDensity.current) { 82.dp.roundToPx() }
                 // 只为与悬浮按钮相交的行留位，列表结束后可滚过按钮。
@@ -271,51 +290,83 @@ internal fun EntriesPage(
         }
     }
     if (choosing) {
-        val now = LocalDate.now()
-        val thisMonth = YearMonth.from(now)
-        EntryRangeSheet(now, yearOnly, month, { choosing = false }, { history = true; choosing = false }) { option ->
-            setMonth(if (option == 0) thisMonth else null)
-            if (option == 1) yearOnly = now.year
+        val active = when {
+            custom != null -> 3
+            yearOnly != null -> 1
+            month == null -> 2
+            else -> 0
+        }
+        EntryRangeSheet(active, { choosing = false }) { option ->
             choosing = false
+            if (option == 2) setMonth(null) else pickerMode = option
         }
     }
-    if (history) {
-        var year by rememberSaveable { mutableIntStateOf(focus.year) }
-        AlertDialog(onDismissRequest = { history = false }, title = {
+    if (pickerMode == 3) {
+        val initial = custom ?: if (yearOnly != null) ScopeFilter.year(focus.atDay(1)) else ScopeFilter.month(focus.atDay(1))
+        var start by rememberSaveable { mutableLongStateOf(initial.start.toEpochDay()) }
+        var end by rememberSaveable { mutableLongStateOf(initial.end.toEpochDay()) }
+        val draft = ScopeFilter(PeriodMode.CUSTOM, LocalDate.ofEpochDay(start), LocalDate.ofEpochDay(end))
+        AlertDialog(onDismissRequest = { pickerMode = -1 }, title = { Text("自定义日期") },
+            text = {
+                PeriodControl(draft) {
+                    start = it.start.toEpochDay()
+                    end = it.end.toEpochDay()
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    setMonth(null)
+                    customStart = start
+                    customEnd = end
+                    pickerMode = -1
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton({ pickerMode = -1 }) { Text("取消") } })
+    } else if (pickerMode >= 0) {
+        val annual = pickerMode == 1
+        var year by rememberSaveable { mutableIntStateOf(if (annual) (focus.year - 4).coerceIn(1, 9988) else focus.year) }
+        val step = if (annual) 12 else 1
+        val limit = if (annual) 9988 else 9999
+        fun accept(value: YearMonth) {
+            if (annual) {
+                setMonth(null)
+                yearOnly = value.year
+            } else setMonth(value)
+            pickerMode = -1
+        }
+        AlertDialog(onDismissRequest = { pickerMode = -1 }, title = {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                IconButton({ year-- }, enabled = year > 1) { Icon(Icons.Default.ChevronLeft, "上一年") }
-                Text("${year}年")
-                IconButton({ year++ }, enabled = year < 9999) { Icon(Icons.Default.ChevronRight, "下一年") }
+                IconButton({ year = (year - step).coerceAtLeast(1) }, enabled = year > 1) {
+                    Icon(Icons.Default.ChevronLeft, if (annual) "上一组年份" else "上一年")
+                }
+                Text(if (annual) "$year–${year + 11}" else "${year}年", fontSize = 20.sp)
+                IconButton({ year = (year + step).coerceAtMost(limit) }, enabled = year < limit) {
+                    Icon(Icons.Default.ChevronRight, if (annual) "下一组年份" else "下一年")
+                }
             }
         }, text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 (1..12).chunked(3).forEach { line ->
                     Row {
                         line.forEach { number ->
-                            val value = YearMonth.of(year, number)
-                            FilterChip(value == month, { setMonth(value); history = false },
-                                { Text("${number}月") }, Modifier.weight(1f).padding(2.dp))
+                            val value = if (annual) YearMonth.of(year + number - 1, 1) else YearMonth.of(year, number)
+                            FilterChip(if (annual) yearOnly == value.year else value == month, { accept(value) },
+                                { Text(if (annual) value.year.toString() else "${number}月") },
+                                Modifier.weight(1f).padding(2.dp))
                         }
                     }
                 }
             }
-        }, confirmButton = { TextButton({ history = false }) { Text("取消") } })
+        }, confirmButton = { Button({ accept(YearMonth.now()) }) { Text(if (annual) "本年" else "本月") } },
+            dismissButton = { TextButton({ pickerMode = -1 }) { Text("取消") } })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntryRangeSheet(now: LocalDate, year: Int?, month: YearMonth?, close: () -> Unit,
-                            history: () -> Unit, select: (Int) -> Unit) {
+private fun EntryRangeSheet(active: Int, close: () -> Unit, select: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val titles = listOf("本月（${now.year}年${now.monthValue}月）", "今年（${now.year}年）", "全部")
-    val active = when {
-        year == now.year -> 1
-        year != null -> -1
-        month == null -> 2
-        month == YearMonth.from(now) -> 0
-        else -> -1
-    }
+    val titles = listOf("月度", "年度", "全部", "自定义日期")
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -334,7 +385,6 @@ private fun EntryRangeSheet(now: LocalDate, year: Int?, month: YearMonth?, close
                     }
                 }
             }
-            TextButton(history, Modifier.align(Alignment.CenterHorizontally)) { Text("指定年月") }
             FilledTonalButton(close, Modifier.fillMaxWidth().padding(bottom = 18.dp).heightIn(min = 54.dp)) { Text("取消") }
         }
     }

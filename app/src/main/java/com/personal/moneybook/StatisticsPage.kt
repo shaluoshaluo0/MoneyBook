@@ -58,7 +58,7 @@ internal fun PeriodControl(date: ScopeFilter, change: (ScopeFilter) -> Unit) {
         PeriodPicker(day, month, { choosing = 0 }) { set(it); choosing = 0 }
     } else if (choosing != 0) {
         val start = choosing == 1
-        val picker = rememberDatePickerState(DatePickerDate.toMillis(if (start) day else date.end))
+        val picker = rememberDatePickerState(DatePickerDate.toMillis(if (start) day else date.end), yearRange = 1..9999)
         val chosen = picker.selectedDateMillis?.let(DatePickerDate::fromMillis)
         val valid = chosen != null && (if (start) chosen <= date.end else chosen >= day)
         DatePickerDialog(onDismissRequest = { choosing = 0 }, confirmButton = {

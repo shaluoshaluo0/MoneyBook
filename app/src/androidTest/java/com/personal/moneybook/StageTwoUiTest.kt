@@ -113,7 +113,7 @@ class StageTwoUiTest {
         shot("01")
         tag("month").performClick()
         shot("02")
-        rule.onNodeWithText("指定年月").performClick()
+        tag("range_0").performClick()
         rule.onNodeWithContentDescription("上一年").performClick()
         rule.onNodeWithText("12月").performClick()
         tag("CNY_收入").assertTextContains("¥0.00")
@@ -126,6 +126,7 @@ class StageTwoUiTest {
         tag("CNY_支出").assertTextContains("¥20.00")
         tag("month").performClick()
         tag("range_0").performClick()
+        rule.onNodeWithText("本月").performClick()
         tag("month").assertTextContains("${today.year}年${today.monthValue}月")
         assertTrue(state.accounts.all { it.balanceMinor == 8000L })
     }
