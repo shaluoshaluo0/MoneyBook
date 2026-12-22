@@ -11,6 +11,7 @@ import com.personal.moneybook.data.MoneyBookDatabase
 import com.personal.moneybook.data.TransactionDraft
 import com.personal.moneybook.data.TransactionRow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,10 +49,19 @@ class MoneyBookViewModel(
     val state: StateFlow<DashboardState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 val ledgerId = repository.initialize()
                 activeLedgerId.value = ledgerId
+                launch {
+                    try {
+                        LocalBackup(application, exchange).reconcile()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        _state.update { it.copy(error = "请在自动备份设置中重新保存备份任务") }
+                    }
+                }
                 activeLedgerId.filterNotNull().collectLatest { current ->
                 combine(
                     repository.observeBalances(current),
@@ -63,6 +73,7 @@ class MoneyBookViewModel(
                 }.collect { _state.value = it }
                 }
             } catch (exception: Exception) {
+                if (exception is CancellationException) throw exception
                 _state.update { it.copy(loading = false, error = exception.message ?: "本地数据初始化失败") }
             }
         }

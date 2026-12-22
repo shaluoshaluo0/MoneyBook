@@ -14,6 +14,16 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.*
 
+internal fun backupDue(frequency: String, last: ZonedDateTime, now: ZonedDateTime): Boolean {
+    val due = when (frequency) {
+        "每天" -> last.plusDays(1)
+        "每周" -> last.plusWeeks(1)
+        "每月" -> last.plusMonths(1)
+        else -> return false
+    }
+    return !now.isBefore(due)
+}
+
 internal class DirectoryFailure(message: String) : Exception(message)
 
 internal fun ActivityResult.directoryUri(): Uri? = runCatching {
@@ -34,6 +44,11 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         if (!enabled) scheduler.cancel(512)
         else check(scheduler.schedule(JobInfo.Builder(512,ComponentName(context,BackupService::class.java))
             .setPeriodic(12*3600000L).setPersisted(true).build()) == JobScheduler.RESULT_SUCCESS)
+    }
+
+    suspend fun reconcile() = lock.withLock {
+        val enabled = local.contains("tree") && (exchange.db.exchangeDao().settings() ?: Preferences()).frequency != "关闭"
+        if (enabled != (scheduler.getPendingJob(512) != null)) schedule(enabled)
     }
 
     fun load(uri: Uri): Archive {
@@ -96,7 +111,7 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         return uri.toString()
     }
 
-    private fun validateTree(tree: Uri) {
+    internal fun validateTree(tree: Uri) {
         try {
             if (resolver.persistedUriPermissions.none { it.uri == tree && it.isWritePermission && it.isReadPermission })
                 throw DirectoryFailure("目录持久读写授权已失效，请重新选择目录。")
@@ -151,13 +166,7 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         val prefs = exchange.db.exchangeDao().settings() ?: Preferences()
         if (!force) {
             val last = Instant.ofEpochMilli(local.getLong("last",0)).atZone(ZoneId.systemDefault())
-            val due = when (prefs.frequency) {
-                "每天" -> last.plusDays(1)
-                "每周" -> last.plusWeeks(1)
-                "每月" -> last.plusMonths(1)
-                else -> return@withLock ""
-            }
-            if (ZonedDateTime.now() < due) return@withLock ""
+            if (!backupDue(prefs.frequency, last, ZonedDateTime.now())) return@withLock ""
         }
         val target = local.getString("tree",null)?.let(Uri::parse)
         try {
@@ -167,10 +176,12 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             val name = context.outputName("自动备份")
             val file = checkNotNull(DocumentsContract.createDocument(resolver,root,"application/zip",name))
             val digest = write(file,exchange.snapshot())
+            currentCoroutineContext().ensureActive()
             val history = local.getString("history","").orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
             val actual = context.savedFile(file)
             history.add(0,"${actual.name ?: name}|$digest|$file")
             for (entry in history.drop(prefs.retention)) {
+                currentCoroutineContext().ensureActive()
                 val old = Uri.parse(entry.substringAfterLast('|'))
                 if (old == file || old.authority != tree.authority || DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) continue
                 runCatching {
@@ -187,6 +198,7 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
             actual.description()
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             val failure = e as? DirectoryFailure ?: DirectoryFailure("自动备份失败，请重新授权目录并检查可用空间。")
             local.edit().putString("error",failure.message).apply()
             throw failure
@@ -201,7 +213,8 @@ class BackupService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         job = CoroutineScope(Dispatchers.IO).launch {
             val db = Room.databaseBuilder(applicationContext,MoneyBookDatabase::class.java,"moneybook.db")
-                .addMigrations(MoneyBookDatabase.MIGRATION_4_5, MoneyBookDatabase.MIGRATION_5_6).build()
+                .addMigrations(MoneyBookDatabase.MIGRATION_1_2, MoneyBookDatabase.MIGRATION_2_3,
+                    MoneyBookDatabase.MIGRATION_3_4, MoneyBookDatabase.MIGRATION_4_5, MoneyBookDatabase.MIGRATION_5_6).build()
             try {
                 LocalBackup(applicationContext,Exchange(db)).auto(false)
             } catch (_: Exception) {

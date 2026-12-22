@@ -19,7 +19,7 @@ check_phase() {
   echo "升级检查通过 $phase versionCode=$expected"
 }
 
-test "$code" = 29
+test "$code" = 30
 if [[ ${1:-} == fresh ]]; then
   adb install -t inputs/current.apk
   adb install -t inputs/instrumentation.apk
@@ -27,6 +27,17 @@ if [[ ${1:-} == fresh ]]; then
   adb shell run-as "$package" mkdir -p files
   adb shell -T run-as "$package" sh -c "'cat > files/stage5.zip'" < "$RUNNER_TEMP/stage5.zip"
   check_phase restoreFixture "$code"
+  # 仅在新建的隔离模拟器内，待三个写入路径进入未提交状态后强制关闭。
+  adb shell am instrument -w -e upgradePhase interruptWrite -e class "$package.data.UpgradePersistenceTest" "$package.test/androidx.test.runner.AndroidJUnitRunner" > "$RUNNER_TEMP/interrupt.log" &
+  writer=$!
+  for i in {1..60}; do
+    if adb shell run-as "$package" test -f files/interrupt-ready; then break; fi
+    sleep 1
+  done
+  adb shell run-as "$package" test -f files/interrupt-ready
+  adb shell am force-stop "$package"
+  wait "$writer" || true
+  check_phase verifyInterrupted "$code"
   exit 0
 fi
 previous="$stage/test6.apk"
@@ -76,7 +87,9 @@ adb install -r -t inputs/test27.apk
 check_phase after 27
 adb install -r -t inputs/test28.apk
 check_phase after 28
-check_phase setTheme 28
+adb install -r -t inputs/test29.apk
+check_phase after 29
+check_phase setTheme 29
 adb install -r -t inputs/current.apk
 check_phase after "$code"
 check_phase checkTheme "$code"

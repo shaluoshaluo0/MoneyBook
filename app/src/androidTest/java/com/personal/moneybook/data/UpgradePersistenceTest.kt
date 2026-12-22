@@ -2,6 +2,7 @@ package com.personal.moneybook.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
@@ -30,8 +31,47 @@ class UpgradePersistenceTest {
         } else {
             val prefs = context.getSharedPreferences("appearance_and_notifications", Context.MODE_PRIVATE)
             when (phase) {
-                "setTheme" -> check(prefs.edit().putString("appearance","深色").commit())
+                "interruptWrite", "verifyInterrupted" -> runBlocking {
+                    val name = "isolated-interrupt-30.db"
+                    if (phase == "interruptWrite") check(!context.getDatabasePath(name).exists())
+                    val db = open(context,name)
+                    val repo = LedgerRepository(db)
+                    val ex = Exchange(db)
+                    try {
+                        if (phase == "interruptWrite") {
+                            val id = repo.initialize()
+                            repo.saveAccount(null,"合成","CNY",123)
+                            val before = ex.snapshot()
+                            db.withTransaction {
+                                repo.saveTransaction(id,TransactionDraft(null,"expense",100,1,1,LocalDate.now()))
+                                val rows = BillCsv.read(("日期时间,一级分类,金额,备注\n"+"20261201,测试,-1,模拟\n".repeat(1001)).reader()).toList()
+                                ex.commit(ex.preview(id,"模拟.csv",rows,BillCsv.simple.withIndex().associate { it.value to it.index },null,false,true,false))
+                                ex.replace(ex.snapshot(),before.copy(accounts=before.accounts.map { it.copy(openingBalanceMinor=456) }))
+                                java.io.File(context.filesDir,"interrupt-ready").writeText("ready")
+                                kotlinx.coroutines.delay(90000)
+                                error("未收到强制关闭")
+                            }
+                        } else {
+                            val result = ex.snapshot()
+                            assertEquals(123L,result.accounts.single().openingBalanceMinor)
+                            assertTrue(result.bills.isEmpty() && result.batches.isEmpty() && result.sources.isEmpty())
+                            assertEquals(11,result.categories.size)
+                        }
+                    } finally { db.close() }
+                }
+                "setTheme" -> {
+                    check(prefs.edit().putString("appearance","深色").commit())
+                    val scheduler = checkNotNull(context.getSystemService(android.app.job.JobScheduler::class.java))
+                    val service = android.content.ComponentName(context,"com.personal.moneybook.BackupService")
+                    val job = android.app.job.JobInfo.Builder(512,service).setPeriodic(43200000L).setPersisted(true).build()
+                    assertEquals(android.app.job.JobScheduler.RESULT_SUCCESS, scheduler.schedule(job))
+                }
                 "checkTheme" -> {
+                    val scheduler = checkNotNull(context.getSystemService(android.app.job.JobScheduler::class.java))
+                    val job = checkNotNull(scheduler.getPendingJob(512))
+                    assertTrue(job.isPersisted && job.isPeriodic)
+                    assertEquals(43200000L, job.intervalMillis)
+                    scheduler.cancel(512)
                     assertEquals("深色", prefs.getString("appearance",null))
                     androidx.test.core.app.ActivityScenario.launch(com.personal.moneybook.MainActivity::class.java).use {
                         it.recreate()

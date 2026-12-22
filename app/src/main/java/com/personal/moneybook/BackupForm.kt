@@ -36,7 +36,11 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
     LaunchedEffect(tree) {
         tree?.let {
             folder = withContext(Dispatchers.IO) {
-                runCatching { context.savedFile(treeRoot(Uri.parse(it)),true).location }
+                runCatching {
+                    val uri = Uri.parse(it)
+                    service.validateTree(uri)
+                    context.savedFile(treeRoot(uri),true).location
+                }
                     .getOrDefault("目录已失效，请重新选择")
             }
         }

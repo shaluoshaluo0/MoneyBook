@@ -35,7 +35,7 @@ class ExchangeTest {
             ex.commit(preview)
             assertFalse(plan().summary().contains("自动修正"))
             assertEquals(700L,repo.observeBalances(ledger).first().single { it.name=="合成卡" }.balanceMinor)
-            val bills = db.transactionDao().observeRowsByLedger(ledger).first()
+            val bills = repo.observeTransactions(ledger).first()
             val cats = ex.snapshot().categories
             val stats = Statistics(ScopeFilter.month(java.time.LocalDate.of(2026,12,1)),cats,bills)
             assertEquals("10.00",stats.income.display("CNY"))
@@ -282,7 +282,7 @@ class ExchangeTest {
                 val saved = ex.snapshot()
                 start = System.nanoTime()
                 csv.bufferedWriter().use {
-                    CsvExport.write(it,db.transactionDao().observeRowsByLedger(id).first(),saved.categories,CsvExport.formats.first())
+                    CsvExport.write(it,repo.observeTransactions(id).first(),saved.categories,CsvExport.formats.first())
                 }
                 measure("导出",csv.length())
                 assertEquals(size+1,csv.bufferedReader().use { BillCsv.read(it).count() })

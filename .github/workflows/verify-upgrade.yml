@@ -38,11 +38,15 @@ jobs:
           unzip -q "$RUNNER_TEMP/input.zip" code commit current.bin previous.bin instrumentation.bin -d inputs
           test "$(cat inputs/commit)" = "$sha"
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - name: 核实 test.6、test.7、test.8、test.9 、test.10 、test.11 、test.12 、test.13 、test.14、test.15、test.16 、test.17、test.18 、test.19、test.21、test.22 、test.23、test.24、test.25、test.26、test.27 和 test.28 原始交付包
+      - name: 核实 test.6、test.7、test.8、test.9 、test.10 、test.11 、test.12 、test.13 、test.14、test.15、test.16 、test.17、test.18 、test.19、test.21、test.22 、test.23、test.24、test.25、test.26、test.27、test.28 和 test.29 原始交付包
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(cat inputs/code)" = 29
+          test "$(cat inputs/code)" = 30
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17465194966/zip" > "$RUNNER_TEMP/test29.zip"
+          echo "5cf5406b5d3db333ff6571ae018e5d37b73b3ec997e1f4ba96ef3128955995d8  $RUNNER_TEMP/test29.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/test29.zip" app-debug.apk > inputs/test29.apk
+          echo "3b71931321b6e350a7a8c4eeba53c4330627d8e4233dd3783764ce34852dcfef  inputs/test29.apk" | sha256sum --check
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17458992194/zip" > "$RUNNER_TEMP/test28.zip"
           echo "5065ec69c1f335f26c22687656763ce71aaf6e36883d5711be6228f0d5ba9631  $RUNNER_TEMP/test28.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/test28.zip" app-debug.apk > inputs/test28.apk

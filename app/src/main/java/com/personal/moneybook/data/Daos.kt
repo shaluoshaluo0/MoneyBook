@@ -91,9 +91,8 @@ interface TransactionDao {
         c.name AS categoryName
         FROM `transactions` t JOIN accounts a ON a.id = t.accountId
         LEFT JOIN categories c ON c.id = t.categoryId
-        WHERE t.ledgerId = :ledgerId
-        ORDER BY t.occurredAtEpochDay DESC, t.secondOfDay DESC, t.id DESC""")
-    fun observeRowsByLedger(ledgerId: Long): Flow<List<TransactionRow>>
+        WHERE t.ledgerId = :ledgerId""")
+    fun observeUnsortedRows(ledgerId: Long): Flow<List<TransactionRow>>
 
     @Query("SELECT * FROM `transactions` WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?

@@ -178,6 +178,7 @@ shell("wm", "dismiss-keyguard")
 open_settings()
 backup()
 assert len(archives("B")) == 4 and b < archives("B") and a == archives("A")
+assert "512" in shell("dumpsys","jobscheduler",PACKAGE)
 print("模拟器重启后持久授权有效，实际写入 B 并保留 A")
 
 click("返回")
@@ -204,3 +205,43 @@ assert len(archives("A")) == 5 and not first.intersection(archives("A"))
 assert "keep.txt" in shell("ls","-1",FOLDERS["A"])
 assert before == archives("B")
 print("保留五份有效备份，其他目录和非备份文件未受影响")
+
+# 隔离目录改名使原 URI 失效，检查失败路径不会清理历史文件。
+preserved = archives("A")
+shell("mv", FOLDERS["A"], "/sdcard/isolatedMoved")
+click("立即备份", True)
+assert any("目录" in n.get("text","") or "授权" in n.get("text","") for n in nodes())
+click("确定")
+shell("mv", "/sdcard/isolatedMoved", FOLDERS["A"])
+assert preserved == archives("A") and before == archives("B")
+print("失效目录写入失败后所有历史摘要保持一致",flush=True)
+
+# 从系统下载目录通过 DocumentsUI 选择合成 CSV，每行备注不同。
+path = "/sdcard/Download/MB30.csv"
+with open("MB30.csv","w",encoding="utf-8") as output:
+    output.write("日期时间,一级分类,金额,备注\n")
+    for index in range(100000):
+        output.write(f"20261201,合成分类,-1.00,模拟{index}\n")
+adb("push","MB30.csv",path)
+shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file://"+path)
+click("返回")
+click("CSV 账单导入",True)
+click("选择 CSV 文件",True)
+idle_picker()
+if find(nodes(),"MB30.csv") is None:
+    click("Show roots|显示根目录|Open navigation drawer|.*:id/home")
+    click("Downloads|下载|下载内容")
+click("MB30.csv")
+time.sleep(5)
+click("预览导入",True)
+time.sleep(8)
+click("确认导入",True)
+click("导入")
+for _ in range(20):
+    if find(nodes(),"(?s).*导入成功.*"):
+        break
+else:
+    raise AssertionError("未检测到十万笔导入完成")
+click("确定")
+assert find(nodes(),"(?s).*当前导入账单 100000 笔.*")
+print("十万行系统选择器导入并核对笔数通过")
