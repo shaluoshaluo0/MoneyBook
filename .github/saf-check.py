@@ -288,11 +288,11 @@ finally:
     import_action("确认导入")
     click("导入")
     for _ in range(20):
-        if find(nodes(),"(?s).*导入成功.*"):
+        if find(nodes(),"(?s).*导入成功.*") is not None:
             break
     else:
-        raise AssertionError("未检测到十万笔导入完成")
+        raise AssertionError(("未检测到十万笔导入完成",[n.get("text") for n in nodes()][:40]))
     click("确定")
     time.sleep(2)
-    assert find(nodes(),"(?s).*当前导入账单 100000 笔.*")
+    assert find(nodes(),"(?s).*当前导入账单 100000 笔.*") is not None
     print("十万行系统选择器导入并核对笔数通过",flush=True)
