@@ -3,7 +3,6 @@ package com.personal.moneybook.data
 import androidx.room.withTransaction
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 
@@ -39,11 +38,7 @@ class LedgerRepository(private val database: MoneyBookDatabase) {
     fun observeBalances(ledgerId: Long): Flow<List<AccountBalance>> = accounts.observeBalances(ledgerId)
     fun observeCategories(): Flow<List<CategoryEntity>> = categories.observeAll()
     fun observeTransactions(ledgerId: Long): Flow<List<TransactionRow>> =
-        // 避免大结果集跨 CursorWindow 时多次执行联表排序。空时间排在当天最后。
-        transactions.observeUnsortedRows(ledgerId).map { rows ->
-            rows.sortedWith(compareByDescending<TransactionRow> { it.occurredAtEpochDay }
-                .thenByDescending { it.secondOfDay }.thenByDescending { it.id })
-        }.flowOn(Dispatchers.Default)
+        database.transactionSnapshots(ledgerId).flowOn(Dispatchers.Default)
 
     // SQLite 的整数加法越界会提升为 REAL，必须在事务提交前检查整数净额和余额。
     internal suspend fun checkBalance(accountId: Long) {

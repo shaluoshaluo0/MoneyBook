@@ -100,7 +100,9 @@ internal fun MoneyBookApp(viewModel: MoneyBookViewModel, currentDate: () -> Loca
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var screen by rememberSaveable { mutableStateOf(AppScreen.Entries) }
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val editTransaction = state.transactions.firstOrNull { it.id == editId }
+    val editTransaction = remember(editId, state.transactions) {
+        editId?.let { id -> state.transactions.firstOrNull { it.id == id } }
+    }
     var month by rememberSaveable { mutableStateOf<YearMonth?>(YearMonth.now()) }
 
     var savingTransaction by remember { mutableStateOf(false) }

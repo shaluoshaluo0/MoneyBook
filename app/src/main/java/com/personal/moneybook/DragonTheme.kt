@@ -215,7 +215,7 @@ internal fun FittedText(value: String, modifier: Modifier, size: Int, color: Col
             val width = measurer.measure(value, style, softWrap = false).size.width.coerceAtLeast(1)
             val target = (constraints.maxWidth - 2).coerceAtLeast(1)
             var font = size * minOf(1f, target.toFloat() / width)
-            while (font > 1f && measurer.measure(value, style.copy(fontSize = font.sp), softWrap = false).size.width > target) {
+            while (width > target && font > 1f && measurer.measure(value, style.copy(fontSize = font.sp), softWrap = false).size.width > target) {
                 font -= .25f
             }
             font.coerceAtLeast(1f)

@@ -43,9 +43,9 @@ data class Bar(val period: Int, val first: BigDecimal, val second: BigDecimal? =
 class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, source: List<TransactionRow>) {
     val byId = categories.associateBy { it.id }
     private val days = filter.start.toEpochDay()..filter.end.toEpochDay()
-    private val rows = source.filter {
+    private val rows = source.within(days).filter {
         it.currencyCode == filter.currency &&
-            (filter.account == null || filter.account == it.accountId) && it.occurredAtEpochDay in days
+            (filter.account == null || filter.account == it.accountId)
     }
     private fun List<TransactionRow>.total() = sumOf { it.amountMinor.toBigDecimal() }
     private val kinds = rows.groupBy { it.kind }

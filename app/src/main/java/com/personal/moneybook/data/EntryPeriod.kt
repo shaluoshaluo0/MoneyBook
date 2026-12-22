@@ -27,5 +27,5 @@ fun entriesFor(rows: List<TransactionRow>, month: YearMonth?): List<TransactionR
     if (month == null) return rows
     val start = month.atDay(1).toEpochDay()
     val end = month.plusMonths(1).atDay(1).toEpochDay()
-    return rows.filter { it.occurredAtEpochDay in start until end }
+    return rows.within(start until end)
 }

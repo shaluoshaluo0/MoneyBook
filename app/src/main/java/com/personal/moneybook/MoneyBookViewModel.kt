@@ -64,8 +64,8 @@ class MoneyBookViewModel(
                 }
                 activeLedgerId.filterNotNull().collectLatest { current ->
                 combine(
-                    repository.observeBalances(current),
-                    repository.observeCategories(),
+                    repository.observeBalances(current).distinctUntilChanged(),
+                    repository.observeCategories().distinctUntilChanged(),
                     repository.observeTransactions(current).distinctUntilChanged().flowOn(Dispatchers.Default),
                     database.ledgerDao().observeActive()
                 ) { accounts, categories, transactions, ledgers ->

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,7 @@ internal fun RecurringPage(state: DashboardState, vm: MoneyBookViewModel, exit: 
     fun enable(value: Boolean) { notify = value; settings.edit().putBoolean("notify",value).apply() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { enable(it) }
     val scope = rememberCoroutineScope()
-    val rules by vm.recurring.rules.collectAsState(emptyList())
+    val rules by vm.recurring.rules.collectAsStateWithLifecycle(emptyList())
     var editing by remember { mutableStateOf<RecurringBill?>(null) }
     var form by remember { mutableStateOf(false) }
     var period by remember { mutableStateOf(BillFrequency.MONTHLY) }

@@ -78,6 +78,8 @@ class UpgradePersistenceTest {
                     } finally { db.close() }
                 }
                 "setTheme" -> {
+                    check(context.getSharedPreferences("local_backup", Context.MODE_PRIVATE)
+                        .edit().putString("history", "[]").commit())
                     check(prefs.edit().putString("appearance","深色").commit())
                     val scheduler = checkNotNull(context.getSystemService(android.app.job.JobScheduler::class.java))
                     val service = android.content.ComponentName(context,"com.personal.moneybook.BackupService")
@@ -85,6 +87,8 @@ class UpgradePersistenceTest {
                     assertEquals(android.app.job.JobScheduler.RESULT_SUCCESS, scheduler.schedule(job))
                 }
                 "checkTheme" -> {
+                    assertEquals("[]", context.getSharedPreferences("local_backup", Context.MODE_PRIVATE)
+                        .getString("history", null))
                     val scheduler = checkNotNull(context.getSystemService(android.app.job.JobScheduler::class.java))
                     val job = checkNotNull(scheduler.getPendingJob(512))
                     assertTrue(job.isPersisted && job.isPeriodic)

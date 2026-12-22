@@ -11,7 +11,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -37,9 +37,15 @@ jobs:
           cache-disabled: true
       - name: 用相同的测试代码编译两个版本
         run: |
-          git worktree add --detach "$RUNNER_TEMP/base" 672c3057b32927b54c8a78bfdbbdf99f516755a6
+          git worktree add --detach "$RUNNER_TEMP/base" 609ad524354cf92945dfeff55f12daf1d8c03977
+          tests=app/src/androidTest/java/com/personal/moneybook
+          cp "$tests"/{LedgerProfileTest,ScrollProfileTest}.kt "$RUNNER_TEMP/base/$tests/"
           for dir in "$RUNNER_TEMP/base" "$GITHUB_WORKSPACE"; do
             cd "$dir"
+            # 两侧仅在此独立工作区统计实际构造的明细行，产物不用于交付。
+            file=app/src/main/java/com/personal/moneybook/data/Entities.kt
+            sed -i '/^data class TransactionRow(/,$ { /^)/s/^)$/) { init { created.incrementAndGet() }; companion object { @JvmField val created = java.util.concurrent.atomic.AtomicInteger() } }/; }' "$file"
+            grep -q created "$file"
             bash ./gradlew assembleDebug assembleDebugAndroidTest
           done
           cat > "$RUNNER_TEMP/compare.sh" <<'SCRIPT'
@@ -53,12 +59,29 @@ jobs:
           for pass in A1 B1 B2 A2; do
             dir="$GITHUB_WORKSPACE"
             if [[ $pass == A* ]]; then dir="$RUNNER_TEMP/base"; fi
+            if [[ $pass != A1 ]]; then
+              adb uninstall "$package.test"
+              adb uninstall "$package"
+            fi
             adb install -r -t -d "$dir/app/build/outputs/apk/debug/app-debug.apk"
             adb install -r -t -d "$dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+            for n in 1000 10000 50000 100000; do
+              adb shell am instrument -w -e profileSize "$n" -e class "$package.LedgerProfileTest" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee result.txt
+              grep -F 'OK (1 test)' result.txt
+              adb shell am force-stop "$package"
+              adb shell run-as "$package" cp "databases/profile-$n.db" databases/moneybook.db
+              for i in 1 2 3; do
+                adb shell am start -S -W -n "$package/.MainActivity" | awk -v n="$n" '/TotalTime/ {print n "," $2}' >> "samples/$pass-cold.csv"
+                sleep 2
+                adb shell am force-stop "$package"
+              done
+              adb shell run-as "$package" rm -f databases/moneybook.db databases/moneybook.db-shm databases/moneybook.db-wal
+            done
+            adb exec-out run-as "$package" cat files/ledger.csv > "samples/$pass-ledger.csv"
             adb shell am instrument -w -e additionalTestOutputDir /data/user/0/$package/files/$pass -e class "$package.ScrollProfileTest" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee result.txt
             grep -F 'OK (1 test)' result.txt
             adb exec-out run-as "$package" cat "files/$pass/scroll.csv" > "samples/$pass.csv"
-            test "$(wc -l < "samples/$pass.csv")" = 19
+            test "$(wc -l < "samples/$pass.csv")" = 25
           done
           SCRIPT
       - name: 在同一隔离模拟器交替采样
@@ -72,6 +95,7 @@ jobs:
           emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash "$RUNNER_TEMP/compare.sh"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: paired-scroll
           path: samples/*.csv

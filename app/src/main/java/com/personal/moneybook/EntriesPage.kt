@@ -110,7 +110,7 @@ internal fun EntriesPage(
         val calculate: () -> EntryList = {
             EntryList(when {
                 search != null -> search.filter(source, searchCategories)
-                days != null -> source.filter { it.occurredAtEpochDay in days }
+                days != null -> source.within(days)
                 else -> entriesFor(source, month)
             })
         }
@@ -136,8 +136,14 @@ internal fun EntriesPage(
     val focus = custom?.let { YearMonth.from(it.start) } ?: yearOnly?.let { YearMonth.of(it, 1) } ?: month ?: YearMonth.now()
     var chosen by remember(month, custom, yearOnly, searching, query) { mutableStateOf(emptySet<Long>()) }
     val ids = if (chosen.isEmpty() || result == null) emptySet() else {
-        val available = remember(result) { rows.mapTo(hashSetOf()) { it.id } }
-        remember(chosen, available) { chosen.intersect(available) }
+        remember(chosen, result) {
+            val found = hashSetOf<Long>()
+            for (row in rows) {
+                if (row.id in chosen) found.add(row.id)
+                if (found.size == chosen.size) break
+            }
+            found
+        }
     }
     val picking = ids.isNotEmpty()
     var confirm by remember(month, custom, yearOnly, searching, query) { mutableStateOf<Set<Long>?>(null) }

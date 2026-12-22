@@ -92,7 +92,15 @@ interface TransactionDao {
         FROM `transactions` t JOIN accounts a ON a.id = t.accountId
         LEFT JOIN categories c ON c.id = t.categoryId
         WHERE t.ledgerId = :ledgerId""")
-    fun observeUnsortedRows(ledgerId: Long): Flow<List<TransactionRow>>
+    suspend fun allRows(ledgerId: Long): List<TransactionRow>
+
+    @Query("""SELECT t.id, t.kind, t.amountMinor, t.currencyCode, t.accountId,
+        t.categoryId, t.occurredAtEpochDay, t.secondOfDay, t.note, a.name AS accountName,
+        c.name AS categoryName
+        FROM `transactions` t JOIN accounts a ON a.id = t.accountId
+        LEFT JOIN categories c ON c.id = t.categoryId
+        WHERE t.ledgerId = :ledgerId AND t.id IN (:ids)""")
+    suspend fun changedRows(ledgerId: Long, ids: List<Long>): List<TransactionRow>
 
     @Query("SELECT * FROM `transactions` WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?

@@ -56,7 +56,7 @@ class ScrollProfileTest {
         val low = bounds.heightPixels * 4 / 5
         val high = bounds.heightPixels * 2 / 5
         fun drag(from: Int, to: Int) {
-            val pipe = device.executeShellCommand("input swipe $x $from $x $to 900")
+            val pipe = device.executeShellCommand("input swipe $x $from $x $to 260")
             android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe).use { it.readBytes() }
             rule.waitForIdle()
         }
