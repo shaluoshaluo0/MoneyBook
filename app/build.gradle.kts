@@ -53,6 +53,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // 仪器测试需要 Compose 宿主，固定签名交付包不应暴露预览和测试入口。
+    if (providers.gradleProperty("moneybookUnsigned").orNull != "true") {
+        debugImplementation(libs.androidx.compose.ui.tooling)
+        debugImplementation("androidx.compose.ui:ui-test-manifest")
+    }
 }
