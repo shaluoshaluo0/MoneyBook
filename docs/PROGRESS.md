@@ -1,8 +1,8 @@
 # 开发进度
 
-## test.30 稳定性检查（进行中）
+## test.30 发布前稳定性检查
 
-补齐后台备份迁移、调度检查和日历边界测试，改在后台排序明细。新增隔离强停验收，尚待 CI 和固定签名验证。
+应用源 2f51a5f，公开签名记录 d446413。修复备份保留数量跨目录计算、后台迁移不全和目录失效提示，后台排序与合并明细，移除测试交付包中的预览及测试宿主入口。数据库版本保持 6。[完整 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51071153287) 通过 34 项单元测试、68 项仪器测试、Lint（40 条警告）。[备份、十万行系统导入和小屏检查](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51071153234)及[固定签名升级](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51074853672)通过。桌面测试包 SHA-256 为 `c903ae93d8de5e0717342b06f57e4f516471b6c3ddfe47e70f865c8ddf42e0b9`。未操作真实账本，未构建正式版。详见[分级审查和未实测范围](TEST30.md)。
 
 ## test.29 首次记账、数据安全与性能
 
