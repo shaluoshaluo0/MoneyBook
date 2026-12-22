@@ -31,6 +31,24 @@ class UpgradePersistenceTest {
         } else {
             val prefs = context.getSharedPreferences("appearance_and_notifications", Context.MODE_PRIVATE)
             when (phase) {
+                "revokeTestDirectory" -> runBlocking {
+                    check(android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk"))
+                    val db = open(context,"moneybook.db")
+                    try {
+                        val service = com.personal.moneybook.LocalBackup(context,Exchange(db))
+                        val tree = android.net.Uri.parse(checkNotNull(service.local.getString("tree",null)))
+                        check(android.provider.DocumentsContract.getTreeDocumentId(tree) == "primary:AAAMB14A")
+                        val old = service.local.getString("history",null)
+                        for (flag in listOf(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) {
+                            context.contentResolver.releasePersistableUriPermission(tree,flag)
+                            val failure = runCatching { service.auto(true) }.exceptionOrNull()
+                            check(failure is com.personal.moneybook.DirectoryFailure)
+                            check(service.local.getString("error",null)?.contains("授权") == true)
+                            assertEquals(old,service.local.getString("history",null))
+                        }
+                    } finally { db.close() }
+                }
                 "interruptWrite", "verifyInterrupted" -> runBlocking {
                     val name = "isolated-interrupt-30.db"
                     if (phase == "interruptWrite") check(!context.getDatabasePath(name).exists())

@@ -35,7 +35,7 @@ jobs:
           validate-wrappers: true
           cache-disabled: true
       - name: 在启动模拟器前编译应用及测试
-        run: bash ./gradlew assembleDebug
+        run: bash ./gradlew assembleDebug assembleDebugAndroidTest
       - run: python3 -m pip install Pillow
       - name: 使用系统选择器验证自动备份换目录
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
@@ -47,3 +47,20 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: python3 .github/saf-check.py
+      - name: 安卓 8 小屏幕大字体首次记账检查
+        if: always()
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          avd-name: small26
+          api-level: 26
+          target: google_apis
+          arch: x86
+          disable-linux-hw-accel: false
+          emulator-options: -skin 720x1280 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: bash .github/small-screen.sh
+      - name: 保存小屏幕截图
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: small-screen
+          path: small-*.png

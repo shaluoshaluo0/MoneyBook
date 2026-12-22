@@ -52,9 +52,19 @@ def click(pattern, scroll=False):
 
 def open_settings():
     shell("am", "start", "-W", "-n", PACKAGE+"/.MainActivity")
-    click("我的")
-    click("数据管理")
-    click("自动备份设置", True)
+    time.sleep(3)
+    for _ in range(6):
+        items = nodes()
+        if find(items,"自动备份设置") is not None or find(items,"CSV 账单导入") is not None:
+            click("自动备份设置",True)
+            return
+        target = find(items,"数据管理")
+        if target is None:
+            target = find(items,"我的")
+        if target is not None:
+            tap(target)
+        time.sleep(1)
+    raise AssertionError("无法进入数据管理")
 
 
 def idle_picker():
@@ -127,7 +137,9 @@ click("跟随系统")
 click("数据管理")
 click("自动备份设置",True)
 choose("A")
-assert not archives("A")
+backup()
+original_a = archives("A")
+assert len(original_a) == 1
 click("从内部存储根目录重新选择")
 idle_picker()
 shell("input", "keyevent", "BACK")
@@ -142,11 +154,11 @@ for _ in range(30):
         break
 time.sleep(2)
 b = archives("B")
-assert len(b) == 1 and not archives("A")
+assert len(b) == 1 and archives("A") == original_a
 print("根目录入口换至 B 后触发到期系统任务，实际写入 B", flush=True)
 backup()
 b = archives("B")
-assert len(b) == 2 and not archives("A")
+assert len(b) == 2 and archives("A") == original_a
 print("立即备份也写入 B", flush=True)
 a = archives("A")
 shell("am", "force-stop", PACKAGE)
@@ -194,7 +206,7 @@ click("保存设置", True)
 click("确定")
 before = archives("B")
 backup()
-assert len(archives("A")) == 1 and before == archives("B")
+assert len(archives("A")) == 2 and original_a < archives("A") and before == archives("B")
 print("换回 A 成功，B 的四份文件摘要均未改变")
 first = archives("A")
 shell("touch", FOLDERS["A"]+"/keep.txt")
@@ -229,7 +241,7 @@ click("CSV 账单导入",True)
 click("选择 CSV 文件",True)
 idle_picker()
 if find(nodes(),"MB30.csv") is None:
-    click("Show roots|显示根目录|Open navigation drawer|.*:id/home")
+    click("Show roots|显示根目录|Open navigation drawer|.*:id/home|Show navigation drawer|Navigate up")
     click("Downloads|下载|下载内容")
 click("MB30.csv")
 time.sleep(5)
@@ -243,5 +255,12 @@ for _ in range(20):
 else:
     raise AssertionError("未检测到十万笔导入完成")
 click("确定")
+time.sleep(2)
 assert find(nodes(),"(?s).*当前导入账单 100000 笔.*")
-print("十万行系统选择器导入并核对笔数通过")
+print("十万行系统选择器导入并核对笔数通过",flush=True)
+adb("install","-t","app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
+result = shell("am","instrument","-w","-e","upgradePhase","revokeTestDirectory","-e","class",
+               PACKAGE+".data.UpgradePersistenceTest",PACKAGE+".test/androidx.test.runner.AndroidJUnitRunner")
+assert "OK (1 test)" in result, result[-1200:]
+assert preserved == archives("A") and before == archives("B")
+print("依次撤销写入、读取授权，失败记录生效且历史摘要不变")

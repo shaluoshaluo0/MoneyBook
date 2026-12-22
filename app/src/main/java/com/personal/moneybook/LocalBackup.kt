@@ -51,8 +51,22 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         if (enabled != (scheduler.getPendingJob(512) != null)) schedule(enabled)
     }
 
+    // 专用目录只存本进程的临时 ZIP。首次使用前清理上次强停遗留文件。
+    private fun stagingFile(): File {
+        val dir = File(context.cacheDir,"backup-staging")
+        synchronized(lock) {
+            check(dir.isDirectory || dir.mkdir())
+            if (!stagingReady) {
+                dir.listFiles()?.filter { it.name.startsWith("stage") && it.extension == "zip" }
+                    ?.forEach { it.delete() }
+                stagingReady = true
+            }
+            return File.createTempFile("stage",".zip",dir)
+        }
+    }
+
     fun load(uri: Uri): Archive {
-        val file = File.createTempFile("read",".zip",context.cacheDir)
+        val file = stagingFile()
         try {
             checkNotNull(resolver.openInputStream(uri)).use { input ->
                 file.outputStream().use { output ->
@@ -84,7 +98,7 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
     }
 
     private fun write(uri: Uri, data: Snapshot): String {
-        val file = File.createTempFile("backup",".zip",context.cacheDir)
+        val file = stagingFile()
         try {
             val archive = Archive(System.currentTimeMillis(),version,data)
             Backup.write(file,archive)
@@ -164,11 +178,13 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
 
     suspend fun auto(force: Boolean): String = lock.withLock {
         val prefs = exchange.db.exchangeDao().settings() ?: Preferences()
+        val target = local.getString("tree",null)?.let(Uri::parse)
         if (!force) {
-            val last = Instant.ofEpochMilli(local.getLong("last",0)).atZone(ZoneId.systemDefault())
+            // 换目录后下一次任务先创建首份备份，保留原目录成功记录供查看。
+            val sameTree = local.getString("lastTree",target?.toString()) == target?.toString()
+            val last = Instant.ofEpochMilli(if (sameTree) local.getLong("last",0) else 0L).atZone(ZoneId.systemDefault())
             if (!backupDue(prefs.frequency, last, ZonedDateTime.now())) return@withLock ""
         }
-        val target = local.getString("tree",null)?.let(Uri::parse)
         try {
             val tree = target ?: throw DirectoryFailure("请选择备份目录并保存设置。")
             validateTree(tree)
@@ -180,22 +196,27 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             val history = local.getString("history","").orEmpty().lines().filter { it.isNotBlank() }.toMutableList()
             val actual = context.savedFile(file)
             history.add(0,"${actual.name ?: name}|$digest|$file")
-            for (entry in history.drop(prefs.retention)) {
+            // 仅将当前目录中可核实的旧文件计入保留数，失效记录不能挤掉有效副本。
+            var retained = 1
+            for (entry in history.drop(1)) {
                 currentCoroutineContext().ensureActive()
                 val old = Uri.parse(entry.substringAfterLast('|'))
-                if (old == file || old.authority != tree.authority || DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) continue
+                if (old == file || old.authority != tree.authority) continue
                 runCatching {
+                    if (DocumentsContract.getTreeDocumentId(old) != DocumentsContract.getTreeDocumentId(tree)) return@runCatching
                     val same = resolver.query(old,arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),null,null,null)?.use {
                         it.moveToFirst() && it.getString(0) == entry.substringBefore('|')
                     }
                     if (same == true) {
                         val current = hash(checkNotNull(resolver.openInputStream(old)))
-                        if (current == entry.substringAfter('|').substringBefore('|') &&
-                            DocumentsContract.deleteDocument(resolver,old)) history.remove(entry)
+                        if (current == entry.substringAfter('|').substringBefore('|')) {
+                            if (retained < prefs.retention) retained++
+                            else if (DocumentsContract.deleteDocument(resolver,old)) history.remove(entry)
+                        }
                     }
                 }
             }
-            local.edit().putString("history",history.joinToString("\n")).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
+            local.edit().putString("history",history.joinToString("\n")).putString("lastTree",tree.toString()).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
             actual.description()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -205,7 +226,10 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
         }
     }
 
-    companion object { private val lock = Mutex() }
+    companion object {
+        private val lock = Mutex()
+        private var stagingReady = false
+    }
 }
 
 class BackupService : JobService() {
