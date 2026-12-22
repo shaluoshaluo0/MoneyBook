@@ -1,4 +1,4 @@
-name: 同机账本与滚动对照
+name: 同机四档账本与滚动对照
 on:
   workflow_dispatch:
   push:

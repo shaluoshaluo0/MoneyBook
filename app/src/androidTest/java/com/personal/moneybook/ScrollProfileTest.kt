@@ -107,7 +107,7 @@ class ScrollProfileTest {
                     val times = frames.sorted()
                     check(times.isNotEmpty())
                     file.appendText(listOf(count,mode,report,ready,pss,times.size,times[times.size/2],
-                        times[(times.size-1)*95/100],late.get(),lost.get(),gc()-before).joinToString(",")+"\n")
+                        times[(times.size*95-1)/100],late.get(),lost.get(),gc()-before).joinToString(",")+"\n")
                 }
             }
         } finally { thread.quitSafely() }

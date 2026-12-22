@@ -78,6 +78,10 @@ class UpgradePersistenceTest {
                     } finally { db.close() }
                 }
                 "setTheme" -> {
+                    val settingsDb = open(context,"moneybook.db")
+                    try {
+                        runBlocking { Exchange(settingsDb).configure { it.copy(retention = 7) } }
+                    } finally { settingsDb.close() }
                     check(context.getSharedPreferences("local_backup", Context.MODE_PRIVATE)
                         .edit().putString("history", "[]").commit())
                     check(prefs.edit().putString("appearance","深色").commit())
@@ -87,6 +91,10 @@ class UpgradePersistenceTest {
                     assertEquals(android.app.job.JobScheduler.RESULT_SUCCESS, scheduler.schedule(job))
                 }
                 "checkTheme" -> {
+                    val settingsDb = open(context,"moneybook.db")
+                    try {
+                        runBlocking { assertEquals(7, Exchange(settingsDb).snapshot().prefs.retention) }
+                    } finally { settingsDb.close() }
                     assertEquals("[]", context.getSharedPreferences("local_backup", Context.MODE_PRIVATE)
                         .getString("history", null))
                     val scheduler = checkNotNull(context.getSystemService(android.app.job.JobScheduler::class.java))

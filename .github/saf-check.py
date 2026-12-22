@@ -126,6 +126,18 @@ try:
         assert find(nodes(),"(?s).*跟随系统.*") is not None
         picture = Image.open(io.BytesIO(adb("exec-out","screencap","-p"))).convert("L")
         assert (ImageStat.Stat(picture).mean[0] < 128) == (mode == "yes")
+    shell("input","keyevent","HOME")
+    time.sleep(2)
+    shell("am","start","-W","-n",PACKAGE+"/.MainActivity")
+    assert find(nodes(),"(?s).*跟随系统.*") is not None
+    for rotation in ("1","0"):
+        shell("wm","user-rotation","lock",rotation)
+        time.sleep(3)
+        picture = Image.open(io.BytesIO(adb("exec-out","screencap","-p")))
+        assert (picture.width > picture.height) == (rotation == "1")
+        assert find(nodes(),"(?s).*账户管理.*") is not None
+        picture.save("rotation-"+rotation+".png")
+    shell("wm","user-rotation","free")
     click("(?s)外观模式.*")
     click("深色")
     time.sleep(2)
