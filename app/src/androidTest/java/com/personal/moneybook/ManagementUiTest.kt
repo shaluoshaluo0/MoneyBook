@@ -569,6 +569,35 @@ class ManagementUiTest {
             it.accounts.first().balanceMinor == 118500L }
     }
 
+    @Test fun repeatedNavigationAndThemes() {
+        val out = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+            .getString("additionalTestOutputDir")
+        fun sample(step: Int) {
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(400)
+            val runtime = Runtime.getRuntime()
+            out?.let {
+                java.io.File(it, "navigation.csv").appendText(
+                    "$step,${android.os.Debug.getPss()},${runtime.totalMemory()-runtime.freeMemory()}\n")
+            }
+        }
+        sample(0)
+        repeat(9) { index ->
+            rule.onNodeWithText("统计").performClick()
+            rule.waitUntil(10000) { rule.onAllNodesWithTag("bars").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("我的").performClick()
+            val mode = listOf("浅色","深色","白银龙娘")[index % 3]
+            rule.onNodeWithText("外观模式").performScrollTo().performClick()
+            rule.onNodeWithText(mode).performClick()
+            rule.onNodeWithText("明细").performClick()
+            tag("add_entry").performClick()
+            tag("calculator_cancel").performClick()
+            tag("transaction_cancel").performClick()
+            tag("add_entry").assertExists()
+            sample(index + 1)
+        }
+    }
+
     @Test fun statisticsBackNavigation() {
         rule.onNodeWithText("统计").performClick()
         fun tab(label: String) = rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("navigation")))

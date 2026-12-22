@@ -487,15 +487,17 @@ private fun DayTotals(day: Long, sums: List<Totals>, hidden: Boolean) {
                 if (i == 0) Text(remember(day) { LocalDate.ofEpochDay(day).toString() }, Modifier.testTag("day_$day"),
                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
-            val text = androidx.compose.ui.text.buildAnnotatedString {
-                append("收入 ")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = IncomeGreen))
-                append(plus)
-                pop()
-                append("    支出 ")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.error))
-                append(minus)
-                pop()
+            val text = remember(plus, minus, colors.error) {
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append("收入 ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = IncomeGreen))
+                    append(plus)
+                    pop()
+                    append("    支出 ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.error))
+                    append(minus)
+                    pop()
+                }
             }
             val measure = androidx.compose.ui.text.rememberTextMeasurer()
             val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)

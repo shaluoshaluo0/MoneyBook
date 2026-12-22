@@ -120,6 +120,7 @@ jobs:
           name: moneybook-room-reports
           path: |
             app/build/outputs/connected_android_test_additional_output/**/scale.csv
+            app/build/outputs/connected_android_test_additional_output/**/navigation.csv
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: error

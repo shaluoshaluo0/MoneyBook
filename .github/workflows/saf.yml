@@ -1,4 +1,4 @@
-name: 自动备份目录与升级前稳定性实测
+name: 自动备份目录与稳定性实测
 on:
   push:
     branches: [main, 'codex/test-22']

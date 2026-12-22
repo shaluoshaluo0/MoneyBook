@@ -91,7 +91,7 @@ internal fun MoneyBookDatabase.transactionSnapshots(ledger: Long): Flow<List<Tra
                 sql.scalar("SELECT token FROM mb_owner") != token
             if (!reload) sql.query("SELECT id FROM mb_changes").use { cursor ->
                 while (cursor.moveToNext()) {
-                    if (cursor.isNull(0) || ids.size >= limit) {
+                    if (cursor.isNull(0) || cursor.position >= limit) {
                         reload = true
                         break
                     }

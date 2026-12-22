@@ -12,6 +12,32 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SnapshotTest {
+    @Test fun otherConnectionAndLocalEdit() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "snapshot-${System.nanoTime()}.db"
+        fun open() = Room.databaseBuilder(context, MoneyBookDatabase::class.java, name).build()
+        val db = open()
+        val other = open()
+        val events = Channel<List<TransactionRow>>(Channel.UNLIMITED)
+        val repo = LedgerRepository(db)
+        val ledger = repo.initialize()
+        repo.saveAccount(null, "合成", "CNY", 0)
+        val observer = launch { repo.observeTransactions(ledger).collect { events.send(it) } }
+        try {
+            withTimeout(10000) { check(events.receive().isEmpty()) }
+            val draft = TransactionDraft(null,"expense",100,1,1,LocalDate.now())
+            // 另一个写连接不发本实例的失效通知，本地提交必须同时补回远端变动。
+            LedgerRepository(other).saveTransaction(ledger,draft)
+            repo.saveTransaction(ledger,draft.copy(amountMinor=200))
+            withTimeout(10000) { assertEquals(listOf(2L,1L),events.receive().map { it.id }) }
+        } finally {
+            observer.cancelAndJoin()
+            other.close()
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun editsAgreeWithFullRead() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, MoneyBookDatabase::class.java).build()
@@ -53,6 +79,11 @@ class SnapshotTest {
             repo.saveTransaction(ledger,draft.copy(id=key,date=day.minusDays(1),accountId=2))
             verify()
             runCatching { db.withTransaction { repo.deleteTransaction(key); error("模拟回滚") } }
+            db.withTransaction {
+                repeat(515) { repo.saveTransaction(ledger,draft.copy(id=key,amountMinor=1L+it)) }
+                repo.saveTransaction(ledger,draft.copy(id=2,amountMinor=888))
+            }
+            verify()
             repo.saveAccount(2,"丙","USD",0)
             verify()
             repo.deleteSelected(ledger,setOf(2L,3L))
