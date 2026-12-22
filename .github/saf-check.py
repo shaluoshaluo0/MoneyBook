@@ -265,11 +265,27 @@ finally:
     if find(nodes(),"(?s).*MB30.*") is None:
         click("Show roots|显示根目录|Open navigation drawer|.*:id/home|Show navigation drawer|Navigate up")
         click("Downloads|下载|下载内容")
-    click("(?s).*MB30.*")
-    time.sleep(5)
-    click("预览导入",True)
-    time.sleep(8)
-    click("确认导入",True)
+    click("MB30[.]csv")
+    for _ in range(8):
+        items = nodes()
+        if not any("documentsui" in n.get("package","").lower() for n in items):
+            break
+        file_node = find(items,"MB30[.]csv")
+        if file_node is not None:
+            tap(file_node)
+    def import_action(label):
+        for attempt in range(18):
+            items = nodes()
+            button = find(items,label)
+            if button is not None:
+                tap(button)
+                return
+            if attempt % 3 == 2:
+                shell("input","swipe","500","1450","500","650","450")
+        raise AssertionError((label,[n.get("text") for n in items][:60]))
+
+    import_action("预览导入")
+    import_action("确认导入")
     click("导入")
     for _ in range(20):
         if find(nodes(),"(?s).*导入成功.*"):
