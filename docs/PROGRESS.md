@@ -320,3 +320,7 @@ Room v6、账务计算、分类账户、CSV、备份恢复及周期记账逻辑�
 - [main 目录实测 #7](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50097812029) 在空白 API 36 模拟器通过。根目录重选取消保留 A，主按钮更换到 B，主动触发到期的系统任务与立即备份分别写入 B。进程重启、取消重选及设备重启后继续写入 B，换回 A 后 B 内四份 ZIP 摘要不变。检查了 ZIP 完整性。未等待自然调度周期，未在三星 S24+ 上复现闪退或测试 One UI 选择器、三星键盘。
 - [截图来源 #86](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50089819137/artifacts/17133253572) 与 main 源码一致。Pixel 7 配置、Android 16、1080×2340、420 dpi、手势导航，隔离测试数据。选取 15 张设备原图与两张多分类组件测试窗口，后者为模拟分类。本机整理后的截图 ZIP 摘要 6de79b12135217ca0dbb661a64e18072026da96c3be3ce0107e369224b6bdd32。
 - 公开签名记录 088d09b。[固定签名覆盖安装 #18](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50101095135) 在隔离 API 35 模拟器验证 test.6 至 test.19、test.21 原包至 test.22 的覆盖及数据保持，另测全新安装与跨安装恢复。test.20 未签名交付，跳过该版本。构建输入、公开签名块还原结果和下载产物均已核对。仅交付 [0.1.0-test.22](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/50101095135/artifacts/17137033846)，18,093,491 字节，单一固定测试签名，v2 和 v3 通过。APK SHA-256 为 `1d5ce296451f287773587da7d13fb16a5e7f920d5d3e3c3bf617939da0284927`。未正式发布。
+
+## 正式候选包验收准备
+
+应用源码 ab4787c 的 Release 构建、单测及 Lint 步骤通过，正式 Lint 29 条警告。已验证本机独立证书、加密副本及 v2/v3 签名。原候选含额外 ZIP 条目，已改用保留对齐的候选，公开签名块复原摘要一致。Windows 软件模拟未启动成功，新增私有 CI 隔离迁移检查。尚未交付，详见 [验收记录](SILVER_1.md)。

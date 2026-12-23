@@ -34,3 +34,5 @@ secrets.properties
 *.dpapi
 *.pkcs12
 *.b64
+
+__pycache__/
