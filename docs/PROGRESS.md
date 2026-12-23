@@ -2,7 +2,9 @@
 
 ## test.31 性能专项
 
-连接级临时日志、按变动 ID 查询、降序日期二分、减少界面扫描和测量。保留版本 6 与账务校验。补充日志溢出、跨连接回读和九轮页面切换检查。首轮完整 CI 通过。36aa7f8 的 Lint 报告剩 39 条，补齐旧系统备份声明并增加横竖屏、前后台及升级保留份数检查，最终验收待核验。
+应用源 87cb2a2，公开签名记录 b8ca002。采用经授权的连接级 TEMP 日志和日期二分，账本仍为第 6 版。十万笔新增到收到快照中位数 615.04 → 26.58 毫秒，修改 610.21 → 26.98 毫秒。首次及校准仍会全量读取。无范围搜索、全部分组有回退，模拟器长帧未消除。
+
+[完整 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51098248689) 通过 34 项单测、72 项仪器用例，Lint 40 → 38 条警告，无错误。[同机对照](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51098248734)首次销毁测试宿主时 Compose 越界，[备份专项](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51098248795)首次小屏步骤取消，两项原提交重跑均通过。崩溃原因待查。[固定签名覆盖](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51103365807)通过原 test.30 升级、恢复和强停回滚。桌面测试 APK 摘要 `12ea42981736cff2fb7154d89aa133928bd4b740b9e41227e35c02651f70099f`。未使用真实账本，未构建正式版。详见[专项报告](TEST31.md)、[性能表](TEST31_PERF.md)、[Lint 清单](TEST31_LINT.md)及[正式准备审查](TEST31_RELEASE.md)。
 
 ## test.30 发布前稳定性检查
 
