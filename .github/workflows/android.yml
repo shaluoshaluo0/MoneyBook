@@ -42,10 +42,8 @@ jobs:
         run: bash ./gradlew assembleRelease lintRelease testReleaseUnitTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: silver-unsigned
+          name: silver-reports
           path: |
-            app/build/outputs/apk/release/*-unsigned.apk
-            app/build/outputs/mapping/release/mapping.txt
             app/build/reports/lint-results-release.xml
           retention-days: 7
       - name: 准备交付输入
