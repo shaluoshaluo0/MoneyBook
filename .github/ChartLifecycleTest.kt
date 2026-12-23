@@ -25,7 +25,12 @@ import org.junit.Test
 // 只在隔离的录屏与销毁检查任务中编译。使用系统帧时钟，避免测试时钟快进。
 class ChartLifecycleTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val sample = chartFixture(12)
+    private val sample = chartFixture(18).let { data ->
+        val labels = listOf("通讯","教育","宠物","数码","运动","社交")
+        data.copy(categories = data.categories.map { category ->
+            if (category.id in 13L..18L) category.copy(name = labels[category.id.toInt()-13]) else category
+        })
+    }
 
     private fun swipe(up: Boolean, duration: Int) {
         val bounds = instrumentation.targetContext.resources.displayMetrics
@@ -48,7 +53,9 @@ class ChartLifecycleTest {
             val window = arrayOfNulls<android.view.Window>(1)
             scenario.onActivity { window[0] = it.window }
             val frames = File(dir,"frames").apply { mkdirs() }
+            val drawing = CountDownLatch(1)
             val capture = executor.submit<Int> {
+                check(drawing.await(30,TimeUnit.SECONDS))
                 val bitmap = Bitmap.createBitmap(720,1560,Bitmap.Config.ARGB_8888)
                 val handler = Handler(Looper.getMainLooper())
                 var count = 0
@@ -86,6 +93,7 @@ class ChartLifecycleTest {
                         }
                     }
                 }
+                drawing.countDown()
                 SystemClock.sleep(4500)
                 repeat(2) {
                     repeat(3) { swipe(true, 550); SystemClock.sleep(350) }
@@ -104,6 +112,7 @@ class ChartLifecycleTest {
     }
 
     @Test fun rapidExit() {
+        var restoredSwipes = 0
         repeat(12) { cycle ->
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 repeat(2) { pass ->
@@ -128,18 +137,26 @@ class ChartLifecycleTest {
                             }
                         }
                     }
-                    check(mounted.await(20,TimeUnit.SECONDS))
+                    // 重建会保留 LazyColumn 的滚动位置，离屏图表不会启动。先返回顶部再核对。
+                    if (pass == 1 && !mounted.await(2,TimeUnit.SECONDS)) {
+                        repeat(3) {
+                            swipe(false, 280)
+                            restoredSwipes++
+                            SystemClock.sleep(400)
+                        }
+                    }
+                    check(mounted.await(60,TimeUnit.SECONDS)) { "图表未进入视口，轮次 $cycle 阶段 $pass" }
                     swipe(true,110)
                     scenario.onActivity { show = false }
-                    check(entries.await(20,TimeUnit.SECONDS))
+                    check(entries.await(20,TimeUnit.SECONDS)) { "明细未挂载 $cycle/$pass" }
                     scenario.onActivity { show = true }
-                    check(returned.await(20,TimeUnit.SECONDS))
+                    check(returned.await(20,TimeUnit.SECONDS)) { "返回统计未触发 $cycle/$pass" }
                     if (cycle % 2 == 0) swipe(true,110)
                     // 不主动卸载组合，直接重建或销毁，保留原异常路径。
                 }
             }
         }
         File(instrumentation.targetContext.filesDir,"stress.csv").writeText(
-            "launch,recreate,close,switch,swipe\n12,12,12,48,36\n")
+            "launch,recreate,close,switch,swipe,restoredSwipes\n12,12,12,48,36,$restoredSwipes\n")
     }
 }

@@ -13,8 +13,6 @@ run_test() {
   adb shell am instrument -w -e class "$package.ChartLifecycleTest#$1" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "evidence/$1.txt"
   grep -F 'OK (1 test)' "evidence/$1.txt"
 }
-run_test rapidExit
-adb exec-out run-as "$package" cat files/stress.csv > evidence/stress.csv
 run_test video
 adb exec-out run-as "$package" cat files/video.csv > evidence/video.csv
 adb exec-out run-as "$package" tar -C files -cf - frames > "$RUNNER_TEMP/frames.tar"
@@ -39,3 +37,5 @@ subprocess.run([ffmpeg,"-loglevel","error","-f","concat","-i",str(root/"movie.tx
 print("实际采集",len(frames),"帧，秒数",(times[-1]-times[0])/1e9)
 PY
 test "$(stat -c %s evidence/charts.mp4)" -gt 50000
+run_test rapidExit
+adb exec-out run-as "$package" cat files/stress.csv > evidence/stress.csv
