@@ -1,6 +1,12 @@
 package com.personal.moneybook
 
 import android.os.ParcelFileDescriptor
+import android.graphics.Bitmap
+import android.view.PixelCopy
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executors
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,28 +42,61 @@ class ChartLifecycleTest {
         val bars = AtomicInteger()
         val rings = AtomicInteger()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            File(dir,"ready").writeText("1")
-            val start = SystemClock.elapsedRealtime()
-            while (!File(dir,"go").exists()) {
-                check(SystemClock.elapsedRealtime()-start < 45000)
-                SystemClock.sleep(100)
+            instrumentation.waitForIdleSync()
+            val recording = AtomicBoolean(true)
+            val executor = Executors.newSingleThreadExecutor()
+            val window = arrayOfNulls<android.view.Window>(1)
+            scenario.onActivity { window[0] = it.window }
+            val frames = File(dir,"frames").apply { mkdirs() }
+            val capture = executor.submit<Int> {
+                val bitmap = Bitmap.createBitmap(720,1560,Bitmap.Config.ARGB_8888)
+                val handler = Handler(Looper.getMainLooper())
+                var count = 0
+                try {
+                    while (recording.get()) {
+                        val result = AtomicInteger(-1)
+                        val done = CountDownLatch(1)
+                        PixelCopy.request(checkNotNull(window[0]),bitmap,{ code ->
+                            result.set(code)
+                            done.countDown()
+                        },handler)
+                        check(done.await(8,TimeUnit.SECONDS))
+                        if (result.get() == PixelCopy.SUCCESS) {
+                            val time = SystemClock.elapsedRealtimeNanos()
+                            File(frames,"$time.jpg").outputStream().buffered().use {
+                                check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))
+                            }
+                            count++
+                        } else {
+                            check(result.get() == PixelCopy.ERROR_SOURCE_NO_DATA)
+                        }
+                        SystemClock.sleep(35)
+                    }
+                } finally { bitmap.recycle() }
+                count
             }
-            scenario.onActivity { activity ->
-                activity.setContent {
-                    CompositionLocalProvider(LocalChartStart provides { name ->
-                        if (name == "bars") bars.incrementAndGet() else rings.incrementAndGet()
-                        Unit
-                    }, LocalDragonTheme provides true) {
-                        MaterialTheme(colorScheme = bookColors(false)) { StatisticsPage(sample,chartDay) {} }
+            try {
+                scenario.onActivity { activity ->
+                    activity.setContent {
+                        CompositionLocalProvider(LocalChartStart provides { name ->
+                            if (name == "bars") bars.incrementAndGet() else rings.incrementAndGet()
+                            Unit
+                        }, LocalDragonTheme provides true) {
+                            MaterialTheme(colorScheme = bookColors(false)) { StatisticsPage(sample,chartDay) {} }
+                        }
                     }
                 }
-            }
-            SystemClock.sleep(4500)
-            repeat(2) {
-                repeat(3) { swipe(true, 550); SystemClock.sleep(350) }
-                SystemClock.sleep(900)
-                repeat(3) { swipe(false, 550); SystemClock.sleep(350) }
-                SystemClock.sleep(1700)
+                SystemClock.sleep(4500)
+                repeat(2) {
+                    repeat(3) { swipe(true, 550); SystemClock.sleep(350) }
+                    SystemClock.sleep(900)
+                    repeat(3) { swipe(false, 550); SystemClock.sleep(350) }
+                    SystemClock.sleep(1700)
+                }
+            } finally {
+                recording.set(false)
+                executor.shutdown()
+                check(capture.get(15, TimeUnit.SECONDS) >= 50)
             }
             check(bars.get()==1 && rings.get()==1) { "录屏期间图表次数异常" }
             File(dir,"video.csv").writeText("bars,ring\n${bars.get()},${rings.get()}\n")
@@ -71,6 +110,7 @@ class ChartLifecycleTest {
                     if (pass == 1) scenario.recreate()
                     var show by mutableStateOf(true)
                     val mounted = CountDownLatch(1)
+                    val entries = CountDownLatch(1)
                     val returned = CountDownLatch(1)
                     scenario.onActivity { activity ->
                         activity.setContent {
@@ -83,6 +123,7 @@ class ChartLifecycleTest {
                                     }) { StatisticsPage(sample,chartDay) {} }
                                 } else {
                                     EntriesPage(sample,YearMonth.from(chartDay),{},Modifier,{},{})
+                                    SideEffect { entries.countDown() }
                                 }
                             }
                         }
@@ -90,8 +131,7 @@ class ChartLifecycleTest {
                     check(mounted.await(20,TimeUnit.SECONDS))
                     swipe(true,110)
                     scenario.onActivity { show = false }
-                    instrumentation.waitForIdleSync()
-                    SystemClock.sleep(250)
+                    check(entries.await(20,TimeUnit.SECONDS))
                     scenario.onActivity { show = true }
                     check(returned.await(20,TimeUnit.SECONDS))
                     if (cycle % 2 == 0) swipe(true,110)

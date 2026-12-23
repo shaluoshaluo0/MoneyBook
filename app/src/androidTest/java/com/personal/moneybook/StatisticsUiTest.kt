@@ -53,6 +53,39 @@ class StatisticsUiTest {
         } finally { db.close() }
     }
 
+    @Test fun filterReplayCounts() {
+        val starts = mutableListOf<String>()
+        rule.setContent {
+            CompositionLocalProvider(LocalChartStart provides { starts.add(it); Unit }) {
+                MaterialTheme { StatisticsPage(state,today) {} }
+            }
+        }
+        fun verify(bars: Int, rings: Int) {
+            ready()
+            scroll("ring")
+            rule.runOnIdle {
+                Assert.assertEquals(bars, starts.count { it == "bars" })
+                Assert.assertEquals(rings, starts.count { it == "ring" })
+            }
+            tag("stats").performScrollToIndex(0)
+        }
+        verify(1,1)
+        rule.onNodeWithContentDescription("上个月").performClick()
+        verify(2,2)
+        click("select_年度")
+        verify(3,3)
+        rule.onNodeWithContentDescription("上一年").performClick()
+        verify(4,4)
+        click("统计账户")
+        click("option_2")
+        verify(5,5)
+        click("统计币种")
+        click("option_0")
+        verify(6,6)
+        click("select_自定义")
+        verify(6,7)
+    }
+
     @Test fun modesAndFilters() {
         launchPage()
         tag("sum_支出").assertTextEquals("58.00")

@@ -37,6 +37,7 @@ jobs:
           cache-disabled: true
       - name: 编译隔离录屏用例
         run: |
+          command -v ffmpeg || python3 -m pip install imageio-ffmpeg==0.6.0
           cp .github/ChartLifecycleTest.kt app/src/androidTest/java/com/personal/moneybook/
           bash ./gradlew assembleDebug assembleDebugAndroidTest
       - name: 在隔离模拟器使用系统时钟录屏并反复销毁界面
