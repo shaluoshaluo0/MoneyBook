@@ -2,9 +2,6 @@ package com.personal.moneybook
 
 import android.os.ParcelFileDescriptor
 import android.graphics.Bitmap
-import android.view.PixelCopy
-import android.os.Handler
-import android.os.Looper
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import android.os.SystemClock
@@ -50,36 +47,24 @@ class ChartLifecycleTest {
             instrumentation.waitForIdleSync()
             val recording = AtomicBoolean(true)
             val executor = Executors.newSingleThreadExecutor()
-            val window = arrayOfNulls<android.view.Window>(1)
-            scenario.onActivity { window[0] = it.window }
             val frames = File(dir,"frames").apply { mkdirs() }
             val drawing = CountDownLatch(1)
             val capture = executor.submit<Int> {
                 check(drawing.await(30,TimeUnit.SECONDS))
-                val bitmap = Bitmap.createBitmap(720,1560,Bitmap.Config.ARGB_8888)
-                val handler = Handler(Looper.getMainLooper())
                 var count = 0
-                try {
-                    while (recording.get()) {
-                        val result = AtomicInteger(-1)
-                        val done = CountDownLatch(1)
-                        PixelCopy.request(checkNotNull(window[0]),bitmap,{ code ->
-                            result.set(code)
-                            done.countDown()
-                        },handler)
-                        check(done.await(8,TimeUnit.SECONDS))
-                        if (result.get() == PixelCopy.SUCCESS) {
-                            val time = SystemClock.elapsedRealtimeNanos()
-                            File(frames,"$time.jpg").outputStream().buffered().use {
-                                check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))
-                            }
-                            count++
-                        } else {
-                            check(result.get() == PixelCopy.ERROR_SOURCE_NO_DATA)
+                while (recording.get()) {
+                    val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    try {
+                        val time = SystemClock.elapsedRealtimeNanos()
+                        File(frames,"$time.jpg").outputStream().buffered().use {
+                            check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))
                         }
-                        SystemClock.sleep(35)
+                        count++
+                    } finally {
+                        bitmap.recycle()
                     }
-                } finally { bitmap.recycle() }
+                    SystemClock.sleep(55)
+                }
                 count
             }
             try {
@@ -94,11 +79,11 @@ class ChartLifecycleTest {
                     }
                 }
                 drawing.countDown()
-                SystemClock.sleep(4500)
+                SystemClock.sleep(6000)
                 repeat(2) {
-                    repeat(3) { swipe(true, 550); SystemClock.sleep(350) }
+                    repeat(3) { swipe(true, 750); SystemClock.sleep(350) }
                     SystemClock.sleep(900)
-                    repeat(3) { swipe(false, 550); SystemClock.sleep(350) }
+                    repeat(3) { swipe(false, 750); SystemClock.sleep(350) }
                     SystemClock.sleep(1700)
                 }
             } finally {

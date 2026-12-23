@@ -3,8 +3,8 @@ set -euo pipefail
 package=com.personal.moneybook
 [[ "$(adb get-serialno)" == emulator-* ]]
 [[ -z "$(adb shell pm list packages "$package")" ]]
-adb shell wm size 1080x2340
-adb shell wm density 400
+adb shell wm size 720x1560
+adb shell wm density 270
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -15,7 +15,7 @@ run_test() {
 }
 run_test video
 adb exec-out run-as "$package" cat files/video.csv > evidence/video.csv
-adb exec-out run-as "$package" tar -C files -cf - frames > "$RUNNER_TEMP/frames.tar"
+adb exec-out run-as "$package" tar -cf - -C files frames > "$RUNNER_TEMP/frames.tar"
 tar -xf "$RUNNER_TEMP/frames.tar" -C "$RUNNER_TEMP"
 python3 - <<'PY'
 import os, pathlib, shutil, subprocess

@@ -40,16 +40,17 @@ jobs:
           command -v ffmpeg || python3 -m pip install imageio-ffmpeg==0.6.0
           cp .github/ChartLifecycleTest.kt app/src/androidTest/java/com/personal/moneybook/
           bash ./gradlew assembleDebug assembleDebugAndroidTest
+          bash ./gradlew --stop
       - name: 在隔离模拟器使用系统时钟录屏并反复销毁界面
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 36
+          api-level: 35
           profile: pixel_7
           target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
           disable-animations: false
-          emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -skin 720x1560 -feature -Vulkan -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/chart-check.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
