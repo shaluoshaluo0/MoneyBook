@@ -377,7 +377,7 @@ private fun MinePage(modifier: Modifier, onAccounts: () -> Unit, onCategories: (
     var choosing by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     if (about) AlertDialog(onDismissRequest = { about = false }, title = { Text("关于应用") },
-        text = { Text("随心记账 · 本地账本") }, confirmButton = { TextButton({ about = false }) { Text("关闭") } })
+        text = { Text(androidx.compose.ui.res.stringResource(R.string.about_book)) }, confirmButton = { TextButton({ about = false }) { Text("关闭") } })
     if (choosing) AlertDialog(onDismissRequest = { choosing = false }, title = { Text("外观模式") },
         text = { Column {
             listOf("跟随系统","浅色","深色","白银龙娘").forEach { label ->

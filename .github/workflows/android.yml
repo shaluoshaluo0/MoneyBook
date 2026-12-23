@@ -38,6 +38,16 @@ jobs:
           bash ./gradlew testDebugUnitTest lintDebug assembleDebug
           python3 .github/check-tests.py jvm
           test -s app/build/reports/lint-results-debug.xml
+      - name: 正式版压缩构建与检查
+        run: bash ./gradlew assembleRelease lintRelease testReleaseUnitTest
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: silver-unsigned
+          path: |
+            app/build/outputs/apk/release/*-unsigned.apk
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/reports/lint-results-release.xml
+          retention-days: 7
       - name: 准备交付输入
         id: prepare
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'shaluoshaluo0/MoneyBook'

@@ -23,6 +23,12 @@ android {
     if (providers.gradleProperty("moneybookUnsigned").orNull == "true") {
         buildTypes.getByName("debug").signingConfig = null
     }
+    buildTypes.getByName("release") {
+        isDebuggable = false
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -30,6 +36,16 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     packaging { resources.merges += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.applicationId.set("com.silverledger.app")
+        variant.outputs.forEach {
+            it.versionCode.set(1)
+            it.versionName.set("1.0.0")
+        }
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
