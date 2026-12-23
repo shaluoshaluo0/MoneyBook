@@ -80,7 +80,7 @@ class LedgerProfileTest {
                 }
                 measure("月度") { check(totals(entriesFor(rows,YearMonth.from(day))).isNotEmpty()) }
                 measure("年度") { check(Statistics(ScopeFilter.year(day),cats,rows).expense.signum()>0) }
-                measure("全部") { check(rows.groupBy { it.occurredAtEpochDay }.mapValues { totals(it.value) }.isNotEmpty()) }
+                measure("全部") { check(dayGroups(rows).mapValues { totals(it.value) }.isNotEmpty()) }
                 measure("自定义") {
                     check(Statistics(ScopeFilter(PeriodMode.CUSTOM,day.minusDays(61),day),cats,rows).expense.signum()>0)
                 }

@@ -37,9 +37,18 @@ jobs:
           cache-disabled: true
       - name: 用相同的测试代码编译两个版本
         run: |
-          git worktree add --detach "$RUNNER_TEMP/base" 609ad524354cf92945dfeff55f12daf1d8c03977
+          git worktree add --detach "$RUNNER_TEMP/base" 08e8f2f74ae2668f7057afda0c051ca2f39445b2
           tests=app/src/androidTest/java/com/personal/moneybook
-          cp "$tests"/{LedgerProfileTest,ScrollProfileTest}.kt "$RUNNER_TEMP/base/$tests/"
+          cp "$tests"/{LedgerProfileTest,ScrollProfileTest,ChartPlaybackTest}.kt "$RUNNER_TEMP/base/$tests/"
+          # 旧版沿用原分组表达式，在原 animateTo 前插入与新版同口径的启动通知。
+          sed -i 's/dayGroups(rows)/rows.groupBy { it.occurredAtEpochDay }/' "$RUNNER_TEMP/base/$tests/LedgerProfileTest.kt"
+          old="$RUNNER_TEMP/base/app/src/main/java/com/personal/moneybook/StatisticsCharts.kt"
+          sed -i '/val sweep = remember(active)/i\    val notify = LocalChartStart.current' "$old"
+          sed -i '/val growth = remember(data)/i\    val notify = LocalChartStart.current' "$old"
+          sed -i 's/{ sweep.animateTo/{ notify("ring"); sweep.animateTo/; s/{ growth.animateTo/{ notify("bars"); growth.animateTo/' "$old"
+          echo 'internal val LocalChartStart = staticCompositionLocalOf<(String) -> Unit> { {} }' >> "$old"
+          grep -q 'notify("bars")' "$old"
+          grep -q 'notify("ring")' "$old"
           for dir in "$RUNNER_TEMP/base" "$GITHUB_WORKSPACE"; do
             cd "$dir"
             # 两侧仅在此独立工作区统计实际构造的明细行，产物不用于交付。
@@ -82,6 +91,12 @@ jobs:
             grep -F 'OK (1 test)' result.txt
             adb exec-out run-as "$package" cat "files/$pass/scroll.csv" > "samples/$pass.csv"
             test "$(wc -l < "samples/$pass.csv")" = 25
+            version=32
+            if [[ $pass == A* ]]; then version=31; fi
+            adb shell am instrument -w -e chartBaseline "$version" -e additionalTestOutputDir /data/user/0/$package/files/$pass -e class "$package.ChartPlaybackTest#twentyTrips" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee result.txt
+            grep -F 'OK (1 test)' result.txt
+            adb exec-out run-as "$package" cat "files/$pass/charts.csv" > "samples/$pass-charts.csv"
+            test "$(wc -l < "samples/$pass-charts.csv")" = 22
           done
           SCRIPT
       - name: 在同一隔离模拟器交替采样

@@ -117,6 +117,13 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
     var period by rememberSaveable { mutableStateOf<Int?>(null) }
     val childList = rememberLazyListState()
     val trendList = rememberLazyListState()
+    // 详情页临时选择年份不能重置首页。切换收支时首页收支趋势共用原来的入场状态。
+    val scope = date.copy(currency = currency, account = account)
+    val rootBars = remember(state.ledgerId, scope) { ChartEntrance(rootList, "root-bars") }
+    val rootRing = remember(state.ledgerId, scope, kind) { ChartEntrance(rootList, "root-ring") }
+    val childBars = remember(state.ledgerId, scope, kind, parent) { ChartEntrance(childList, "child-bars") }
+    val childRing = remember(state.ledgerId, scope, kind, parent) { ChartEntrance(childList, "child-ring") }
+    val leafBars = remember(state.ledgerId, filter, kind, parent, leaf) { ChartEntrance(trendList, "leaf-bars") }
     fun back() {
         when {
             detail -> {
@@ -213,14 +220,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                         Text(if (annual) "按全年 12 个月计算" else "按涉及的 ${filter.periods.count()} 个年份计算，首尾年只计所选日期",
                             style = MaterialTheme.typography.bodySmall)
                     }
-                    item { AmountBars(series,currency,unit,color) }
+                    item(key = leafBars.key) { AmountBars(series,currency,unit,color,leafBars) }
                     item {
                         OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("all_bills")) {
                             Text(if (annual) "查看全年账单" else "查看全部账单")
                         }
                         Text("每${unit}金额明细",style = MaterialTheme.typography.titleMedium)
                     }
-                    items(series) { bar ->
+                    items(series, key = { it.period }) { bar ->
                         Row(Modifier.fillMaxWidth().testTag("period_${bar.period}").clickable {
                             period = bar.period
                             detail = true
@@ -245,11 +252,11 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                         if (mode == PeriodMode.YEAR) PeriodControl(filter) { year = it.start }
                         Text(context,style = MaterialTheme.typography.bodySmall)
                     }
-                    if (months.isNotEmpty()) item {
+                    if (months.isNotEmpty()) item(key = childBars.key) {
                         Text(name+"月度"+label,style=MaterialTheme.typography.titleMedium)
-                        AmountBars(months,currency,"月",rootTints.getValue(parentId))
+                        AmountBars(months,currency,"月",rootTints.getValue(parentId),childBars)
                     }
-                    item { Distribution(children,"总$label",currency,childTints,open) }
+                    item(key = childRing.key) { Distribution(children,"总$label",currency,childTints,childRing,open) }
                     item {
                         OutlinedButton({ detail = true },Modifier.fillMaxWidth().testTag("parent_bills")) { Text("查看分类账单") }
                         Text("二级分类排行榜",style = MaterialTheme.typography.titleMedium)
@@ -306,14 +313,14 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
             item {
                 FilledTonalCardContent(stats)
             }
-            if (bars.isNotEmpty()) item(contentType = "bars") {
+            if (bars.isNotEmpty()) item(key = rootBars.key, contentType = "bars") {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
-                        AmountBars(bars, currency, if (mode == PeriodMode.MONTH) "日" else "月")
+                        AmountBars(bars, currency, if (mode == PeriodMode.MONTH) "日" else "月", entrance = rootBars)
                     }
                 }
             }
-            item(contentType = "distribution") {
+            item(key = rootRing.key, contentType = "distribution") {
                 Pearl(Modifier.padding(horizontal = 15.dp)) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -325,7 +332,7 @@ internal fun StatisticsPage(state: DashboardState, today: LocalDate, navigation:
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Distribution(ranks, "总$label", currency, rootTints, open)
+                        Distribution(ranks, "总$label", currency, rootTints, rootRing, open)
                     }
                 }
             }

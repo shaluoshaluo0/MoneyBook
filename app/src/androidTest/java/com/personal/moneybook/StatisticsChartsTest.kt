@@ -1,6 +1,7 @@
 package com.personal.moneybook
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.personal.moneybook.data.*
@@ -8,6 +9,36 @@ import org.junit.*
 
 class StatisticsChartsTest {
     @get:Rule val rule = createComposeRule()
+    @Test fun interruptedChartsReturnAtFullProgress() {
+        val entries = listOf(ChartEntrance(),ChartEntrance())
+        var shown by mutableStateOf(true)
+        val starts = mutableListOf<String>()
+        val values = FloatArray(2)
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.setContent {
+                CompositionLocalProvider(LocalChartStart provides { starts.add(it); Unit }) {
+                    if (shown) entries.forEachIndexed { i, entry ->
+                        val amount = chartProgress(entry, if (i == 0) "bars" else "ring", 450).value
+                        SideEffect { values[i] = amount }
+                    }
+                }
+            }
+            rule.mainClock.advanceTimeBy(160)
+            rule.runOnIdle {
+                Assert.assertTrue(values.all { it > 0f && it < 1f })
+                shown = false
+            }
+            rule.mainClock.advanceTimeBy(32)
+            rule.runOnIdle { shown = true }
+            rule.mainClock.advanceTimeBy(32)
+            rule.runOnIdle {
+                Assert.assertTrue(values.all { it == 1f })
+                Assert.assertEquals(listOf("bars","ring"),starts.sorted())
+            }
+        } finally { rule.mainClock.autoAdvance = true }
+    }
+
     @Test fun duplicateColors() {
         val ranks = (1L..24L).map { Rank(CategoryEntity(it,"分类"+it,"expense"),it.toBigDecimal()) }
         rule.setContent {

@@ -43,14 +43,15 @@ data class Bar(val period: Int, val first: BigDecimal, val second: BigDecimal? =
 class Statistics(val filter: ScopeFilter, categories: List<CategoryEntity>, source: List<TransactionRow>) {
     val byId = categories.associateBy { it.id }
     private val days = filter.start.toEpochDay()..filter.end.toEpochDay()
-    private val rows = source.within(days).filter {
-        it.currencyCode == filter.currency &&
+    private val rows = (if (source is SortedBills) source.range(days) else source).filter {
+        it.occurredAtEpochDay in days && it.currencyCode == filter.currency &&
             (filter.account == null || filter.account == it.accountId)
     }
     private fun List<TransactionRow>.total() = sumOf { it.amountMinor.toBigDecimal() }
     private val kinds = rows.groupBy { it.kind }
-    val income = kinds[TransactionKind.INCOME].orEmpty().total()
-    val expense = kinds[TransactionKind.EXPENSE].orEmpty().total()
+    private val summary = totals(rows).single()
+    val income = summary.income.toBigDecimal()
+    val expense = summary.expense.toBigDecimal()
     val balance = income - expense
     private val amounts = rows.groupingBy { it.categoryId }.fold(BigDecimal.ZERO) { sum, row ->
         sum + row.amountMinor.toBigDecimal()

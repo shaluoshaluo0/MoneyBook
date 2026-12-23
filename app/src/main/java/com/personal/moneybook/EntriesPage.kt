@@ -39,7 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 
 private class EntryList(val rows: List<TransactionRow>) {
     val summaries = totals(rows)
-    val groups = rows.groupBy { it.occurredAtEpochDay }
+    val groups = dayGroups(rows)
     val daily = groups.mapValues { (_, bills) -> totals(bills) }
 }
 

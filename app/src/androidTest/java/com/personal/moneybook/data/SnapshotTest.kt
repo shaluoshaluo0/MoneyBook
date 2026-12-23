@@ -58,7 +58,7 @@ class SnapshotTest {
             assertEquals(expected,actual)
             assertEquals(entriesFor(expected,YearMonth.from(day)),entriesFor(actual,YearMonth.from(day)))
             assertEquals(expected.groupBy { it.occurredAtEpochDay }.mapValues { totals(it.value) },
-                actual.groupBy { it.occurredAtEpochDay }.mapValues { totals(it.value) })
+                dayGroups(actual).mapValues { totals(it.value) })
             val search = EntryQuery("合成",period=period)
             assertEquals(search.filter(expected,emptyMap()),search.filter(actual,emptyMap()))
             for (code in listOf("CNY","USD")) {

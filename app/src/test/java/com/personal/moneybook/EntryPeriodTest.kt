@@ -34,6 +34,27 @@ class EntryPeriodTest {
             bill.copy(occurredAtEpochDay = bill.occurredAtEpochDay + 1)), categories.associateBy { it.id }))
     }
 
+    @Test fun groupedTotalsAndOverflowRemainExact() {
+        val a = row("2026-12-31", amount = Long.MAX_VALUE)
+        val b = row("2026-12-30", "expense", Long.MAX_VALUE, "JPY")
+        val rows = listOf(a,a,a,b,b,b)
+        assertEquals(rows.groupBy { it.occurredAtEpochDay }, dayGroups(SortedBills(rows)))
+        assertEquals(listOf(a,b,a).groupBy { it.occurredAtEpochDay }, dayGroups(listOf(a,b,a)))
+        val values = totals(rows)
+        val exact = Long.MAX_VALUE.toBigInteger() * 3.toBigInteger()
+        assertEquals(exact, values[0].income)
+        assertEquals(exact, values[1].expense)
+        assertEquals(exact.toBigDecimal(), Statistics(ScopeFilter.year(LocalDate.of(2026,1,1)),emptyList(),rows).income)
+    }
+
+    @Test fun searchMatchesOriginalUnicodeRules() {
+        val rows = listOf(row("2026-01-01").copy(note = "午饭A1"),row("2026-02-01").copy(note = "桔子Ｋ"))
+        for (text in listOf("午饭", "饭a1", "现金", "ｋ", "1", "🍎", "")) {
+            val expected = rows.filter { it.note.contains(text,true) || it.accountName.contains(text,true) }
+            assertEquals(expected,EntryQuery(text).filter(rows,emptyMap()))
+        }
+    }
+
     @Test fun yearChange() {
         val dec = YearMonth.of(2026, 12)
         val rows = listOf(row("2026-12-31"), row("2027-01-01"))

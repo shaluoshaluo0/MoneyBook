@@ -1,6 +1,12 @@
 package com.personal.moneybook
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.take
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -27,6 +33,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+
+// 页面持有一次入场机会。列表项只持有本次绘制的进度，不把动画协程留在屏幕外。
+internal class ChartEntrance(val list: LazyListState? = null, val key: String = "") {
+    var started = false
+        private set
+
+    fun begin() { started = true }
+}
+
+internal val LocalChartStart = staticCompositionLocalOf<(String) -> Unit> { {} }
+
+@Composable
+internal fun chartProgress(entrance: ChartEntrance, type: String, duration: Int): State<Float> {
+    val progress = remember(entrance) { Animatable(if (entrance.started) 1f else 0f) }
+    val notify by rememberUpdatedState(LocalChartStart.current)
+    LaunchedEffect(entrance) {
+        if (entrance.started) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        // 预取不消耗入场机会。即使列表保留离屏项，第一次滑出也会结束动画。
+        snapshotFlow {
+            entrance.list?.layoutInfo?.visibleItemsInfo?.any { it.key == entrance.key } ?: true
+        }.dropWhile { !it }.take(2).collectLatest { visible ->
+            if (visible && !entrance.started) {
+                entrance.begin()
+                notify(type)
+                progress.animateTo(1f, tween(duration))
+            } else {
+                progress.snapTo(1f)
+            }
+        }
+    }
+    return progress.asState()
+}
 
 // 仅为本图分色，优先保留分类原色，冲突时从交错色相中分配。
 @Composable
@@ -74,15 +115,15 @@ private fun BigDecimal.fraction(total: BigDecimal) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints: Map<Long,Color> = chartColors(ranks), open: (Long) -> Unit) {
+internal fun Distribution(ranks: List<Rank>, label: String, code: String, tints: Map<Long,Color> = chartColors(ranks),
+    entrance: ChartEntrance = remember { ChartEntrance() }, open: (Long) -> Unit) {
     val total = remember(ranks) { ranks.sumOf { it.amount } }
     val active = remember(ranks) { ranks.filter { it.amount.signum() > 0 } }
     val colors = remember(active, tints) { active.map { tints.getValue(it.category.id) } }
     val angles = remember(active, total) { active.map { it.amount.fraction(total) * 360 } }
     val empty = MaterialTheme.colorScheme.outlineVariant
     val select by rememberUpdatedState(open)
-    val sweep = remember(active) { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(sweep) { sweep.animateTo(1f, androidx.compose.animation.core.tween(450)) }
+    val sweep = chartProgress(entrance, "ring", 450)
     val ring: @Composable () -> Unit = {
         Box(Modifier.size(122.dp), contentAlignment = Alignment.Center) {
             Spacer(Modifier.fillMaxSize().testTag("ring").pointerInput(active) {
@@ -182,10 +223,10 @@ internal fun RankingRow(rank: Rank, total: BigDecimal, code: String, tint: Color
 }
 
 @Composable
-internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Color? = null) {
+internal fun AmountBars(data: List<Bar>, code: String, unit: String, single: Color? = null,
+    entrance: ChartEntrance = remember { ChartEntrance() }) {
     if (data.isEmpty()) return
-    val growth = remember(data) { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(growth) { growth.animateTo(1f, androidx.compose.animation.core.tween(420)) }
+    val growth = chartProgress(entrance, "bars", 420)
     val first = single ?: if (LocalDragonTheme.current) Color(0xFF34AC87) else IncomeGreen
     val second = if (LocalDragonTheme.current) Color(0xFFF46682) else MaterialTheme.colorScheme.error
     val max = data.maxOf { maxOf(it.first, it.second ?: BigDecimal.ZERO) }

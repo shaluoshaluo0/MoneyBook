@@ -110,6 +110,13 @@ class ScrollProfileTest {
                         times[(times.size*95-1)/100],late.get(),lost.get(),gc()-before).joinToString(",")+"\n")
                 }
             }
-        } finally { thread.quitSafely() }
+            // 显式先卸载测试内容，再交给测试规则关闭宿主。直接销毁场景在独立压力用例中保留。
+            rule.runOnIdle { run = 0 }
+            rule.waitForIdle()
+        } finally {
+            thread.quitSafely()
+            thread.join(5000)
+            check(!thread.isAlive)
+        }
     }
 }
