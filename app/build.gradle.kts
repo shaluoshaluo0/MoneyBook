@@ -1,3 +1,6 @@
+import java.util.zip.ZipInputStream
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,7 +8,44 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// 相邻两个开发版本用于验证同签名覆盖安装，正式版本需另行确认。
+// 仅正式变体收集运行时实际解析到的许可，不打包 Gradle 缓存或本机路径。
+abstract class ReleaseNotices : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val documents: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE)
+    abstract val archives: ConfigurableFileCollection
+    @get:Input abstract val coordinates: ListProperty<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    private fun collect(stream: java.io.InputStream, texts: MutableSet<String>, nested: Boolean = false) {
+        ZipInputStream(stream.buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val name = entry.name.substringAfterLast('/')
+                if (!entry.isDirectory && name.matches(Regex("(?i)(LICENSE|NOTICE|COPYING|AL2[.]0|LGPL2[.]1)([._-].*)?"))) {
+                    val text = zip.readBytes().toString(Charsets.UTF_8).trim()
+                    if (text.isNotEmpty()) texts.add(text)
+                } else if (!nested && name.endsWith(".jar")) {
+                    collect(zip.readBytes().inputStream(), texts, true)
+                }
+            }
+        }
+    }
+
+    @TaskAction fun generate() {
+        val dir = output.get().dir("licenses").asFile
+        dir.mkdirs()
+        documents.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+        val items = coordinates.get()
+        check(items.isNotEmpty())
+        dir.resolve("runtime.txt").writeText(items.joinToString("\n", postfix = "\n"))
+        val texts = sortedSetOf<String>()
+        archives.filter { it.extension in setOf("jar", "aar") }.forEach { collect(it.inputStream(), texts) }
+        dir.resolve("upstream.txt").writeText(texts.joinToString("\n\n"))
+    }
+}
+
+// 相邻两个开发版本用于验证同签名覆盖安装。
 val testVersionCode = providers.gradleProperty("moneybookTestVersionCode").get().toInt()
 require(testVersionCode in 2..2_100_000_000)
 
@@ -40,6 +80,20 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
+        val runtime = configurations.getByName("releaseRuntimeClasspath")
+        val runtimeFiles = providers.provider { runtime.resolvedConfiguration.resolvedArtifacts.map { it.file } }
+        val modules = providers.provider {
+            runtime.incoming.resolutionResult.allComponents.mapNotNull { component ->
+                (component.id as? ModuleComponentIdentifier)?.let { "${it.group}:${it.module}:${it.version}" }
+            }.distinct().sorted()
+        }
+        val notices = tasks.register<ReleaseNotices>("generateReleaseNotices") {
+            documents.from(listOf("LICENSE", "NOTICE", "ASSETS_LICENSE.md", "THIRD_PARTY_NOTICES.md",
+                "docs/DEPENDENCY_LICENSES.md").map { rootProject.file(it) })
+            archives.from(runtimeFiles)
+            coordinates.set(modules)
+        }
+        variant.sources.assets!!.addGeneratedSourceDirectory(notices, ReleaseNotices::output)
         variant.applicationId.set("com.silverledger.app")
         variant.outputs.forEach {
             it.versionCode.set(1)

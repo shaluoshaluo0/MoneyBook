@@ -2,7 +2,7 @@
 
 ## 现行规范（2026-12-12）
 
-用户确认个人私有仓库没有 Required reviewers，最终选择保留 CI 全部自动检查、仅在本机签名、密钥不上传。无需配置 GitHub Secrets。不得改为仓库密钥或借公开仓库规避限制。后续只使用此开发测试证书，正式发布另行管理。
+仓库公开。CI 执行自动检查。固定测试签名与独立正式签名均只在本机完成，私钥和密码不得进入仓库、Actions、日志、缓存或构建产物。下述公开签名块流程只适用于获准公开的测试包。
 
 | 项目 | 固定值 |
 | --- | --- |
@@ -11,7 +11,7 @@
 | 签名 | RSA 3072，独立 PKCS12，本机用户专用 |
 | 版本 | gradle.properties 的 moneybookTestVersionCode，本次目标 8，versionName 由 0.1.0-test. 加版本码组成 |
 
-密钥位于当前用户本机应用数据目录下的 MoneyBook / Signing / TestV1，文件权限仅限该用户，随机密码由 Windows DPAPI 保护。工作目录之外的 Recovery 子目录内有已验证的加密本机副本。原库与副本已各自对一次性样本完成签名和验签。用户选择稍后接入离线介质，目前没有独立离线备份。更换用户或重装系统可能导致 DPAPI 密码不可恢复。不要删除原用户配置或仅复制加密库就认定可以恢复。
+测试密钥与加密副本保存在仓库外，使用当前用户的凭据保护机制。原库与副本已各自对一次性样本完成签名和验签。用户选择稍后接入离线介质，目前没有独立离线备份。更换用户或重装系统可能导致 DPAPI 密码不可恢复。不要删除原用户配置或仅复制加密库就认定可以恢复。
 
 备份时使用用户提供的独立介质，由用户在本机安全输入单独的恢复口令，将同一私钥重新加密导出，另行保存口令。重新导入离线副本后核对公钥证书与签名能力，再安全弹出介质。严禁通过聊天、终端历史、截图、Git、日志、缓存或 Artifact 传递密钥、口令或其编码。
 
@@ -21,7 +21,7 @@
 
 ### 每次交付
 
-1. 在新交付前递增开发版本码，保持包名及证书不变。CI 主分支构建完成后，确认同一提交的 build、instrumentation 全部成功，检查 JVM、Lint、Room 迁移和账务报告。普通 Gradle Debug APK 仅供 CI 使用，禁止作为测试版发出。
+1. 在新交付前递增开发版本码，保持包名及证书不变。CI 主分支构建完成后，确认同一提交的 build、release、instrumentation 全部成功，检查 JVM、Lint、Room 迁移和账务报告。普通 Gradle Debug APK 仅供 CI 使用，禁止作为测试版发出。
 2. 从对应运行下载 `moneybook-unsigned-inputs`。核对 GitHub 显示的提交号和压缩包摘要。该包只用于构建，含两份未签名应用输入、仪器测试输入及版本元数据。不要安装或分发其中的文件。
 3. 在已核验的项目目录用 PowerShell 7.2 或更高版本执行 `./scripts/Sign-TestApks.ps1 -Archive <压缩包> -Sha256 <GitHub给出的ZIP摘要> -Commit <完整提交号> -BuildTools <已核验的Android构建工具35.0.0目录> -Java <已核验的Java17可执行文件>`。脚本从当前用户凭据保护文件读取密码，仅传入签名子进程，分别校验包名、版本、禁用权限、证书和签名者数目。缺少密钥或检查失败立即停止，不复用部分结果。
 4. 仅在空白隔离模拟器上装 previous.apk 及 instrumentation.apk。使用指定模拟器序列号运行 `adb -s <序列号> shell am instrument -w -e upgradePhase before -e class com.personal.moneybook.data.UpgradePersistenceTest com.personal.moneybook.test/androidx.test.runner.AndroidJUnitRunner`。确认成功后用 `adb -s <序列号> install -r -t current.apk` 原地升级，将 before 换成 after 再验证。必须分别看到一项通过，核对安装版本确实增加。禁止清除或卸载旧包。严禁在用户手机或已有数据的模拟器运行这些写入测试。
@@ -61,7 +61,7 @@ apksigner verify --verbose --print-certs <APK路径>
 
 1. 本机签名脚本保留构建输入的 ZIP 对齐，对 API 26 及以上启用 v2 和 v3 签名。请对三份产物分别核验证书。CI 不生成交付签名，不能通过获取公钥或签名块给其他文件签名。
 2. 执行 `python scripts/test_signature.py export <本机脚本输出的待验收目录> <源运行数字ID>`。此脚本只读三个 APK 及对应的 CI 输入，生成 `.github/test-signatures.json`。内容仅有公开 APK 签名块、摘要、源提交、版本码和运行 ID，不含私钥、口令或 APK 文件。脚本会先核对还原包与本机签名包逐字节相同。
-3. 经安全检查后提交公开签名记录。推送至 main 后，“固定签名覆盖安装”工作流读取原运行的输入文件（保留 7 天），核对提交及两个任务结果，恢复三个已签文件并验证 SHA-256、固定证书和版本。它用全新 API 35 KVM 模拟器执行上述 before、覆盖安装、after 检查。缺少输入或任何检查失败时不上传。不得把带有私钥的文件放入输入目录。
+3. 经安全检查后提交公开签名记录。推送至 main 后，“固定签名覆盖安装”工作流读取原运行的输入文件（保留 7 天），核对提交及三个任务（build、release、instrumentation）结果，恢复三个已签文件并验证 SHA-256、固定证书和版本。它用全新 API 35 KVM 模拟器执行上述 before、覆盖安装、after 检查。缺少输入或任何检查失败时不上传。不得把带有私钥的文件放入输入目录。
 4. 仅从成功的覆盖安装运行获取 `moneybook-fixed-debug-<源运行ID>`，核对解压后的 APK 与本机 current.apk 摘要。一般构建的临时调试签名仅用于隔离 CI 运行。不要将 `.bin` 文件或旧版测试输入当作交付件。每次交付需更新公开签名记录，不能复用旧记录签署新版本。
 
 首次验证记录见 [覆盖安装运行 48986086914](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/48986086914)。使用源运行 48984942468 的 versionCode 2、3，升级前后测试均通过。下载文件的 SHA-256 和验收边界见 [进度](PROGRESS.md)。

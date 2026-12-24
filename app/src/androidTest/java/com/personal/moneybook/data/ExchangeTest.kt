@@ -10,6 +10,38 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun failedDirectoryResetRollsBackRestoreAndClear() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = app.getSharedPreferences("reset_failure_test", Context.MODE_PRIVATE)
+        val failing = object : android.content.SharedPreferences by prefs {
+            override fun edit(): android.content.SharedPreferences.Editor {
+                val editor = prefs.edit()
+                return object : android.content.SharedPreferences.Editor by editor {
+                    override fun clear(): android.content.SharedPreferences.Editor = this
+                    override fun commit() = false
+                }
+            }
+        }
+        val context = object : android.content.ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                if (name == "local_backup") failing else super.getSharedPreferences(name, mode)
+        }
+        val db = Room.inMemoryDatabaseBuilder(app, MoneyBookDatabase::class.java).build()
+        try {
+            LedgerRepository(db).initialize()
+            val exchange = Exchange(db)
+            val archive = Archive(1, "模拟", exchange.snapshot())
+            exchange.configure { it.copy(retention = 9) }
+            val before = exchange.snapshot()
+            val service = com.personal.moneybook.LocalBackup(context, exchange)
+            for (input in listOf(archive, null)) {
+                val failure = runCatching { service.replace(input, null) }.exceptionOrNull()
+                assertEquals("自动备份设置未能清除", failure?.message)
+                assertEquals(before, exchange.snapshot())
+            }
+        } finally { db.close() }
+    }
+
     @Test fun correctedSignsBeforeDuplicatesAndTotals() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
         try {

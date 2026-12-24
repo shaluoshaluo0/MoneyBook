@@ -171,9 +171,13 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
             write(safety,before)
             saved(context.savedFile(safety).description())
         }
-        exchange.replace(before,archive?.data)
-        local.edit().clear().commit()
-        schedule(false)
+        // 外层事务在旧任务和目录清除后才提交，避免新账本仍写入旧目录。
+        // 系统任务和偏好不参与 Room 回滚。失败时宁可停用，不能恢复旧授权到新账本。
+        exchange.db.withTransaction {
+            exchange.replace(before,archive?.data)
+            schedule(false)
+            check(local.edit().clear().commit()) { "自动备份设置未能清除" }
+        }
     }
 
     suspend fun auto(force: Boolean): String = lock.withLock {

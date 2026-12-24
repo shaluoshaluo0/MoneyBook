@@ -1,9 +1,14 @@
-"""只在新建的私有 CI 模拟器使用合成账本。"""
+"""只在新建的隔离 CI 模拟器上使用合成账本。"""
 from pathlib import Path
 import sqlite3
+import subprocess
+import time
+import tempfile
+from contextlib import closing
+from saf_tools import (PACKAGE, FOLDERS, adb, shell, click, nodes, find,
+                       open_settings, choose, backup, archives, require_emulator)
 
-helpers = Path(".github/saf-check.py").read_text().split('assert not shell("pm"')[0]
-exec(helpers.replace('PACKAGE+"/.MainActivity"', 'PACKAGE+"/com.personal.moneybook.MainActivity"'))
+require_emulator()
 old, new = PACKAGE, "com.silverledger.app"
 assert all(not shell("pm","list","packages",p) for p in (old,new))
 adb("root")
@@ -29,12 +34,16 @@ def dbfile(p):
 
 def snapshot(p):
     stop(p)
-    d=Path(p)
-    d.mkdir(exist_ok=True)
-    adb("pull",dbfile(p).rsplit("/",1)[0],str(d))
-    with sqlite3.connect(d/"databases/moneybook.db") as db:
-        return {t:db.execute("select * from "+t+" order by id").fetchall() for t in
-            "ledgers accounts categories transactions import_batches transactions_origin accounts_origin categories_origin recurring preferences".split()}
+    # 每次快照独立，避免旧 WAL 混入恢复后的数据库。
+    with tempfile.TemporaryDirectory() as directory:
+        adb("pull", dbfile(p).rsplit("/", 1)[0], directory)
+        path = Path(directory, "databases/moneybook.db")
+        assert path.is_file()
+        with closing(sqlite3.connect(path)) as db:
+            assert db.execute("pragma integrity_check").fetchall() == [("ok",)]
+            assert not db.execute("pragma foreign_key_check").fetchall()
+            return {t:db.execute("select * from "+t+" order by id").fetchall() for t in
+                "ledgers accounts categories transactions import_batches transactions_origin accounts_origin categories_origin recurring preferences".split()}
 
 def restore(letter):
     file=next(n for n in shell("ls","-1",FOLDERS[letter]).splitlines() if n.endswith(".zip"))
@@ -54,7 +63,11 @@ def restore(letter):
         click("Downloads|下载|下载内容")
     click(pat)
     click("否")
-    assert find(nodes(),"(?s).*恢复完成.*")
+    for _ in range(10):
+        if find(nodes(),"(?s).*恢复完成.*"):
+            break
+    else:
+        raise AssertionError("未确认恢复成功")
     shot("restore"+letter)
     click("确定")
 
@@ -70,7 +83,7 @@ try:
     INSERT INTO transactions_origin VALUES(501,501);
     INSERT INTO recurring VALUES(501,501,502,500,'模拟周期',25000,32100,'WEEKLY',0,0);
     COMMIT;"""
-    subprocess.run(["adb","shell","sqlite3",dbfile(old)],input=sql.encode(),check=True)
+    subprocess.run(["adb","shell","run-as",old,"sqlite3","-bail",dbfile(old)],input=sql.encode(),check=True)
     open_settings()
     choose("A")
     backup()
@@ -90,22 +103,37 @@ try:
     shot("fresh")
     click("我的")
     assert find(nodes(),"(?s).*跟随系统.*")
+    for mode in ("yes", "no"):
+        shell("cmd","uimode","night",mode)
+        time.sleep(3)
+        assert find(nodes(),"(?s).*跟随系统.*")
+        shot("system-"+mode)
+    click("(?s)外观模式.*")
+    click("白银龙娘")
+    time.sleep(2)
+    shot("dragon")
+    click("(?s)外观模式.*")
+    click("跟随系统")
     stop(new)
     restore("A")
     after=snapshot(new)
     print("恢复后差异表",[t for t in before if before[t]!=after[t]],flush=True)
     assert before==after
-    PACKAGE=new
-    open_settings()
+    assert shell("pm", "path", old) and shell("pm", "path", new)
+    open_settings(new)
+    assert find(nodes(),"(?s).*尚未选择目录.*") is not None
     choose("A")
     backup()
     assert original < archives("A")
+    assert any(n.startswith("白银账本") for n in shell("ls","-1",FOLDERS["A"]).splitlines())
     choose("B")
     backup()
-    stop(new)
+    saved=snapshot(new)
     restore("B")
     again=snapshot(new)
+    assert saved == again
     assert all(after[t]==again[t] for t in after if t!="preferences")
+    assert original <= archives("A") and snapshot(old) == before
     start(new)
     shot("restored")
     click("统计")

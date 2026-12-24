@@ -1,53 +1,109 @@
-name: 白银账本正式包隔离迁移
+name: 白银账本正式构建与隔离验收
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/silver-check.py', '.github/workflows/silver.yml']
-permissions:
-  contents: read
-  actions: read
+    inputs:
+      mode:
+        description: 选择交接阶段，须先配置受保护环境
+        required: true
+        type: choice
+        options: [prepare, verify]
+      ci_run:
+        description: 同一 main 提交已通过的 Android CI 运行编号
+        required: true
+        type: string
+      apk_sha256:
+        description: 验收阶段必填，本机验签后正式 APK 的 SHA-256
+        required: false
+        type: string
+permissions: {}
+concurrency:
+  group: silver-release
+  cancel-in-progress: false
 jobs:
-  migration:
-    if: github.event.repository.private && github.ref == 'refs/heads/main'
+  source:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    permissions:
+      actions: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 核对来源及三项完整检查
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.ci_run }}
+          MODE: ${{ inputs.mode }}
+          HASH: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == shaluoshaluo0/MoneyBook && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          [[ "$MODE" == prepare || ( "$MODE" == verify && "$HASH" =~ ^[a-fA-F0-9]{64}$ ) ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          gh api "$api" | jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/android.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")'
+          gh api "$api/jobs" | jq -e '[.jobs[] | select(.conclusion=="success") | .name] | contains(["build","release","instrumentation"])'
+
+  candidate:
+    needs: source
+    permissions:
+      contents: read
+    environment: silver-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: ''
-      - name: 安装 SDK 并验证 KVM 加速
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        if: inputs.mode == 'prepare'
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: 同一来源重新生成未签名正式输入
+        if: inputs.mode == 'prepare'
+        run: bash .github/release-check.sh
+      - name: 私下交接未签名输入和映射
+        if: inputs.mode == 'prepare'
+        env:
+          TRANSFER_HOST: ${{ vars.SILVER_TRANSFER_HOST }}
+          BUNDLE_PUT: ${{ secrets.SILVER_BUNDLE_PUT }}
+        run: python3 .github/silver-transfer.py prepare
+      - name: 只接收经批准的本机签名包及原测试包
+        if: inputs.mode == 'verify'
+        env:
+          TRANSFER_HOST: ${{ vars.SILVER_TRANSFER_HOST }}
+          CANDIDATE_GET: ${{ secrets.SILVER_CANDIDATE_GET }}
+          TEST32_GET: ${{ secrets.SILVER_TEST32_GET }}
+          APK_SHA256: ${{ inputs.apk_sha256 }}
+        run: python3 .github/silver-transfer.py receive
+      - name: 核实签名、权限、资源、许可与 KVM
+        if: inputs.mode == 'verify'
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator"
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          verify() {
+            result=$("$tools/apksigner" verify --verbose --print-certs "$1")
+            grep -Fxq "Signer #1 certificate SHA-256 digest: $2" <<< "$result"
+            grep -Fxq 'Number of signers: 1' <<< "$result"
+            grep -Eq '^Verified using v2 scheme .*: true$' <<< "$result"
+            grep -Eq '^Verified using v3 scheme .*: true$' <<< "$result"
+          }
+          verify old/app-debug.apk e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2
+          verify silver.apk 90ef59fa3541018e1c01839ec0496b77a125ada2652001385e630a26d06be4b0
+          python3 .github/release-audit.py silver.apk
+          sdkmanager "emulator"
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -accel-check
-      - name: 核对本机签名包和原测试包
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 51378004151 -n silver-unsigned -D raw
-          gh run download 51367811966 -n moneybook-fixed-debug-51325928609 -D old
-          echo '2dd4affe8ff272b6b3b79d32881afae80f8835167cd05858ad141181b5b32de2  old/app-debug.apk' | sha256sum -c -
-          PYTHONPATH=scripts python3 - <<'PY'
-          import json,pathlib,test_signature
-          p=pathlib.Path
-          data=test_signature.restore(next(p("raw").rglob("*.apk")).read_bytes(),json.loads(p(".github/silver-public.json").read_text()))
-          p("silver.apk").write_bytes(data)
-          PY
-          echo '5f739cc32c070b77c29bdbaa01d6858f6fc7b43125cb8c957bf8ac13cff8a25d  silver.apk' | sha256sum -c -
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs silver.apk | grep -F 'certificate SHA-256 digest: 90ef59fa3541018e1c01839ec0496b77a125ada2652001385e630a26d06be4b0'
-      - run: python3 -m pip install Pillow
-      - name: 使用系统选择器验证自动备份换目录
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+      - name: Android 16 原包共存与真实 ZIP 恢复
+        if: inputs.mode == 'verify'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 36
           profile: pixel_7
@@ -56,9 +112,9 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: -skin 1080x2340 -accel on -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: python3 .github/silver-check.py
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: silver-screens
-          path: shots/*.png
-          retention-days: 7
+      - name: 仅私下交接隔离模拟器截图
+        if: always() && inputs.mode == 'verify' && hashFiles('shots/*.png') != ''
+        env:
+          TRANSFER_HOST: ${{ vars.SILVER_TRANSFER_HOST }}
+          EVIDENCE_PUT: ${{ secrets.SILVER_EVIDENCE_PUT }}
+        run: python3 .github/silver-transfer.py evidence

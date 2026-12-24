@@ -60,7 +60,7 @@ test.31 在 Distribution 和 AmountBars 内用 remember(active) 和 remember(dat
 
 [覆盖安装验收](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/51367811966) 在独立 API 35 模拟器使用 test.31 原交付包覆盖至 test.32。核对账户、余额、分类、图标、账单、外观、备份保留份数和周期任务。另一空白模拟器验证新装、跨安装备份恢复、未提交事务强停后的完整性。未在用户设备操作。下载验收包 17678215672，复核原证书单签名、APK v2 和 v3、包名、版本和权限。桌面副本与验收包及本机签名包一致。
 
-- 文件位于 C:/Users/admin/Desktop/随心记账-0.1.0-test.32.apk
+- 文件名为 `随心记账-0.1.0-test.32.apk`
 - APK SHA-256 为 `2dd4affe8ff272b6b3b79d32881afae80f8835167cd05858ad141181b5b32de2`
 - 录屏 SHA-256 为 `dab7e281b43e4e8e885ceedee5a8895d84822142e3574138b1b7fcaf022785a1`
 

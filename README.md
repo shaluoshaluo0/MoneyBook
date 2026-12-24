@@ -1,43 +1,50 @@
-# 随心记账（MoneyBook）
+# 白银账本（Silver Ledger）
 
-## 2026-12-13 第五阶段测试版已交付
+**1.0.0 发布准备中，尚未通过正式验收。** 当前没有正式下载包。请勿把 GitHub Actions 中的构建输入、测试 APK 或历史候选包当作正式版安装。
 
-[下载 test.12 固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636/artifacts/16665908365) · [主分支 CI](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49089267614) · [固定签名覆盖安装](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49090008636)
+白银账本是一款简体中文 Android 记账应用。账本保存在本机，无需注册或登录，无广告和内购。最低支持 Android 8.0（API 26）。默认币种为人民币，金额按最小货币单位保存，不跨币种汇总。
 
-源码 6f279d1，公开签名记录 3448859。JVM 23 项、API 35 仪器 48 项通过，Lint 0 错误、39 警告。test.11 原包覆盖至 test.12、独立全新安装、跨模拟器备份恢复和批次清理均通过。仅在模拟器执行，等待 Galaxy S24+ 真机验收，暂停第六阶段。
+## 已实现的功能
 
-APK 为 17,159,263 字节，较 test.11 增加 212,992 字节（208 KiB）。下载包内 app-debug.apk 与本机验签文件逐字节一致，仅一个签名者。APK SHA-256 为 `39a056d8634f3ef57830785dce79d826e6e5c0a56defa6084272f895e43f633a`。
+- 管理账户、一级和二级分类，记录收入和支出。支持计算器、备注、日期时间、周期账单、搜索、编辑和多选删除。
+- 按时间和分类查看明细、收支汇总、柱状图、环形图及分类排行。
+- 支持 CSV 导入导出、导入批次管理、完整 ZIP 备份恢复和自动备份。
+- 默认跟随系统，另可选择浅色、深色或白银龙娘。
 
-[第五阶段开发记录、限制及验收清单](docs/TEST12.md)。验证分支 b787cc5 的 JVM 19 项通过，Lint 0 错误、39 警告。独立模拟器跨安装恢复检查已通过。
+以上为源码已实现的功能。正式签名包的迁移、外观、交互和稳定性仍待验收，详见[正式版记录](docs/SILVER_1.md)。
 
-## 2026-12-13 第五阶段启动
+## 安装与升级
 
-第三阶段已验收，第四阶段并入第三阶段，高级统计暂缓。转账已取消。以 test.11、Room v4 为基线，开发 CSV、批次管理、未加密完整备份恢复、定期备份与清空。第六阶段暂不开发。以下旧计划及验收状态以本节为准。
+正式版发布后，请从本仓库的 Releases 页面核对版本、APK 的 SHA-256 和[正式证书指纹](docs/SILVER_1.md)。核对通过后，在 Android 文件管理器中打开 APK。若系统要求，只为本次安装所用的来源允许安装，完成后可关闭该权限。
 
-本地优先、免费、无广告、无需登录的 Android 记账应用。账单不上传网络，应用不声明 INTERNET 权限。“随心记账”及 `com.personal.moneybook` 当前仅为开发占位身份，正式发布和最终 APK 构建前必须确认应用名称、图标、包名、主题颜色及正式版本号。
+| 版本 | 应用标识 | 升级方式 |
+|---|---|---|
+| 白银账本 1.0.0，版本码 1 | `com.silverledger.app` | 后续使用同一正式证书和更高版本码覆盖安装 |
+| 随心记账测试版 | `com.personal.moneybook` | 保留独立测试签名。转入正式版需要完整备份恢复 |
 
-## 当前阶段
+升级前先备份。签名不匹配时停止安装，保留原应用和数据。卸载或清除数据可能丢失本地账本。
 
-当前测试版为 test.12。支持本地账本、账户、收入与支出、分类、账单编辑删除、余额和月度／年度／自定义统计。支持 CSV 导入导出、导入批次管理、完整备份恢复、自动备份和清空。参见[验收报告](docs/TEST12.md)。
+## 数据和隐私
 
-## 构建环境
+应用不申请联网或宽泛存储权限，不使用服务器、广告、追踪或遥测服务。通知权限用于周期账单提醒，开机广播用于重新安排任务。通过 Android 系统文件选择器访问你指定的文件或目录。选择云盘等第三方提供程序时，文件可能由该服务同步。
 
-- JDK 17、Android SDK 35（含 Build Tools）
-- Gradle 8.9、AGP 8.7.3、Kotlin 2.0.21
-- 最低 Android API 26
+**完整 ZIP 和 CSV 均未加密。** 请使用受保护的本地目录，妥善保管另存的离线副本。不要在公开反馈中上传账本、备份、个人截图或签名凭据。
 
-构建与完整自动化验证使用 GitHub Actions。本机验签使用临时 Java 17 运行时与 Build Tools 35.0.0。Gradle Wrapper 8.9 文件已纳入项目。
+## 备份和恢复
 
-## 构建
+1. 在「我的 → 数据管理 → 完整数据备份」中创建 ZIP，保存到独立目录。CSV 不包含完整账本及配置，不能代替完整备份。
+2. 恢复会覆盖目标应用内的账务数据。先另存当前账本，再在「完整数据恢复」中选择 ZIP，待完整性校验通过后确认。若校验失败，请保留原件并停止恢复。
+3. 逐币种核对余额、分类、账单数量、日期与备注、周期规则及导入批次。重新检查外观、通知和自动备份授权。
+4. 测试版迁移尚未通过正式包验证。请暂缓迁移真实账本。通过验收后按[迁移步骤](docs/SILVER_1.md)操作，保留旧版并为两版选择不同的自动备份目录。
 
-推送仓库分支或手动触发 Android CI 后，基础任务执行 JVM 单元测试、Android Lint 和 Debug APK 构建，独立仪器任务在 API 35 模拟器上运行 Room 和 Compose 测试。两项都成功才算 CI 通过。仅修改 docs/、README.md 或 AGENTS.md 的推送不触发构建。公开签名记录单独触发覆盖验收。
+## 开发与反馈
 
-### 获取测试版
+仓库公开，使用 GitHub Actions 构建和测试，正式签名仅在维护者本机进行。项目使用 Kotlin、Jetpack Compose、Material 3、Room、Coroutines 和 Flow。构建要求及版本见 [Gradle 版本目录](gradle/libs.versions.toml)和[应用构建配置](app/build.gradle.kts)。
 
-测试版仅由本机固定开发证书签名。普通 Android CI 提供测试报告及 `moneybook-unsigned-inputs` 构建输入，不能直接安装。通过“固定签名覆盖安装”工作流后，从其 Artifacts 下载 `moneybook-fixed-debug-<源运行ID>` 并解压。交付状态见 [开发进度](docs/PROGRESS.md)，操作见 [签名规范](docs/DEBUG_SIGNING.md)。原第 4、9 次测试版与固定签名不兼容，请保留原安装和数据。正式签名另行管理。
+请在 [GitHub Issues](https://github.com/shaluoshaluo0/MoneyBook/issues) 提交问题，说明应用版本、Android 版本、复现步骤、期望和实际结果。仅用模拟数据复现。发现凭据泄露时不要在公开问题中粘贴原文。
 
-不要提交签名密钥、密码或 `local.properties`。上传前再次检查 `git status` 和 `.gitignore`。
+[开发进度](docs/PROGRESS.md) · [更新记录](docs/CHANGELOG.md) · [发布清单](docs/RELEASE_CHECKLIST.md)
 
-## 文档
+## 授权
 
-开发要求见 [AGENTS.md](AGENTS.md) 和 `docs/`。功能状态以 `docs/PROGRESS.md` 为准。
+本项目自有程序源码采用 [Apache License 2.0](LICENSE)。适用范围见 [NOTICE](NOTICE)。第三方代码、工具和图标保留各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。插画、头像、背景、应用图标与主题装饰单独管理，见[美术资源说明](ASSETS_LICENSE.md)。源码许可不表示已取得这些素材的再授权。

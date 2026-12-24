@@ -10,7 +10,7 @@
 - 证书 SHA-256 为 e9fb75db47ec704c92fe8d7a5d74413f3c443cbe3038e0b0ab86c5f8ae0b16d2
 - 16,864,351 → 16,962,655 字节，增加 96 KiB。相对附件 test.8 增加 128 KiB。
 - 运行时依赖新增 0，沿用 Compose BOM 2024.12.01、Kotlin 2.0.21、Room 2.6.1。数据库仍为 v3。aapt2 对比两版只见同一包内动态接收器保护权限，无联网及宽泛存储权限。
-- 本地文件位于 deliveries/MoneyBook-0.1.0-test.10.apk 和 deliveries/test.10-模拟器验收.html。私有仓库产物需登录且有保留期限。
+- 本地文件位于 deliveries/MoneyBook-0.1.0-test.10.apk 和 deliveries/test.10-模拟器验收.html。历史构建产物有保留期限，访问时可能需要登录。
 
 ### 统计口径与实现
 

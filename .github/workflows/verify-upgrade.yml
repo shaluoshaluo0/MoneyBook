@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: 核实原始构建和两项检查
+      - name: 核实原始构建和三项检查
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,7 +24,7 @@ jobs:
           sha=$(jq -er '.commit' .github/test-signatures.json)
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
           gh api "$api" | jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .path == ".github/workflows/android.yml" and .conclusion == "success"'
-          gh api "$api/jobs" | jq -e '[.jobs[] | select(.conclusion == "success") | .name] | contains(["build","instrumentation"])'
+          gh api "$api/jobs" | jq -e '[.jobs[] | select(.conclusion == "success") | .name] | contains(["build","instrumentation","release"])'
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
           git diff --exit-code --quiet "$sha" "$GITHUB_SHA" -- . ':(exclude).github/test-signatures.json'
@@ -195,3 +195,4 @@ jobs:
             app-debug.apk
             SHA256SUMS
           if-no-files-found: error
+          retention-days: 90

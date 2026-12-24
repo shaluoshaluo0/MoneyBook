@@ -3,13 +3,12 @@ on:
   # 只构建本仓库分支，外部 PR 不触发此工作流。
   push:
     branches: ['**']
-    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', '.github/test-signatures.json']
+    paths: ['**', '!docs/**', 'docs/DEPENDENCY_LICENSES.md', '!README.md', '!AGENTS.md', '!.github/test-signatures.json']
     # 公开签名记录仅触发隔离升级。
-    # 其余源码变更保留完整双任务验证。
+    # 其余源码变更保留完整的并行验证。
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   build:
     permissions:
@@ -38,19 +37,11 @@ jobs:
           bash ./gradlew testDebugUnitTest lintDebug assembleDebug
           python3 .github/check-tests.py jvm
           test -s app/build/reports/lint-results-debug.xml
-      - name: 正式版压缩构建与检查
-        run: bash ./gradlew assembleRelease lintRelease testReleaseUnitTest
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: silver-reports
-          path: |
-            app/build/reports/lint-results-release.xml
-          retention-days: 7
-      - name: 准备交付输入
+      - name: 准备测试版固定签名输入
         id: prepare
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'shaluoshaluo0/MoneyBook'
         run: bash .github/prepare-upgrade.sh
-      - name: 仅保存本次交付所需的输入
+      - name: 仅保存测试版输入
         id: inputs
         if: steps.prepare.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -65,20 +56,59 @@ jobs:
           name: moneybook-schema
           path: app/schemas/
           if-no-files-found: error
+          retention-days: 7
       - name: 保存单元测试报告
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-test-reports
-          path: app/build/reports/tests/
+          path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: error
+          retention-days: 7
       - name: 保存 Lint 报告
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moneybook-lint-reports
-          path: app/build/reports/lint-results-*
+          path: app/build/reports/lint-results-debug.*
           if-no-files-found: error
+          retention-days: 7
+
+  release:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: ''
+      - name: 安装 Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: 正式版压缩构建、单测及许可检查
+        run: bash .github/release-check.sh
+      - name: 只保存正式版检查报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: silver-reports
+          path: |
+            app/build/reports/lint-results-release.*
+            app/build/reports/tests/testReleaseUnitTest/
+            app/build/reports/release-runtime.txt
+          if-no-files-found: error
+          retention-days: 7
 
   instrumentation:
     permissions:
@@ -133,6 +163,7 @@ jobs:
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: error
+          retention-days: 7
 
       - name: 保存隔离模拟器测试截图
         if: always()
@@ -141,6 +172,7 @@ jobs:
           name: moneybook-screens
           path: app/build/outputs/connected_android_test_additional_output/**/*.png
           if-no-files-found: warn
+          retention-days: 7
 
       - name: 保存隔离滑动采样
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -148,3 +180,4 @@ jobs:
           name: scroll-profile
           path: app/build/outputs/connected_android_test_additional_output/**/scroll.csv
           if-no-files-found: error
+          retention-days: 7

@@ -4,7 +4,7 @@
 
 [下载固定签名包](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49075303636/artifacts/16660430207) · [模拟器原图](https://github.com/shaluoshaluo0/MoneyBook/actions/runs/49074450655/artifacts/16659274345)
 
-本机安装包为 deliveries/MoneyBook-0.1.0-test.11.apk。23 张窗口原图索引为 deliveries/test.11-模拟器验收.html。远端产物需私有仓库访问权限且有保留期限。
+本机安装包为 deliveries/MoneyBook-0.1.0-test.11.apk。23 张窗口原图索引为 deliveries/test.11-模拟器验收.html。历史构建产物有保留期限，访问时可能需要登录。
 
 ## 安装前须知
 

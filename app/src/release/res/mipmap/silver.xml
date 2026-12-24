@@ -1,1 +1,1 @@
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/silver_scale" android:gravity="fill"/>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_silver_launcher_foreground" android:gravity="fill"/>

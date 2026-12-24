@@ -80,4 +80,4 @@ ViewModel 持有 Application，清理时关闭 Room。新观察者随订阅结�
 
 本机固定测试证书单签名，APK v2、v3 验签通过。构建输入 ZIP 17563879262 的 SHA-256 为 e60dd580c45f64f4fddee8421207f79433805e72f59ec63223c9ff0b65afc1b0。公开块还原、验收产物 17566742182 及本机当前 APK 一致。包名 com.personal.moneybook，版本码 31，最低 API 26，目标 35。合并清单含重启、通知及本包动态接收权限，无网络或宽泛存储权限。
 
-桌面副本 C:\Users\admin\Desktop\随心记账-0.1.0-test.31.apk 已核对 SHA-256 为 `12ea42981736cff2fb7154d89aa133928bd4b740b9e41227e35c02651f70099f`。
+本次已交付 test.31 桌面副本。

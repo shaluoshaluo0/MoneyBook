@@ -2,7 +2,7 @@ name: 自动备份目录与稳定性实测
 on:
   push:
     branches: [main, 'codex/test-22']
-    paths: ['.github/saf-check.py', '.github/workflows/saf.yml', '**/BackupForm.kt', '**/LocalBackup.kt']
+    paths: ['.github/saf-check.py', '.github/saf_tools.py', '.github/workflows/saf.yml', '**/BackupForm.kt', '**/LocalBackup.kt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,3 +66,5 @@ jobs:
           path: |
             small-*.png
             rotation-*.png
+          if-no-files-found: error
+          retention-days: 7
