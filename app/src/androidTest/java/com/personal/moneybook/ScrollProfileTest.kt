@@ -8,7 +8,8 @@ import android.view.FrameMetrics
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -34,19 +35,8 @@ class ScrollProfileTest {
         file.writeText("rows,theme,stats,readyMs,pssKiB,frames,medianUs,p95Us,overDeadline,lostReports,gc\n")
         val date = LocalDate.of(2026, 6, 30)
         val categories = (1L..30L).map { CategoryEntity(it,"分类$it","expense") }
-        var state by mutableStateOf(DashboardState())
-        var theme by mutableIntStateOf(0)
-        var stats by mutableStateOf(false)
-        var run by mutableIntStateOf(0)
-        rule.setContent {
-            key(run) {
-                if (run > 0) CompositionLocalProvider(LocalDragonTheme provides (theme == 0)) {
-                    MaterialTheme(colorScheme = bookColors(theme == 2)) {
-                        if (stats) StatisticsPage(state, date) {}
-                        else EntriesPage(state, YearMonth.from(date), {}, Modifier, {}, {}, onAdd = {})
-                    }
-                }
-            }
+        val host = rule.runOnUiThread {
+            android.widget.FrameLayout(rule.activity).also { rule.activity.setContentView(it) }
         }
         val thread = HandlerThread("FrameMetrics").apply { start() }
         val window = rule.activity.window
@@ -69,50 +59,62 @@ class ScrollProfileTest {
                             date.toEpochDay() - i*30/count,"测试","现金",null,3600)
                     })
                 for (mode in 0..2) for (report in listOf(false,true)) {
-                    rule.runOnIdle { run = 0 }
+                    // 各档独立挂载和销毁，避免跨样本复用同一组合的槽表。
                     rule.waitForIdle()
                     val start = SystemClock.elapsedRealtime()
-                    rule.runOnUiThread {
-                        state = sample
-                        stats = report
-                        theme = mode
-                        run = 1
+                    val view = rule.runOnUiThread {
+                        ComposeView(host.context).also { scene ->
+                            scene.setContent {
+                                CompositionLocalProvider(LocalDragonTheme provides (mode == 0)) {
+                                    MaterialTheme(colorScheme = bookColors(mode == 2)) {
+                                        if (report) StatisticsPage(sample, date) {}
+                                        else EntriesPage(sample, YearMonth.from(date), {}, Modifier, {}, {}, onAdd = {})
+                                    }
+                                }
+                            }
+                            host.addView(scene)
+                        }
                     }
-                    rule.waitUntil(30000) {
-                        rule.onAllNodesWithTag(if (report) "bars" else "bill_1").fetchSemanticsNodes().isNotEmpty()
-                    }
-                    rule.waitForIdle()
-                    val ready = SystemClock.elapsedRealtime() - start
-                    SystemClock.sleep(500)
-                    val pss = Debug.getPss()
-                    val frames = ConcurrentLinkedQueue<Long>()
-                    val late = AtomicInteger()
-                    val lost = AtomicInteger()
-                    val listener = Window.OnFrameMetricsAvailableListener { _, f, dropped ->
-                        val duration = f.getMetric(FrameMetrics.TOTAL_DURATION)
-                        val deadline = if (android.os.Build.VERSION.SDK_INT >= 31) f.getMetric(FrameMetrics.DEADLINE) else 0L
-                        if (deadline > 0 && duration > deadline) late.incrementAndGet()
-                        lost.addAndGet(dropped)
-                        frames.add(duration / 1000)
-                    }
-                    val before = gc()
-                    rule.runOnUiThread { window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
                     try {
-                        drag(low,high)
-                        drag(high,low)
-                        SystemClock.sleep(350)
+                        rule.waitUntil(30000) {
+                            rule.onAllNodesWithTag(if (report) "bars" else "bill_1").fetchSemanticsNodes().isNotEmpty()
+                        }
+                        rule.waitForIdle()
+                        val ready = SystemClock.elapsedRealtime() - start
+                        SystemClock.sleep(500)
+                        val pss = Debug.getPss()
+                        val frames = ConcurrentLinkedQueue<Long>()
+                        val late = AtomicInteger()
+                        val lost = AtomicInteger()
+                        val listener = Window.OnFrameMetricsAvailableListener { _, f, dropped ->
+                            val duration = f.getMetric(FrameMetrics.TOTAL_DURATION)
+                            val deadline = if (android.os.Build.VERSION.SDK_INT >= 31) f.getMetric(FrameMetrics.DEADLINE) else 0L
+                            if (deadline > 0 && duration > deadline) late.incrementAndGet()
+                            lost.addAndGet(dropped)
+                            frames.add(duration / 1000)
+                        }
+                        val before = gc()
+                        rule.runOnUiThread { window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
+                        try {
+                            drag(low,high)
+                            drag(high,low)
+                            SystemClock.sleep(350)
+                        } finally {
+                            rule.runOnUiThread { window.removeOnFrameMetricsAvailableListener(listener) }
+                        }
+                        val times = frames.sorted()
+                        check(times.isNotEmpty())
+                        file.appendText(listOf(count,mode,report,ready,pss,times.size,times[times.size/2],
+                            times[(times.size*95-1)/100],late.get(),lost.get(),gc()-before).joinToString(",")+"\n")
                     } finally {
-                        rule.runOnUiThread { window.removeOnFrameMetricsAvailableListener(listener) }
+                        rule.runOnUiThread {
+                            host.removeView(view)
+                            check(!view.hasComposition)
+                        }
+                        rule.waitForIdle()
                     }
-                    val times = frames.sorted()
-                    check(times.isNotEmpty())
-                    file.appendText(listOf(count,mode,report,ready,pss,times.size,times[times.size/2],
-                        times[(times.size*95-1)/100],late.get(),lost.get(),gc()-before).joinToString(",")+"\n")
                 }
             }
-            // 显式先卸载测试内容，再交给测试规则关闭宿主。直接销毁场景在独立压力用例中保留。
-            rule.runOnIdle { run = 0 }
-            rule.waitForIdle()
         } finally {
             thread.quitSafely()
             thread.join(5000)

@@ -89,7 +89,7 @@
 | [androidx.arch.core:core-runtime](https://dl.google.com/dl/android/maven2/androidx/arch/core/core-runtime/2.2.0/core-runtime-2.2.0.pom) | 2.2.0 | Apache-2.0 | 运行时变体 |
 | [androidx.collection:collection](https://dl.google.com/dl/android/maven2/androidx/collection/collection/1.4.4/collection-1.4.4.pom) | 1.4.4 | Apache-2.0 | 运行时变体 |
 | [androidx.collection:collection-jvm](https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.4.4/collection-jvm-1.4.4.pom) | 1.4.4 | Apache-2.0 | 运行时变体 |
-| [androidx.collection:collection-ktx](https://dl.google.com/dl/android/maven2/androidx/collection/collection-ktx/1.2.0/collection-ktx-1.2.0.pom) | 1.2.0 | Apache-2.0 | 运行时变体 |
+| [androidx.collection:collection-ktx](https://dl.google.com/dl/android/maven2/androidx/collection/collection-ktx/1.4.4/collection-ktx-1.4.4.pom) | 1.4.4 | Apache-2.0 | Release 实际解析及上游 POM |
 | [androidx.compose.animation:animation-android](https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-android/1.7.6/animation-android-1.7.6.pom) | 1.7.6 | Apache-2.0 | 运行时变体 |
 | [androidx.compose.animation:animation-core-android](https://dl.google.com/dl/android/maven2/androidx/compose/animation/animation-core-android/1.7.6/animation-core-android-1.7.6.pom) | 1.7.6 | Apache-2.0 | 运行时变体 |
 | [androidx.compose.foundation:foundation-android](https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-android/1.7.6/foundation-android-1.7.6.pom) | 1.7.6 | Apache-2.0 | 运行时变体 |
@@ -110,7 +110,7 @@
 | [androidx.concurrent:concurrent-futures](https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures/1.1.0/concurrent-futures-1.1.0.pom) | 1.1.0 | Apache-2.0 | 运行时变体 |
 | [androidx.concurrent:concurrent-futures-ktx](https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures-ktx/1.1.0/concurrent-futures-ktx-1.1.0.pom) | 1.1.0 | Apache-2.0 | 运行时变体 |
 | [androidx.lifecycle:lifecycle-common](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common/2.8.7/lifecycle-common-2.8.7.pom) | 2.8.7 | Apache-2.0 | 运行时变体 |
-| [androidx.lifecycle:lifecycle-common-java8](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-java8/2.6.1/lifecycle-common-java8-2.6.1.pom) | 2.6.1 | Apache-2.0 | 运行时变体 |
+| [androidx.lifecycle:lifecycle-common-java8](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-java8/2.8.7/lifecycle-common-java8-2.8.7.pom) | 2.8.7 | Apache-2.0 | Release 实际解析及上游 POM |
 | [androidx.lifecycle:lifecycle-common-jvm](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-jvm/2.8.7/lifecycle-common-jvm-2.8.7.pom) | 2.8.7 | Apache-2.0 | 运行时变体 |
 | [androidx.lifecycle:lifecycle-runtime-android](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-android/2.8.7/lifecycle-runtime-android-2.8.7.pom) | 2.8.7 | Apache-2.0 | 运行时变体 |
 | [androidx.lifecycle:lifecycle-runtime-compose-android](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-compose-android/2.8.7/lifecycle-runtime-compose-android-2.8.7.pom) | 2.8.7 | Apache-2.0 | 运行时变体 |
@@ -121,7 +121,7 @@
 | [androidx.test:core](https://dl.google.com/dl/android/maven2/androidx/test/core/1.6.1/core-1.6.1.pom) | 1.6.1 | Apache-2.0 | POM |
 | [androidx.test:monitor](https://dl.google.com/dl/android/maven2/androidx/test/monitor/1.7.1/monitor-1.7.1.pom) | 1.7.1 | Apache-2.0 | POM |
 | [com.google.guava:listenablefuture](https://repo.maven.apache.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0.pom) | 1.0 | [Apache-2.0，继承父 POM](https://repo.maven.apache.org/maven2/com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom) | POM |
-| [org.jetbrains.kotlin:kotlin-stdlib-common](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-common/1.8.22/kotlin-stdlib-common-1.8.22.pom) | 1.8.22 | Apache-2.0 | POM |
+| [org.jetbrains.kotlin:kotlin-stdlib-common](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-common/2.0.21/kotlin-stdlib-common-2.0.21.pom) | 2.0.21 | Apache-2.0 | Release 实际解析及上游 POM |
 | [org.jetbrains.kotlin:kotlin-stdlib-jdk7](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk7/1.8.22/kotlin-stdlib-jdk7-1.8.22.pom) | 1.8.22 | Apache-2.0 | POM |
 | [org.jetbrains.kotlin:kotlin-stdlib-jdk8](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.22/kotlin-stdlib-jdk8-1.8.22.pom) | 1.8.22 | Apache-2.0 | POM |
 | [org.jetbrains.kotlinx:kotlinx-coroutines-bom](https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.9.0/kotlinx-coroutines-bom-1.9.0.pom) | 1.9.0 | Apache-2.0 | POM |

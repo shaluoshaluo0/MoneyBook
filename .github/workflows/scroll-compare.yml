@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/scroll-compare.yml']
+    paths: ['.github/workflows/scroll-compare.yml', '**/ScrollProfileTest.kt']
 permissions:
   contents: read
 jobs:
