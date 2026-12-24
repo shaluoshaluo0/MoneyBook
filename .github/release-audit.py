@@ -45,11 +45,16 @@ def audit(apk, report):
             require(z.read("assets/licenses/"+Path(f).name) == Path(f).read_bytes(), "授权文本不一致 " + f)
         require(z.read("assets/Tabler-LICENSE.txt") == Path("app/src/main/assets/Tabler-LICENSE.txt").read_bytes(),
                 "Tabler 许可不一致")
-        require(z.read("assets/licenses/upstream.txt").strip(), "缺少上游许可汇总")
         runtime = z.read("assets/licenses/runtime.txt").decode().splitlines()
         require(runtime and all(re.fullmatch(r"[\w.-]+:[\w.-]+:[\w.+-]+", m) for m in runtime), "运行时坐标异常")
         if report:
             Path("app/build/reports/release-runtime.txt").write_text("\n".join(runtime)+"\n")
+        upstream = z.read("assets/licenses/upstream.txt").decode()
+        require(upstream.strip(), "缺少上游许可汇总")
+        for name in ("androidx.txt", "kotlin-2.0.21.txt", "coroutines-1.9.0.txt"):
+            original = Path("licenses", name).read_text().strip()
+            require("END OF TERMS AND CONDITIONS" in original and name+"\n\n"+original in upstream,
+                    "未完整打包上游原文 " + name)
         reviewed = {m+":"+v for m,v,license_name in re.findall(
             r"^\| \[([^\]]+)\]\([^)]+\) \| (\S+) \| ([^|]+) \|", Path("docs/DEPENDENCY_LICENSES.md").read_text(),
             re.M) if "Apache" in license_name and "BSD" not in license_name}

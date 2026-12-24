@@ -12,6 +12,8 @@ plugins {
 abstract class ReleaseNotices : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val documents: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val upstream: ConfigurableFileCollection
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE)
     abstract val archives: ConfigurableFileCollection
     @get:Input abstract val coordinates: ListProperty<String>
@@ -40,7 +42,16 @@ abstract class ReleaseNotices : DefaultTask() {
         check(items.isNotEmpty())
         dir.resolve("runtime.txt").writeText(items.joinToString("\n", postfix = "\n"))
         val texts = sortedSetOf<String>()
-        archives.filter { it.extension in setOf("jar", "aar") }.forEach { collect(it.inputStream(), texts) }
+        val libraries = archives.files.filter { it.extension in setOf("jar", "aar") }
+        check(libraries.isNotEmpty()) { "未解析到正式运行时构件" }
+        libraries.forEach { collect(it.inputStream(), texts) }
+        logger.lifecycle("运行时归档数 {}，归档内独立授权文本数 {}", libraries.size, texts.size)
+        // 发布构件可能不携带原文，始终附上已核对的上游授权并保留额外声明。
+        upstream.files.forEach { file ->
+            val license = file.readText().trim()
+            check("END OF TERMS AND CONDITIONS" in license)
+            texts.add(file.name + "\n\n" + license)
+        }
         dir.resolve("upstream.txt").writeText(texts.joinToString("\n\n"))
     }
 }
@@ -90,6 +101,7 @@ androidComponents {
         val notices = tasks.register<ReleaseNotices>("generateReleaseNotices") {
             documents.from(listOf("LICENSE", "NOTICE", "ASSETS_LICENSE.md", "THIRD_PARTY_NOTICES.md",
                 "docs/DEPENDENCY_LICENSES.md").map { rootProject.file(it) })
+            upstream.from(rootProject.fileTree("licenses") { include("*.txt") })
             archives.from(runtimeFiles)
             coordinates.set(modules)
         }

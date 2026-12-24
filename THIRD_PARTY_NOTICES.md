@@ -29,3 +29,11 @@ Apache 2.0 组件可在保留适用声明并满足[第 4 条](https://www.apache
 1. 从与最终产物同一提交的 Release 解析结果核对所有传递依赖、Android 变体、版本替换、内嵌代码及原生库，逐项保留适用的 LICENSE、NOTICE 和修改说明。
 2. 第三阶段已配置正式版生成 assets/licenses 目录，纳入根目录许可、声明、依赖清单、运行时坐标和构件中检出的授权文本，保留 assets/Tabler-LICENSE.txt。旧候选 APK 仅确认有 Tabler 许可，不能证明新配置生效。正式交付前仍须复核依赖、条款及实际签名包。
 3. 如分发测试工具、测试 APK 或完整构建环境，另行核对该分发范围。项目的程序许可不会替代上游条款。
+
+## 第四阶段上游原文
+
+正式版在扫描运行时 JAR、AAR 和嵌套 JAR 的基础上，将下列原文一并收入 assets/licenses/upstream.txt。对照上游原文逐项检查。AndroidX 为上游仓库公共许可，仍需结合具体构件的额外声明复核。Kotlin 原文与根 LICENSE 相同，单列便于追溯。
+
+- [AndroidX](https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt) · [本地副本](licenses/androidx.txt)
+- [Kotlin 2.0.21](https://github.com/JetBrains/kotlin/blob/v2.0.21/license/LICENSE.txt) · [本地副本](licenses/kotlin-2.0.21.txt)
+- [Kotlin 协程 1.9.0](https://github.com/Kotlin/kotlinx.coroutines/blob/1.9.0/LICENSE.txt) · [本地副本](licenses/coroutines-1.9.0.txt)
