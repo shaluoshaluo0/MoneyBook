@@ -10,6 +10,44 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun safetyCopyGatesClearAndRepeatedRestore() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(app, MoneyBookDatabase::class.java).build()
+        val file = File.createTempFile("safety", ".zip", app.cacheDir)
+        try {
+            val ledger = LedgerRepository(db).initialize()
+            val ex = Exchange(db)
+            val rows = BillCsv.read("日期时间,类型,一级分类,二级分类,账户,币种,金额,备注\n20261201,支出,合成餐饮,合成午餐,合成卡,CNY,-12.34,模拟".reader()).toList()
+            ex.commit(ex.preview(ledger, "合成.csv", rows, BillCsv.standard.withIndex()
+                .associate { it.value to it.index }, null, false, false, false))
+            val before = ex.snapshot()
+            assertEquals(1234L, before.bills.single().amountMinor)
+            assertEquals(before.bills.single().id, before.sources.single().id)
+            val service = com.personal.moneybook.LocalBackup(app, ex)
+            val invalid = android.net.Uri.fromFile(File(file, "not-a-directory.zip"))
+            for (replacement in listOf(null, Archive(1, "1.0.0", before.copy(prefs = Preferences(retention = 8))))) {
+                val failure = runCatching { service.replace(replacement, invalid) }.exceptionOrNull()
+                assertTrue(failure is java.io.IOException)
+                assertEquals(before, ex.snapshot())
+            }
+            val uri = android.net.Uri.fromFile(file)
+            service.manual(uri)
+            assertEquals(before, service.load(uri).data)
+            file.writeText("损坏")
+            service.replace(null, uri)
+            assertTrue(ex.snapshot().bills.isEmpty())
+            assertEquals(before, service.load(uri).data)
+            for (version in listOf("0.1.0-test.32", "1.0.0", "1.0.0")) {
+                Backup.write(file, Archive(123, version, before))
+                service.replace(service.load(uri), null)
+                assertEquals(before, ex.snapshot())
+            }
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun failedDirectoryResetRollsBackRestoreAndClear() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val prefs = app.getSharedPreferences("reset_failure_test", Context.MODE_PRIVATE)

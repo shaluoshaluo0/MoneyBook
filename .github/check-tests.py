@@ -25,7 +25,12 @@ for report in (Path("app/build") / directory).rglob("TEST-*.xml"):
 for suite, minimum in required.items():
     if sum(cls == suite for cls, _ in passed) < minimum:
         sys.exit(f"{suite} 未执行足够的测试，至少应有 {minimum} 项")
-minimum_total = 77 if mode == "room" else 36
+mandatory = ({("ExchangeTest", "failedDirectoryResetRollsBackRestoreAndClear"),
+              ("ExchangeTest", "safetyCopyGatesClearAndRepeatedRestore")} if mode == "room" else
+             {("BackupTest", "acceptedProducersRoundTrip"), ("BackupTest", "rejectBadMetadataBeforeReplacement")})
+if mandatory - passed:
+    sys.exit(f"备份回归缺项：{mandatory - passed}")
+minimum_total = 78 if mode == "room" else 38
 if len(passed) < minimum_total:
     sys.exit(f"实际通过 {len(passed)} 项，至少需要 {minimum_total} 项")
 print(f"共通过 {len(passed)} 项测试")

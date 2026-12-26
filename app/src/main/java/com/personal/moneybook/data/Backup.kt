@@ -14,6 +14,17 @@ data class Archive(val time: Long, val version: String, val data: Snapshot) {
 private const val MAX_BYTES = 48L*1024*1024
 
 object Backup {
+    // 容器版本决定清单布局，数据版本决定快照解码方式，均独立于应用版本。
+    private const val FORMAT = 1
+    private const val SNAPSHOT_SCHEMA = 6
+    private val legacy = Regex("""0\.1\.0-test\.\d{1,10}""")
+    private val stable = Regex("""1\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})""")
+
+    private fun checkMetadata(version: String, time: Long) {
+        require(legacy.matches(version) || stable.matches(version)) { "不支持的备份来源版本" }
+        require(time >= 0) { "备份时间无效" }
+    }
+
     private fun digest() = MessageDigest.getInstance("SHA-256")
 
     private fun DataOutputStream.string(s: String) {
@@ -98,6 +109,7 @@ object Backup {
     }
 
     fun write(file: File, archive: Archive) {
+        checkMetadata(archive.version, archive.time)
         validate(archive.data)
         ZipOutputStream(file.outputStream().buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("data.bin"))
@@ -109,7 +121,7 @@ object Backup {
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("manifest"))
             DataOutputStream(zip).apply {
-                writeInt(1); writeInt(6); string(archive.version); writeLong(archive.time)
+                writeInt(FORMAT); writeInt(SNAPSHOT_SCHEMA); string(archive.version); writeLong(archive.time)
                 string("data.bin"); writeInt(stream.size()); string("SHA-256"); write(md.digest()); flush()
             }
             zip.closeEntry()
@@ -124,12 +136,12 @@ object Backup {
             val payload = requireNotNull(zip.getEntry("data.bin"))
             require(manifest.size in 1..1024 && payload.size in 1..MAX_BYTES)
             val input = DataInputStream(zip.getInputStream(manifest))
-            require(input.readInt() == 1)
+            require(input.readInt() == FORMAT)
             val schema = input.readInt()
-            require(schema in 5..6) { "不支持此备份版本" }
+            require(schema in 5..SNAPSHOT_SCHEMA) { "不支持此备份版本" }
             val version = input.string()
-            require(version.matches(Regex("""0\.1\.0-test\.\d{1,10}""")))
             val time = input.readLong()
+            checkMetadata(version, time)
             require(input.string() == "data.bin" && input.readInt().toLong() == payload.size && input.string() == "SHA-256")
             val expected = ByteArray(32)
             input.readFully(expected)

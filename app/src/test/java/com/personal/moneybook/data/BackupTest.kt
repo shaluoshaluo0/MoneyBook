@@ -15,6 +15,46 @@ class BackupTest {
     private val data = Snapshot(listOf(ledger),listOf(account),listOf(category),listOf(bill),
         emptyList(),emptyList(),emptyList(),emptyList(),Preferences(1,"yyyyMMdd","每月",12))
 
+    @Test fun acceptedProducersRoundTrip() {
+        val file = File.createTempFile("versions", ".zip")
+        try {
+            for (version in listOf("0.1.0-test.32", "1.0.0", "1.10.21")) {
+                val original = Archive(123, version, data)
+                Backup.write(file, original)
+                repeat(2) { assertEquals(original, Backup.read(file)) }
+            }
+        } finally { file.delete() }
+    }
+
+    @Test fun rejectBadMetadataBeforeReplacement() {
+        val file = File.createTempFile("metadata", ".zip")
+        try {
+            Backup.write(file, Archive(123, "1.0.0", data))
+            val entries = ZipFile(file).use { z ->
+                listOf("manifest", "data.bin").associateWith { z.getInputStream(z.getEntry(it)).readBytes() }
+            }
+            for (version in listOf("2.0.0", "1.0.x", "1.0.0-beta", "1.01.0", "0.1.0-test.x", "", "1.0.0")) {
+                val bytes = entries.getValue("manifest")
+                ZipOutputStream(file.outputStream()).use { z ->
+                    z.putNextEntry(ZipEntry("manifest"))
+                    val out = java.io.DataOutputStream(z)
+                    out.write(bytes, 0, 8)
+                    out.writeInt(version.length)
+                    out.writeBytes(version)
+                    out.writeLong(if (version == "1.0.0") -1L else 123L)
+                    out.write(bytes, 25, bytes.size - 25)
+                    z.closeEntry()
+                    z.putNextEntry(ZipEntry("data.bin"))
+                    z.write(entries.getValue("data.bin"))
+                    z.closeEntry()
+                }
+                assertThrows(IllegalArgumentException::class.java) { Backup.read(file) }
+            }
+            file.writeBytes(file.readBytes().copyOf(20))
+            assertTrue(runCatching { Backup.read(file) }.isFailure)
+        } finally { file.delete() }
+    }
+
     @Test fun validArchiveAndInvalidContainers() {
         val file = File.createTempFile("archive",".zip")
         try {
