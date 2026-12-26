@@ -28,9 +28,13 @@ for suite, minimum in required.items():
 mandatory = ({("ExchangeTest", "failedDirectoryResetRollsBackRestoreAndClear"),
               ("ExchangeTest", "safetyCopyGatesClearAndRepeatedRestore")} if mode == "room" else
              {("BackupTest", "acceptedProducersRoundTrip"), ("BackupTest", "rejectBadMetadataBeforeReplacement")})
+mandatory.update({("ExchangeTest", "simpleExportFailureAndReimport"),
+                  ("ExchangeTest", "expiredGrantRetriesWithoutAdvancingSuccess")} if mode == "room" else
+                 {("CsvExportTest", name) for name in ("simpleSignedParentAndEscaping", "simpleDatesReadBack",
+                    "simpleDoesNotConvertOrIncludeForeignCurrency", "simpleBulk")})
 if mandatory - passed:
-    sys.exit(f"备份回归缺项：{mandatory - passed}")
-minimum_total = 78 if mode == "room" else 38
+    sys.exit(f"回归测试缺项：{mandatory - passed}")
+minimum_total = 80 if mode == "room" else 42
 if len(passed) < minimum_total:
     sys.exit(f"实际通过 {len(passed)} 项，至少需要 {minimum_total} 项")
 print(f"共通过 {len(passed)} 项测试")

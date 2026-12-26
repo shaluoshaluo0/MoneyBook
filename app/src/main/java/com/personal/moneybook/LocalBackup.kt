@@ -220,7 +220,7 @@ internal class LocalBackup(val context: Context, val exchange: Exchange) {
                     }
                 }
             }
-            local.edit().putString("history",history.joinToString("\n")).putString("lastTree",tree.toString()).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).apply()
+            local.edit().putString("history",history.joinToString("\n")).putString("lastTree",tree.toString()).putLong("last",System.currentTimeMillis()).putString("result",actual.description()).remove("error").apply()
             actual.description()
         } catch (e: Exception) {
             if (e is CancellationException) throw e

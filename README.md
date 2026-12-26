@@ -47,4 +47,4 @@
 
 ## 授权
 
-本项目自有程序源码采用 [Apache License 2.0](LICENSE)。适用范围见 [NOTICE](NOTICE)。第三方代码、工具和图标保留各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。插画、头像、背景、应用图标与主题装饰单独管理，见[美术资源说明](ASSETS_LICENSE.md)。源码许可不表示已取得这些素材的再授权。
+本项目自有程序源码采用 [Apache License 2.0](LICENSE)。适用范围见 [NOTICE](NOTICE)。第三方代码、工具和图标保留各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。插画、头像、背景、应用图标与主题装饰单独管理，见[美术资源说明](ASSETS_LICENSE.md)。清单所列 GPT 生成美术表达不适用 Apache 2.0。在有权许可范围内，允许个人非商业使用及在白银账本和其非商业衍生项目内修改、再分发。未经另行授权不得商用或用于其他独立软件。替换受限美术后可按 Apache 2.0 商业开发源码。Tabler 图标保留 MIT 许可。

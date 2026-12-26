@@ -1,7 +1,8 @@
 白银账本（Silver Ledger）
 
 仓库内由项目有权许可的程序源码按 Apache License 2.0 提供，完整条款见 LICENSE。
-本声明不替代第三方原许可，不对未核实的美术资源作授权承诺。
+ASSETS_LICENSE.md 所列自生成美术表达独立适用非商业许可，不适用 Apache 2.0。
+该限制不改变程序源码许可。替换受限美术后，可按 Apache 2.0 商业开发。第三方材料保留原许可。
 源码许可不授予以项目名称、标识或图标暗示官方背书的权利。
 
 分类图标源自 Tabler Icons 3.34.1，已转换为 Android VectorDrawable。

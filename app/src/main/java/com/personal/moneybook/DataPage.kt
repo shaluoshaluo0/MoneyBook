@@ -190,6 +190,9 @@ private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer
             children.forEach { group(it.name,setOf(it.id)) }
         }
     }
+    var simple by rememberSaveable { mutableStateOf(false) }
+    Choice("导出模板",if (simple) "简易" else "标准",listOf("标准","简易")) { simple = it == "简易" }
+    if (simple) Text("仅含日期时间、一级分类、金额和备注。支出为负，收入为正。省略二级分类、账户和币种，回导统一记入人民币钱包，不换算汇率。外币请用标准模板。日期精度取决于所选格式。")
     Choice("格式",if (custom) "自定义" else pattern,CsvExport.formats+"自定义") {
         custom = it == "自定义"
         if (!custom) pattern = it
@@ -197,6 +200,9 @@ private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer
     if (custom) OutlinedTextField(pattern,{ pattern = it },label = { Text("日期时间格式") })
     val sample = runCatching { LocalDateTime.now().format(CsvExport.formatter(pattern)) }.getOrNull()
     Text(sample ?: "格式无效")
+    val compatible = !simple || pattern in CsvExport.formats ||
+        pattern.matches(Regex("""yyyy(?:([-/.])M{1,2}\1d{1,2}|年M{1,2}月d{1,2}日)( H{1,2}:mm(:ss)?)?"""))
+    if (!compatible) Text("简易导入无法识别此格式，请选择预设格式或使用 yyyy-M-d H:mm:ss 等兼容格式。")
     val filter = runCatching {
         val (a,b) = when (range) {
             "年度" -> Year.parse(from).let { it.atDay(1) to it.atMonth(12).atEndOfMonth() }
@@ -216,6 +222,7 @@ private fun ExportForm(state: DashboardState, exchange: Exchange, save: ((Writer
         val snapshot = rows.orEmpty()
         val format = pattern
         scope.launch { exchange.configure { it.copy(pattern=format) } }
-        save { CsvExport.write(it,snapshot,state.categories,format); snapshot.size }
-    },enabled = sample != null && filter != null && !rows.isNullOrEmpty()) { Text("导出 CSV") }
+        val short = simple
+        save { CsvExport.write(it,snapshot,state.categories,format,short); snapshot.size }
+    },enabled = compatible && sample != null && filter != null && !rows.isNullOrEmpty()) { Text("导出 CSV") }
 }

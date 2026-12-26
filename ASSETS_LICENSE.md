@@ -1,31 +1,34 @@
-# 美术资源授权与来源
+# 白银账本美术资源非商业许可
 
-本文件记录可核实的来源和授权状态。仓库根目录的 Apache 2.0 适用于项目有权许可的程序源码。下列视觉素材均单独管理。项目未对权属不明的作品作原创声明，也未授予其复制、修改、商用、再分发或品牌使用权。已有第三方授权的素材按原条款使用。
+## 适用范围
 
-## 已确认的第三方图标
+仅在许可方依法拥有或有权授予相关权利的范围内，以下许可适用于下列美术表达，包括其头像裁切、缩放和图标适配中保留的表达。所列美术资源不适用根目录的 Apache License 2.0。
 
-`app/src/main/res/drawable/tabler_*.xml` 共 100 个，取自 Tabler Icons 3.34.1 Outline。图标经格式转换及尺寸、线条适配。[来源及转换记录](docs/ICONS.md)和[版权与 MIT 许可原文](app/src/main/assets/Tabler-LICENSE.txt)应随副本保留。
+- 允许个人非商业使用。
+- 允许在白银账本及其非商业衍生项目中非商业地使用、修改和再分发这些资源及其修改版，包括随项目源码和安装包提供。
+- 未经另行授权，不允许商业使用、用于其他独立软件项目或脱离上述项目单独再分发。修改不解除原有美术表达的限制。未授予以项目名义背书的权利。
+- 以上限制不影响法律直接允许的使用，不适用于程序源码。开发者可按 Apache License 2.0 使用、修改和分发源码，自行替换所有受限美术表达后可进行商业开发，仍须遵守第三方许可。
 
-## 待核实的作品
+## 当前文件清单
 
-下表中主资源路径相对于 `app/src/main/res/drawable-nodpi/`。提交号仅证明进入本仓库的历史。现有记录不足以证明原作者、素材取得渠道或对外分发权限。
+以下路径相对仓库根目录。花括号内各项分别展开。
 
-| 文件或资源 | 用途和可追溯来源 | 尚缺的证明 |
+| 路径 | 表达或用途 | 许可 |
 |---|---|---|
-| `dragon_portrait.webp` | 早期龙娘立绘，首次见于 f5fa61b，仍在源码树中 | 原始出处、作者和使用条款 |
-| `silver_ledger.webp` | 明细插画及头像裁切来源，e5f8bce | 原图授权以及裁切、改编与再分发权限 |
-| `silver_statistics.webp` | 统计页插画，e5f8bce | 原图来源、授权范围 |
-| `silver_profile.webp` | 个人页背景，e5f8bce | 背景及合成内容的来源、授权范围 |
-| `silver_horn.png`、`silver_wing.png` | 龙角、银翼装饰，e5f8bce | 图形来源和复用权限 |
-| `silver_pearl.png`、`silver_scale.png` | 珍珠、鳞片边角装饰，e5f8bce | 图形来源和复用权限 |
-| `silver_moon.png`、`silver_jewel.png`、`silver_signet.png` | 计算器、统计和个人页装饰，e5f8bce | 图形来源和复用权限 |
-| `app/src/release/res/drawable-nodpi/ic_silver_launcher_foreground.png` | 用户提供并选定的第二版紫晶银鳞，ab4787c | 已确认用作应用图标，仍需核实权利来源、公开托管、APK 分发和第三方再使用边界 |
-| `app/src/release/res/drawable/scale_mask.xml`、`scale_back.xml` 和 `mipmap*/silver*.xml` | 同次提交的单色轮廓、背景及图标适配 | 区分技术布局与图形表达，核对原图改编授权 |
+| `app/src/main/res/drawable-nodpi/dragon_portrait.webp` | 早期龙娘立绘 | 本非商业许可 |
+| `app/src/main/res/drawable-nodpi/silver_{ledger,statistics,profile}.webp` | 明细插画与头像来源、统计插画、个人页背景 | 本非商业许可 |
+| `app/src/main/res/drawable-nodpi/silver_{horn,wing,pearl,scale,moon,jewel,signet}.png` | 龙角、银翼、珍珠、鳞片及主题装饰 | 本非商业许可 |
+| `app/src/release/res/drawable-nodpi/ic_silver_launcher_foreground.png` | 紫晶银鳞图标前景 | 本非商业许可 |
+| `app/src/release/res/drawable/scale_{mask,back}.xml` | 图标轮廓和背景中的美术表达 | 美术表达适用本非商业许可，技术代码适用 Apache 2.0 |
+| `app/src/release/res/{mipmap,mipmap-anydpi-v26,mipmap-anydpi-v33}/silver{,_round}.xml` | 图标适配与引用 | 技术配置为 Apache 2.0，引用的图形仍受本非商业许可约束 |
+| `app/src/main/res/drawable/tabler_*.xml` | Tabler Icons 3.34.1 Outline，100 个分类图标 | [MIT 原文](app/src/main/assets/Tabler-LICENSE.txt)，随副本保留版权和许可声明，见[转换记录](docs/ICONS.md) |
 
-历史中另有 `dragon_chibi.webp`、`dragon_full.webp`、`dragon_header.webp` 和 `mine_sky.webp`，分别可追溯到 f5fa61b 或 a40a66a。当前源码树已不含这些文件，历史仍可访问，权利来源未核实。
+其他第三方材料保留原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。历史已删除的 dragon_chibi.webp、dragon_full.webp、dragon_header.webp 和 mine_sky.webp 不纳入本次许可，历史副本另核。
 
-## 分发前处理
+## 来源与权利边界
 
-请逐项保存来源、适用协议及版本、授权人有权授权的依据，并分别核实公开仓库托管、修改、随 APK 分发、下游复用和署名条件。项目接受使用某张图片，不自动证明项目可以向第三方再授权。截图和录屏包含相关图形时也要核对展示权限。未取得足够依据前，不将相关作品标为可自由使用，不将含未清权作品的安装包认定为可发布。若需替换、撤下或处理历史，另行取得确认。
+据项目方确认，上列龙娘、头像、银鳞图标和主题装饰图片由其自行使用 GPT 生成，未使用外部下载的第三方美术素材。此为来源说明，不构成对作品独创性、完整或排他著作权、不侵权或权利可执行性的保证。
 
-第三阶段将正式前景从同名 silver_scale.png 更名，原始图片字节不变。主资源装饰仍为 silver_scale.png。需在新正式构建验证实际显示。本次调整不改变任何授权范围。
+核查参照 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/)（2026 年 1 月 1 日生效）的使用限制及内容章节。在该个人服务条款适用且法律允许的情况下，用户与 OpenAI 之间由用户享有输出权利，OpenAI 转让其可能享有的输出权利。用户须有权提供输入，不得将机器生成内容冒称为人工作品。输出可能相似，转让不包括其他用户的输出或第三方输出。上述非商业限制由本项目设定。
+
+仅确认使用 GPT，尚未核实具体入口、生成日期、套餐、地区和当时适用的协议版本。欧洲经济区、瑞士、英国及企业或 API 服务需另核条款。正式分发前须核对生成记录、输入权利、第三方相似性及所在地法律对人类创作贡献的要求。若权利不成立或不足，本文件不能创设该权利或代替所需的第三方授权。

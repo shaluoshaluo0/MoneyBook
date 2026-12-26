@@ -34,11 +34,11 @@ object CsvExport {
         return DateTimeFormatter.ofPattern(pattern, Locale.ROOT)
     }
 
-    fun write(out: Writer, rows: List<TransactionRow>, categories: List<CategoryEntity>, pattern: String) {
+    fun write(out: Writer, rows: List<TransactionRow>, categories: List<CategoryEntity>, pattern: String, simple: Boolean = false) {
         val date = formatter(pattern)
         val byId = categories.associateBy { it.id }
         out.write("\uFEFF")
-        BillCsv.write(out,BillCsv.standard)
+        BillCsv.write(out,if (simple) BillCsv.simple else BillCsv.standard)
         for (row in rows.sortedWith(compareBy<TransactionRow> { it.occurredAtEpochDay }
             .thenBy { it.secondOfDay ?: 0 }.thenBy { it.id })) {
             val cat = byId[row.categoryId] ?: error("找不到账单分类")
@@ -46,12 +46,14 @@ object CsvExport {
             val time = LocalDate.ofEpochDay(row.occurredAtEpochDay)
                 .atTime(LocalTime.ofSecondOfDay((row.secondOfDay ?: 0).toLong()))
             val income = row.kind == TransactionKind.INCOME
-            BillCsv.write(out,listOf(
+            val primary = BillCsv.protect((parent ?: cat).name)
+            val amount = MoneyAmount.format(if (income) row.amountMinor else -row.amountMinor,row.currencyCode)
+            val note = BillCsv.protect(row.note)
+            BillCsv.write(out,if (simple) listOf(time.format(date),primary,amount,note) else listOf(
                 time.format(date), if (income) "收入" else "支出",
-                BillCsv.protect((parent ?: cat).name), if (parent == null) "" else BillCsv.protect(cat.name),
+                primary, if (parent == null) "" else BillCsv.protect(cat.name),
                 BillCsv.protect(row.accountName),row.currencyCode,
-                MoneyAmount.format(if (income) row.amountMinor else -row.amountMinor,row.currencyCode),
-                BillCsv.protect(row.note)
+                amount,note
             ))
         }
     }

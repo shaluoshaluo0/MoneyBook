@@ -33,7 +33,13 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
     var prefs by remember { mutableStateOf(Preferences()) }
     var tree by rememberSaveable { mutableStateOf(service.local.getString("tree",null)) }
     var folder by remember { mutableStateOf("尚未选择目录") }
-    LaunchedEffect(tree) {
+    var revision by remember { mutableIntStateOf(0) }
+    DisposableEffect(service) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+        service.local.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { service.local.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    LaunchedEffect(tree, revision) {
         tree?.let {
             folder = withContext(Dispatchers.IO) {
                 runCatching {
@@ -144,7 +150,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
                 pendingDirectory = null
                 task {
                     val candidate = requireNotNull(service.receiveDirectory(result))
-                    withContext(Dispatchers.Main) { tree = candidate }
+                    withContext(Dispatchers.Main) { tree = candidate; revision++ }
                     "目录已验证，保存设置后生效"
                 }
             }) { Text("确认使用") } })
@@ -180,7 +186,7 @@ internal fun BackupForm(page: String, exchange: Exchange, reload: suspend () -> 
                     .toLocalDateTime().withNano(0).toString().replace('T',' ')
             }
             Text("最近成功："+(last?.plus("\n"+service.local.getString("result","").orEmpty()) ?: "暂无"))
-            Text("最近失败："+service.local.getString("error","暂无"))
+            Text("未解决的备份错误："+service.local.getString("error","暂无"))
         }
         "清除全部数据" -> {
             Text("将清空所有账本、账单、账户、分类、导入记录和偏好，重建初始账本。外部文件保留。")

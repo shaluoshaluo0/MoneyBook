@@ -10,6 +10,36 @@ import org.junit.Test
 import java.io.File
 
 class ExchangeTest {
+    @Test fun simpleExportFailureAndReimport() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),MoneyBookDatabase::class.java).build()
+        try {
+            val repo = LedgerRepository(db)
+            val ledger = repo.initialize()
+            repo.saveAccount(null,"合成卡","CNY",1200)
+            val note = "=中文,含\"引号\"\n第二行"
+            repo.saveTransaction(ledger,TransactionDraft(null,"expense",123,1,1,java.time.LocalDate.of(2026,12,1),note,3723))
+            val ex = Exchange(db)
+            val before = ex.snapshot()
+            val bills = repo.observeTransactions(ledger).first()
+            val broken = object : java.io.Writer() {
+                override fun write(cbuf: CharArray, off: Int, len: Int) { throw java.io.IOException("模拟写入失败") }
+                override fun flush() {}
+                override fun close() {}
+            }
+            assertTrue(runCatching { CsvExport.write(broken,bills,before.categories,CsvExport.formats.first(),true) }.exceptionOrNull() is java.io.IOException)
+            assertEquals(before,ex.snapshot())
+            val out = java.io.StringWriter()
+            CsvExport.write(out,bills,before.categories,CsvExport.formats.first(),true)
+            val rows = BillCsv.read(out.toString().reader()).toList()
+            val plan = ex.preview(ledger,"简易.csv",rows,BillCsv.simple.withIndex().associate { it.value to it.index },null,false,true,true)
+            ex.commit(plan)
+            val after = ex.snapshot()
+            val imported = after.bills.single { it.id != before.bills.single().id }
+            assertEquals("钱包",after.accounts.single { it.id == imported.accountId }.name)
+            assertEquals(before.bills.single().copy(id=imported.id,accountId=imported.accountId),imported)
+        } finally { db.close() }
+    }
+
     @Test fun safetyCopyGatesClearAndRepeatedRestore() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(app, MoneyBookDatabase::class.java).build()
@@ -114,6 +144,32 @@ class ExchangeTest {
             CsvExport.write(writer,bills,cats,CsvExport.formats.first())
             assertEquals(setOf("10.00","-3.00"),BillCsv.read(writer.toString().reader()).drop(1).map { it.fields[6] }.toSet())
         } finally { db.close() }
+    }
+
+    @Test fun expiredGrantRetriesWithoutAdvancingSuccess() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val isolated = object : android.content.ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                app.getSharedPreferences("simulated_grant_failure",mode)
+        }
+        val db = Room.inMemoryDatabaseBuilder(app,MoneyBookDatabase::class.java).build()
+        val exchange = Exchange(db)
+        val service = com.personal.moneybook.LocalBackup(isolated,exchange)
+        try {
+            LedgerRepository(db).initialize()
+            exchange.configure { it.copy(frequency="每天") }
+            val tree = "content://invalid/tree/expired"
+            service.local.edit().clear().putString("tree",tree).putLong("last",1L).apply()
+            val before = exchange.snapshot()
+            repeat(2) {
+                val error = runCatching { service.auto(false) }.exceptionOrNull()
+                assertTrue(error is com.personal.moneybook.DirectoryFailure)
+                assertEquals(error?.message,service.local.getString("error",null))
+                assertEquals(1L,service.local.getLong("last",0))
+                assertEquals(tree,service.local.getString("tree",null))
+            }
+            assertEquals(before,exchange.snapshot())
+        } finally { service.local.edit().clear().apply(); db.close() }
     }
 
     @Test fun optionalBackupAndFailedWrite() = runBlocking {
